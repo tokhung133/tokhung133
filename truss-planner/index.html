@@ -238,6 +238,7 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
     <button class="btn sm" data-view="front" aria-pressed="false">Mặt đứng</button>
     <button class="btn sm" data-view="side" aria-pressed="false">Mặt bên</button>
     <button class="btn sm" id="btnExplode" aria-pressed="false">Bung item</button>
+    <button class="btn sm" id="btnSplit" aria-pressed="false">Tách khung</button>
     <button class="btn sm" id="btnMeasure" aria-pressed="false">Đo</button>
     <label class="liftbox" id="liftBox" hidden>Nâng grid <input type="range" id="liftSlider" min="0" max="1" step="0.01" value="1"><span id="liftVal" class="mono"></span></label>
     <div class="dockwrap">
@@ -565,7 +566,7 @@ function geom(st) {
       if (tip - 0.1 > x0 + 0.25) pts.push(Math.min(tip - 0.1, bm.L / 2 - 0.05));
       const xs = e ? pts.map(x => bm.L - x) : pts, root = e ? bm.L - fa : fa;
       ends.push({ e, tower: bm.sups[e].id, root, dir: e ? -1 : 1, xs });
-      risers.push({ bi, e, root, dir: e ? -1 : 1, len: rz, pieces: decR.pieces, rest: decR.rest, y: yA, clampXs: xs });
+      risers.push({ bi, e, tower: bm.sups[e].id, root, dir: e ? -1 : 1, len: rz, pieces: decR.pieces, rest: decR.rest, y: yA, clampXs: xs });
     });
     bm.c0 = x0; bm.c1 = x0 + Lb; bm.free = true; bm.stubEnds = ends;
     // An toàn hai phía: thanh dài tựa ở mép đầu (nhịp dài nhất), gối nhận toàn bộ phản lực ở mũi (mô men lớn nhất)
@@ -797,47 +798,47 @@ function buildParts(g) {
         const w = e.w || 1, h = e.h || 1, nx = Math.max(1, Math.round(w / 0.5)), ny = Math.max(1, Math.round(h / 0.5));
         for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
           const p = at(clamp(e.x + (i + 0.5) * w / nx, 0, bm.L)); p.y = yb - 0.1 - (j + 0.5) * h / ny;
-          add(`ledcab|${e.lib}`, p, qYaw(yaw), { drop });
+          add(`ledcab|${e.lib}`, p, qYaw(yaw), { drop, bi });
         }
       } else if (it.kind === 'point') {
         const q = Math.max(1, e.qty || 1);
-        for (let i = 0; i < q; i++) { const p = at(clamp(e.x + (i - (q - 1) / 2) * 0.35, 0, bm.L)); p.y = yb - (it.cat === 'audio' ? 0.25 : 0.28); add(`eq|${e.lib}`, p, qYaw(yaw), { drop, fx: it.cat }); }
+        for (let i = 0; i < q; i++) { const p = at(clamp(e.x + (i - (q - 1) / 2) * 0.35, 0, bm.L)); p.y = yb - (it.cat === 'audio' ? 0.25 : 0.28); add(`eq|${e.lib}`, p, qYaw(yaw), { drop, bi, fx: it.cat }); }
       }
     });
   });
-  g.cubes.forEach(c => add(`cube|${sk}`, new THREE.Vector3(c.x, c.y, c.z), qYaw(g.yaw), { drop }));
+  g.cubes.forEach((c, ci) => add(`cube|${sk}`, new THREE.Vector3(c.x, c.y, c.z), qYaw(g.yaw), { drop, ti: ci }));
   g.risers.forEach(r => {
     const bm = g.beams[r.bi], yaw = -Math.atan2(bm.a.z, bm.a.x), stubs = g.br[r.bi]?.stubs, su = stubs ? stubs[r.e].util : NaN;
     let x = r.x0;
-    r.pieces.forEach(pc => { add(`truss|${g.sk}|${pc}`, new THREE.Vector3(bm.o.x + bm.a.x * x, r.y, bm.o.z + bm.a.z * x), qYaw(yaw), { util: su, drop, riser: true }); x += pc; });
+    r.pieces.forEach(pc => { add(`truss|${g.sk}|${pc}`, new THREE.Vector3(bm.o.x + bm.a.x * x, r.y, bm.o.z + bm.a.z * x), qYaw(yaw), { util: su, drop, riser: true, ti: r.tower }); x += pc; });
     if (st.riserConn && st.riserConn !== 'conical') {
       const n = Math.max(1, Math.round(st.riserClamps || 4)), s2 = Math.min(g.PS.sw, bm.P.sw) / 2, px = -bm.a.z, pz = bm.a.x, yy = r.y + g.PS.d / 2;
       for (let k = 0; k < n; k++) {
         const xc = r.clampXs[Math.floor(k / 2) % r.clampXs.length], side = k % 2 ? 1 : -1;
-        add(`clamp|${st.riserConn}`, new THREE.Vector3(bm.o.x + bm.a.x * xc + px * side * s2, yy, bm.o.z + bm.a.z * xc + pz * side * s2), qYaw(yaw + Math.PI / 2), { drop });
+        add(`clamp|${st.riserConn}`, new THREE.Vector3(bm.o.x + bm.a.x * xc + px * side * s2, yy, bm.o.z + bm.a.z * xc + pz * side * s2), qYaw(yaw + Math.PI / 2), { drop, ti: r.tower });
       }
     }
   });
   g.towers.forEach((t, ti) => {
     const tr = g.towerRes[ti], u = tr ? tr.util : NaN;
-    if (st.base !== false) add(`base|${sk}`, new THREE.Vector3(t.x, 0, t.z), qYaw(g.yaw));
-    if (tr) for (let k = 0; k < 4; k++) add(`outr|${tr.reach}|${sk}`, new THREE.Vector3(t.x, 0, t.z), qYaw(g.yaw + Math.PI / 4 + k * Math.PI / 2));
+    if (st.base !== false) add(`base|${sk}`, new THREE.Vector3(t.x, 0, t.z), qYaw(g.yaw), { ti });
+    if (tr) for (let k = 0; k < 4; k++) add(`outr|${tr.reach}|${sk}`, new THREE.Vector3(t.x, 0, t.z), qYaw(g.yaw + Math.PI / 4 + k * Math.PI / 2), { ti });
     let y = t.y0;
-    t.pieces.forEach(p => { add(`truss|${sk}|${p}`, new THREE.Vector3(t.x, y, t.z), qVert(g.yaw), { util: u, tower: true }); y += p; });
+    t.pieces.forEach(p => { add(`truss|${sk}|${p}`, new THREE.Vector3(t.x, y, t.z), qVert(g.yaw), { util: u, tower: true, ti }); y += p; });
     if (st.kind === 'grid') {
-      if (duckOn(st)) { const h = g.hoists[ti]; add(`duck|${sk}`, new THREE.Vector3(t.x, y, t.z), qYaw(h ? h.yaw : g.yaw)); }
-      add(`sleeve|${sk}`, new THREE.Vector3(t.x, g.sleeveY, t.z), qYaw(g.yaw), { drop });
+      if (duckOn(st)) { const h = g.hoists[ti]; add(`duck|${sk}`, new THREE.Vector3(t.x, y, t.z), qYaw(h ? h.yaw : g.yaw), { ti }); }
+      add(`sleeve|${sk}`, new THREE.Vector3(t.x, g.sleeveY, t.z), qYaw(g.yaw), { drop, ti });
     }
   });
   g.hoists.forEach(h => {
     if (h.inTower) {
       if (!duckOn(st)) return;
       const sTop = g.sleeveY + sleeveH(g.sys) / 2;
-      add(`hoist|${g.wll}`, new THREE.Vector3(h.pos.x, h.pos.y, h.pos.z), qYaw(h.yaw), { util: h.util, chain: 'down', hookY: h.pos.y - 0.36, chainBot: sTop, drop: 0, chainDrop: g.drop });
+      add(`hoist|${g.wll}`, new THREE.Vector3(h.pos.x, h.pos.y, h.pos.z), qYaw(h.yaw), { util: h.util, chain: 'down', hookY: h.pos.y - 0.36, chainBot: sTop, drop: 0, chainDrop: g.drop, ti: h.i });
       return;
     }
     const d = st.kind === 'flown' ? g.beams[0].P.d : g.P.d, y = h.pos.y + d / 2 + 0.45;
-    add(`hoist|${g.wll}`, new THREE.Vector3(h.pos.x, y, h.pos.z), qYaw(g.yaw), { util: h.util, chain: 'up', hookY: h.pos.y + d / 2 });
+    add(`hoist|${g.wll}`, new THREE.Vector3(h.pos.x, y, h.pos.z), qYaw(g.yaw), { util: h.util, chain: 'up', hookY: h.pos.y + d / 2, ...(st.kind === 'box' ? { ti: h.i } : { bi: 0 }) });
   });
   return parts;
 }
@@ -1073,13 +1074,13 @@ function initGL() {
   controls.enableDamping = true; controls.dampingFactor = 0.12;
   scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.7));
   const dl = new THREE.DirectionalLight(0xffffff, 1.5); dl.position.set(20, 40, -10); scene.add(dl);
-  world = new THREE.Group(); partsGrp = new THREE.Group(); explodeGrp = new THREE.Group(); markerGrp = new THREE.Group(); measureGrp = new THREE.Group();
-  scene.add(world, partsGrp, explodeGrp, markerGrp, measureGrp);
+  world = new THREE.Group(); partsGrp = new THREE.Group(); explodeGrp = new THREE.Group(); markerGrp = new THREE.Group(); measureGrp = new THREE.Group(); splitGrp = new THREE.Group();
+  scene.add(world, partsGrp, explodeGrp, markerGrp, measureGrp, splitGrp);
   new ResizeObserver(resize).observe(vp); resize();
   let down = null;
   renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', e => {
-    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || exT > 0.01) return;
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || exT > 0.01 || (spT > 0.01 && !measure.on)) return;
     const r = renderer.domElement.getBoundingClientRect();
     const p = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     const rc = new THREE.Raycaster(); rc.setFromCamera(p, camera);
@@ -1101,6 +1102,7 @@ function initGL() {
   (function loop() {
     requestAnimationFrame(loop);
     if (exT !== exTarget) { exT = reduce ? exTarget : (exT < exTarget ? Math.min(exTarget, exT + 0.025) : Math.max(exTarget, exT - 0.03)); applyTransforms(); }
+    if (spT !== spTarget) { spT = reduce ? spTarget : (spT < spTarget ? Math.min(spTarget, spT + 0.02) : Math.max(spTarget, spT - 0.025)); applyTransforms(); }
     controls.update(); renderer.render(scene, camera);
   })();
   return true;
@@ -1127,7 +1129,31 @@ function label(text, opts = {}) {
 }
 const MATS = new Map();
 function matFor(c) { const k = c.getHexString(); if (!MATS.has(k)) MATS.set(k, new THREE.MeshLambertMaterial({ color: c })); return MATS.get(k); }
-let LAYOUT = null, measurables = [];
+let LAYOUT = null, measurables = [], splitGrp, spT = 0, spTarget = 0;
+/* Tách khung: góc (tháp, lồng, gối, đế, choãi) lùi chéo ra ngoài; đà nhấc lên và giãn ra */
+function computeSplit(g, parts) {
+  const st = g.st, span = Math.max(st.L || 1, st.W || 1), out = clamp(span * 0.12, 1, 2.5), up = clamp(span * 0.08, 0.7, 1.6);
+  const cx = st.x, cz = st.z, dirTo = (x, z) => { const dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz); return l > 1e-6 ? [dx / l, dz / l] : [0, 0]; };
+  const corner = ti => { const c = g.towers[ti] || g.cubes[ti]; return c ? dirTo(c.x, c.z) : [0, 0]; };
+  const beamOff = bi => { const bm = g.beams[bi]; if (!bm) return new THREE.Vector3(0, up, 0); const mx = bm.o.x + bm.a.x * bm.L / 2, mz = bm.o.z + bm.a.z * bm.L / 2, [dx, dz] = dirTo(mx, mz); return new THREE.Vector3(dx * out * 0.45, up, dz * out * 0.45); };
+  parts.forEach(p => {
+    if (p.ti !== undefined) { const [dx, dz] = corner(p.ti); p.spv = new THREE.Vector3(dx * out, 0, dz * out); }
+    else if (p.bi !== undefined) p.spv = beamOff(p.bi);
+    else p.spv = new THREE.Vector3(0, 0, 0);
+  });
+  // nhãn thông số (chỉ khung đang chọn cho đỡ rối)
+  if (st.id !== state.sel.sid) return;
+  g.beams.forEach((bm, bi) => {
+    const o = beamOff(bi), x = (bm.c0 + bm.c1) / 2;
+    const txt = `${bm.label}${bm.stub ? ' (gác trên gối)' : ''}\n${bm.sys.name} · L = ${fmt(bm.c1 - bm.c0, 2)} m\n${bm.pieces.map(p => fmtL(p)).join(' + ')} m${bm.rest > 0.01 ? ` · hở ${fmt(bm.rest * 100)} cm` : ''}`;
+    const l = label(txt, { scale: 0.32, anchorBottom: true }); l.position.set(bm.o.x + bm.a.x * x + o.x, bm.yc + bm.P.d / 2 + 0.25 + o.y, bm.o.z + bm.a.z * x + o.z); splitGrp.add(l);
+  });
+  g.towers.forEach((t, ti) => {
+    const [dx, dz] = corner(ti), r = g.risers.find(r => r.tower === ti);
+    const txt = `Tháp #${ti + 1} · ${g.sys.name}\ntruss đứng ${t.pieces.map(p => fmtL(p)).join(' + ')} = ${fmt(t.sec, 2)} m${st.base !== false ? ' · có đế' : ''}${duckOn(st) ? ' · mỏ vịt' : ''}\nđỉnh ${fmt(t.top, 2)} m${st.kind === 'grid' ? ` · lồng ở ${fmt(g.sleeveY, 2)} m` : ''}${r ? `\ngối ${g.PS ? sysOf(g.sk).model : ''} ${fmtL(r.len)} m` : ''}`;
+    const l = label(txt, { scale: 0.32, anchorBottom: true }); l.position.set(t.x + dx * out, t.top + 0.35, t.z + dz * out); splitGrp.add(l);
+  });
+}
 function drawAxes(mk) {
   const V = state.venue, t = [], sc = 0.32;
   for (let x = 0; x <= V.W + 1e-6; x += 1) { t.push(x, 0.01, -0.15, x, 0.01, x % 5 ? -0.3 : -0.5); if (x % 2 === 0) { const l = label(fmt(x), { scale: sc }); l.position.set(x, 0.05, -0.8); world.add(l); } }
@@ -1184,7 +1210,7 @@ function measureHint() {
 }
 function rebuildScene() {
   if (!renderer) return;
-  disposeGroup(world); disposeGroup(explodeGrp); partsGrp.clear();
+  disposeGroup(world); disposeGroup(explodeGrp); disposeGroup(splitGrp); partsGrp.clear();
   MATS.forEach(m => m.dispose()); MATS.clear();
   picks = []; partObjs = []; chainObjs = [];
   scene.background = col('--bg');
@@ -1219,7 +1245,8 @@ function rebuildScene() {
   const allParts = [];
   for (const g of RES) {
     const P = g.P, selS = g.st.id === state.sel.sid;
-    buildParts(g).forEach(p => {
+    const parts = buildParts(g); computeSplit(g, parts);
+    parts.forEach(p => {
       const mesh = new THREE.Mesh(geoFor(p.key), matFor(catColor(p)));
       mesh.userData.part = p;
       partsGrp.add(mesh); partObjs.push(mesh); allParts.push(p);
@@ -1312,22 +1339,25 @@ function applyTransforms() {
   const e = ease(exT), lift = ui.lift;
   partObjs.forEach(m => {
     const p = m.userData.part;
-    const ax = p.pos.x, ay = p.pos.y - p.drop * (1 - lift), az = p.pos.z;
+    const sv = p.spv, se = ease(spT);
+    const ax = p.pos.x + (sv ? sv.x * se : 0), ay = p.pos.y - p.drop * (1 - lift) + (sv ? sv.y * se : 0), az = p.pos.z + (sv ? sv.z * se : 0);
     if (p.ex && e > 0) { m.position.set(ax + (p.ex.x - ax) * e, ay + (p.ex.y - ay) * e, az + (p.ex.z - az) * e); _q.slerpQuaternions(p.quat, p.exq, e); m.quaternion.copy(_q); }
     else { m.position.set(ax, ay, az); m.quaternion.copy(p.quat); }
     const vk = CAT_VIS[p.cat]; m.visible = e > 0.02 || !vk || VIS[vk];
   });
   chainObjs.forEach(ln => {
     const p = ln.userData.part, a = ln.geometry.attributes.position;
-    if (p.chain === 'down') { a.setXYZ(0, p.pos.x, p.hookY, p.pos.z); a.setXYZ(1, p.pos.x, p.chainBot - p.chainDrop * (1 - ui.lift), p.pos.z); }
+    const se = ease(spT), ox = p.spv ? p.spv.x * se : 0, oz = p.spv ? p.spv.z * se : 0;
+    if (p.chain === 'down') { a.setXYZ(0, p.pos.x + ox, p.hookY, p.pos.z + oz); a.setXYZ(1, p.pos.x + ox, p.chainBot - p.chainDrop * (1 - ui.lift), p.pos.z + oz); }
     else { a.setXYZ(0, p.pos.x, p.hookY, p.pos.z); a.setXYZ(1, p.pos.x, state.venue.H, p.pos.z); }
     a.needsUpdate = true;
-    ln.visible = e < 0.02 && VIS.rig;
+    ln.visible = e < 0.02 && VIS.rig && (p.chain === 'down' || spT < 0.02);
   });
   world.children.forEach(o => { if (o.userData.assembled) o.visible = e < 0.5; });
   picks.forEach(pk => { pk.position.copy(pk.userData.base); pk.position.y -= pk.userData.drop * (1 - lift); });
   explodeGrp.visible = e > 0.9;
-  markerGrp.visible = e < 0.02;
+  splitGrp.visible = spT > 0.9 && e < 0.02;
+  markerGrp.visible = e < 0.02 && spT < 0.02;
   $('#legend').hidden = e > 0.5 || !VIS.util;
 }
 function updateMarker() {
@@ -1363,7 +1393,15 @@ function setExplode(on) {
   setView(on ? 'explode' : 'persp');
   if (!$('#rp-bom').hidden) renderBOM();
 }
-$('#btnExplode').addEventListener('click', () => setExplode(!ui.explode));
+$('#btnExplode').addEventListener('click', () => { if (spTarget) setSplit(false); setExplode(!ui.explode); });
+function setSplit(on) {
+  spTarget = on ? 1 : 0;
+  $('#btnSplit').setAttribute('aria-pressed', String(on));
+  $('#btnSplit').textContent = on ? 'Ghép khung' : 'Tách khung';
+  if (on && ui.explode) setExplode(false);
+  $('#vhint').textContent = on ? 'Khung đã tách: góc lùi ra ngoài, đà nhấc lên · nhãn ghi hệ truss và chiều dài' : 'Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom';
+}
+$('#btnSplit').addEventListener('click', () => setSplit(!spTarget));
 $('#btnMeasure').addEventListener('click', () => {
   measure.on = !measure.on; measure.pts = []; drawMeasure(); measureHint();
   $('#btnMeasure').setAttribute('aria-pressed', String(measure.on));
