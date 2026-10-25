@@ -1849,7 +1849,7 @@ function renderSummary() {
     if (nh) sugg.push(`Pa lăng${st.kind === 'grid' ? ' nâng lồng' : ''}: <b>${nh} × ${tons(g.wll)}</b>${st.wll > 0 ? '' : ' (tự đề xuất)'} · điểm nặng nhất ${fmt(Math.max(...g.hoists.map(h => h.kg / df)))} kg tĩnh`);
     if (g.towerRes.length) { const r = Math.max(...g.towerRes.map(t => t.reach)), bl = Math.max(...g.towerRes.map(t => t.ballast)); sugg.push(`Chân choãi: <b>4 × ${fmtL(r)} m</b> mỗi tháp (tính cần ${fmt(Math.max(...g.towerRes.map(t => t.need)), 2)} m)${bl > 0 ? ` + <b>${fmt(Math.ceil(bl / 10) * 10)} kg ballast</b>` : ''}`); }
     return `<div class="grp-t"><span style="flex:1">${esc(st.name)}</span><span class="kind">${esc(g.sys.short)}</span></div>
-    ${g.br.map((br, bi) => `<div class="beamrow ${st.id === state.sel.sid && bi === state.sel.bi ? 'sel' : ''}" data-sid="${st.id}" data-bi="${bi}" tabindex="0"><span class="nm">${br.bm.label} · ${fmt(br.bm.L, 1)} m</span>${ubar(br.maxU)}${pillFor(br.maxU)}</div>`).join('')}
+    ${g.br.map((br, bi) => `<div class="beamrow ${st.id === state.sel.sid && bi === state.sel.bi ? 'sel' : ''}" data-sid="${st.id}" data-bi="${bi}" tabindex="0"><span class="nm" title="Nhịp tính (tâm gối ↔ tâm gối): ${fmt(br.bm.L, 2)} m">${br.bm.label}${br.bm.stub ? ' (gối)' : ''} · truss ${fmt(br.bm.c1 - br.bm.c0, 1)} m <span class="hint">/ nhịp ${fmt(br.bm.L, 1)}</span></span>${ubar(br.maxU)}${pillFor(br.maxU)}</div>`).join('')}
     ${g.br.flatMap(br => (br.stubs || []).map(sb => `<div class="beamrow" style="cursor:default"><span class="nm hint">Gối ${br.bm.label} ${sb.e ? 'phải' : 'trái'}: ${fmt(sb.M)} / ${fmt(sb.capM)} kg·m</span>${ubar(sb.util)}${pillFor(sb.util)}</div>`)).join('')}
     ${g.hoists.map(h => `<div class="beamrow" style="cursor:default"><span class="nm hint">${h.inTower ? 'Pa lăng lồng' : 'Pa lăng'} #${h.i + 1}: ${fmt(h.kg)} / ${fmt(g.wll)} kg</span>${ubar(h.util)}${pillFor(h.util)}</div>`).join('')}
     ${g.towerRes.map(t => `<div class="beamrow" style="cursor:default"><span class="nm hint">Tháp (truss đứng) #${t.ti + 1}: ${fmt(t.kg)} / ${fmt(t.cap)} kg</span>${ubar(t.util)}${pillFor(t.util)}</div>`).join('')}
@@ -2003,8 +2003,8 @@ function renderDims() {
       ])}
     </tbody></table></div>
     <h3>Từng mặt</h3>
-    <div class="tblwrap"><table><thead><tr><th>Mặt</th><th class="n">Dài</th><th class="n">Gầm</th><th class="n">Đỉnh</th></tr></thead><tbody>
-      ${g.beams.map((b, i) => `<tr><td>${b.label}${b.stub ? ' (gối)' : ''}</td><td class="n">${r2(b.c1 - b.c0)}</td><td class="n">${r2(D.bots[i])}</td><td class="n">${r2(D.tops[i])}</td></tr>`).join('')}
+    <div class="tblwrap"><table><thead><tr><th>Mặt</th><th class="n">Truss</th><th class="n">Nhịp tâm</th><th class="n">Gầm</th><th class="n">Đỉnh</th></tr></thead><tbody>
+      ${g.beams.map((b, i) => `<tr><td>${b.label}${b.stub ? ' (gối)' : ''}</td><td class="n">${r2(b.c1 - b.c0)}</td><td class="n">${r2(b.L)}</td><td class="n">${r2(D.bots[i])}</td><td class="n">${r2(D.tops[i])}</td></tr>`).join('')}
     </tbody></table></div>
     <h3>Toạ độ (gốc góc trước-trái venue)</h3>
     <div class="tblwrap"><table><thead><tr><th>Điểm</th><th class="n">X</th><th class="n">Z</th><th class="n">Y</th></tr></thead><tbody>
