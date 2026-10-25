@@ -1081,10 +1081,17 @@ function initGL() {
   let down = null;
   renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', e => {
-    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || exT > 0.01 || (spT > 0.01 && !measure.on)) return;
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || exT > 0.01) return;
     const r = renderer.domElement.getBoundingClientRect();
     const p = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     const rc = new THREE.Raycaster(); rc.setFromCamera(p, camera);
+    if (spT > 0.01 && !measure.on) {
+      // chọn theo khối bao để bấm trúng cả khoảng trống giữa các ống truss
+      let best = null, bd = Infinity; const bx = new THREE.Box3(), hp = new THREE.Vector3();
+      partObjs.forEach(m => { if (!m.visible || !splitKeyOf(m.userData.part)) return; bx.setFromObject(m); if (rc.ray.intersectBox(bx, hp)) { const d = hp.distanceTo(rc.ray.origin); if (d < bd) { bd = d; best = m; } } });
+      const k = best ? splitKeyOf(best.userData.part) : null;
+      splitSel = k && k !== splitSel ? k : null; showSplitSel(); return;
+    }
     if (measure.on) {
       const h = rc.intersectObjects([...partObjs.filter(m => m.visible), ...measurables], false)[0]; if (!h) return;
       if (measure.pts.length >= 2) measure.pts = [];
@@ -1130,7 +1137,22 @@ function label(text, opts = {}) {
 }
 const MATS = new Map();
 function matFor(c) { const k = c.getHexString(); if (!MATS.has(k)) MATS.set(k, new THREE.MeshLambertMaterial({ color: c })); return MATS.get(k); }
-let LAYOUT = null, measurables = [], splitGrp, spT = 0, spTarget = 0;
+let LAYOUT = null, measurables = [], splitGrp, spT = 0, spTarget = 0, splitSel = null;
+function splitKeyOf(p) {
+  if (p.stubOf) { const g = RES.find(r => r.st.id === p.sid); return `${p.sid}:r${g ? g.risers.indexOf(p.stubOf) : 0}`; }
+  if (p.ti !== undefined) return `${p.sid}:t${p.ti}`;
+  if (p.bi !== undefined) return `${p.sid}:b${p.bi}`;
+  return null;
+}
+let selBox = null;
+function showSplitSel() {
+  splitGrp?.children.forEach(l => { l.visible = l.userData.key === splitSel; });
+  if (selBox) { scene.remove(selBox); selBox.geometry.dispose(); selBox = null; }
+  if (!splitSel) return;
+  const box = new THREE.Box3(); let any = false;
+  partObjs.forEach(m => { if (m.visible && splitKeyOf(m.userData.part) === splitSel) { box.expandByObject(m); any = true; } });
+  if (any) { box.expandByScalar(0.08); selBox = new THREE.Box3Helper(box, col('--accent')); scene.add(selBox); }
+}
 // nhãn tách khung giữ cỡ cố định trên màn hình, không phình to khi zoom gần
 const fixLbl = l => { l.material.sizeAttenuation = false; l.scale.multiplyScalar(0.07); };
 /* Tách khung: góc (tháp, lồng, gối, đế, choãi) lùi chéo ra ngoài; đà nhấc lên và giãn ra */
@@ -1147,22 +1169,24 @@ function computeSplit(g, parts) {
     else if (p.bi !== undefined) p.spv = beamOff(p.bi);
     else p.spv = new THREE.Vector3(0, 0, 0);
   });
-  // nhãn thông số (chỉ khung đang chọn cho đỡ rối)
-  if (st.id !== state.sel.sid) return;
+  // nhãn thông số: tạo cho mọi bộ phận, chỉ hiện cái được bấm vào
+  const tag = (l, key) => { l.userData.key = `${st.id}:${key}`; l.visible = l.userData.key === splitSel; };
   g.beams.forEach((bm, bi) => {
     const o = beamOff(bi), x = (bm.c0 + bm.c1) / 2;
-    const txt = `${bm.label}${bm.stub ? ' (gác trên gối)' : ''}\n${bm.sys.name} · L = ${fmt(bm.c1 - bm.c0, 2)} m\n${bm.pieces.map(p => fmtL(p)).join(' + ')} m${bm.rest > 0.01 ? ` · hở ${fmt(bm.rest * 100)} cm` : ''}`;
-    const l = label(txt, { scale: 0.32, anchorBottom: true }); l.position.set(bm.o.x + bm.a.x * x + o.x, bm.yc + bm.P.d / 2 + 0.25 + o.y, bm.o.z + bm.a.z * x + o.z); fixLbl(l); splitGrp.add(l);
+    const key = 'b' + bi;
+    const txt = `${st.name} · ${bm.label}${bm.stub ? ' (gác trên gối)' : ''}\n${bm.sys.name} · L = ${fmt(bm.c1 - bm.c0, 2)} m\n${bm.pieces.map(p => fmtL(p)).join(' + ')} m${bm.rest > 0.01 ? ` · hở ${fmt(bm.rest * 100)} cm` : ''}`;
+    const l = label(txt, { scale: 0.32, anchorBottom: true }); l.position.set(bm.o.x + bm.a.x * x + o.x, bm.yc + bm.P.d / 2 + 0.25 + o.y, bm.o.z + bm.a.z * x + o.z); fixLbl(l); tag(l, key); splitGrp.add(l);
   });
-  g.risers.forEach(r => {
-    const bm = g.beams[r.bi], o = stubOff(r), xm = r.x0 + r.len / 2;
+  g.risers.forEach((r, ri) => {
+    const bm = g.beams[r.bi], o = stubOff(r), xm = r.x0 + r.len / 2, key = 'r' + ri;
     const l = label(`Gối · ${sysOf(g.sk).name}\nL = ${fmt(r.len, 2)} m · ${RISER_CONN[st.riserConn] || ''}`, { scale: 0.28, anchorBottom: true });
-    l.position.set(bm.o.x + bm.a.x * xm + o.x, r.y + g.PS.d / 2 + 0.15 + o.y, bm.o.z + bm.a.z * xm + o.z); fixLbl(l); splitGrp.add(l);
+    l.position.set(bm.o.x + bm.a.x * xm + o.x, r.y + g.PS.d / 2 + 0.15 + o.y, bm.o.z + bm.a.z * xm + o.z); fixLbl(l); tag(l, key); splitGrp.add(l);
   });
   g.towers.forEach((t, ti) => {
     const [dx, dz] = corner(ti), r = g.risers.find(r => r.tower === ti);
-    const txt = `Tháp #${ti + 1} · ${g.sys.name}\ntruss đứng ${t.pieces.map(p => fmtL(p)).join(' + ')} = ${fmt(t.sec, 2)} m${st.base !== false ? ' · có đế' : ''}${duckOn(st) ? ' · mỏ vịt' : ''}\nđỉnh ${fmt(t.top, 2)} m${st.kind === 'grid' ? ` · lồng ở ${fmt(g.sleeveY, 2)} m` : ''}${r ? `\ngối ${g.PS ? sysOf(g.sk).model : ''} ${fmtL(r.len)} m` : ''}`;
-    const l = label(txt, { scale: 0.32, anchorBottom: true }); l.position.set(t.x + dx * out, t.top + 0.35, t.z + dz * out); fixLbl(l); splitGrp.add(l);
+    const key = 't' + ti;
+    const txt = `${st.name} · Tháp #${ti + 1} · ${g.sys.name}\ntruss đứng ${t.pieces.map(p => fmtL(p)).join(' + ')} = ${fmt(t.sec, 2)} m${st.base !== false ? ' · có đế' : ''}${duckOn(st) ? ' · mỏ vịt' : ''}\nđỉnh ${fmt(t.top, 2)} m${st.kind === 'grid' ? ` · lồng ở ${fmt(g.sleeveY, 2)} m` : ''}${r ? `\ngối ${g.PS ? sysOf(g.sk).model : ''} ${fmtL(r.len)} m` : ''}`;
+    const l = label(txt, { scale: 0.32, anchorBottom: true }); l.position.set(t.x + dx * out, t.top + 0.35, t.z + dz * out); fixLbl(l); tag(l, key); splitGrp.add(l);
   });
 }
 function drawAxes(mk) {
@@ -1283,6 +1307,7 @@ function rebuildScene() {
   const gs = curG(); if (VIS.fdim && gs) drawDims(gs, mk);
   layoutExplode(allParts);
   applyTransforms();
+  if (splitSel) showSplitSel();
   updateMarker();
 }
 /* Bung item: xếp từng nhóm item thành hàng ở bãi tập kết phía trước venue (z âm) */
@@ -1410,7 +1435,8 @@ function setSplit(on) {
   $('#btnSplit').setAttribute('aria-pressed', String(on));
   $('#btnSplit').textContent = on ? 'Ghép khung' : 'Tách khung';
   if (on && ui.explode) setExplode(false);
-  $('#vhint').textContent = on ? 'Khung đã tách: góc lùi ra ngoài, đà nhấc lên · nhãn ghi hệ truss và chiều dài' : 'Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom';
+  if (!on) { splitSel = null; showSplitSel(); }
+  $('#vhint').textContent = on ? 'Khung đã tách · bấm vào một tháp, gối hoặc đà để xem thông số, bấm lại để ẩn' : 'Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom';
 }
 $('#btnSplit').addEventListener('click', () => setSplit(!spTarget));
 $('#btnMeasure').addEventListener('click', () => {
@@ -2163,5 +2189,5 @@ analyze();
 renderLeft(); setRTab(state.ui.rtab || 'tai', !!state.ui.rOpen); renderRight(); updateLiftUI(); renderVis();
 if (initGL()) { rebuildScene(); setView('persp'); }
 document.fonts?.ready?.then(() => rebuildScene());
-window.__tp = { state: () => state, RES: () => RES, buildDAE, buildBOM, setExplode, cam: () => [camera, controls] };
+window.__tp = { state: () => state, RES: () => RES, buildDAE, buildBOM, setExplode, cam: () => [camera, controls], parts: () => partObjs };
 </script>
