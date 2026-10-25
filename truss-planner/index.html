@@ -810,12 +810,12 @@ function buildParts(g) {
   g.risers.forEach(r => {
     const bm = g.beams[r.bi], yaw = -Math.atan2(bm.a.z, bm.a.x), stubs = g.br[r.bi]?.stubs, su = stubs ? stubs[r.e].util : NaN;
     let x = r.x0;
-    r.pieces.forEach(pc => { add(`truss|${g.sk}|${pc}`, new THREE.Vector3(bm.o.x + bm.a.x * x, r.y, bm.o.z + bm.a.z * x), qYaw(yaw), { util: su, drop, riser: true, ti: r.tower }); x += pc; });
+    r.pieces.forEach(pc => { add(`truss|${g.sk}|${pc}`, new THREE.Vector3(bm.o.x + bm.a.x * x, r.y, bm.o.z + bm.a.z * x), qYaw(yaw), { util: su, drop, riser: true, ti: r.tower, stubOf: r }); x += pc; });
     if (st.riserConn && st.riserConn !== 'conical') {
       const n = Math.max(1, Math.round(st.riserClamps || 4)), s2 = Math.min(g.PS.sw, bm.P.sw) / 2, px = -bm.a.z, pz = bm.a.x, yy = r.y + g.PS.d / 2;
       for (let k = 0; k < n; k++) {
         const xc = r.clampXs[Math.floor(k / 2) % r.clampXs.length], side = k % 2 ? 1 : -1;
-        add(`clamp|${st.riserConn}`, new THREE.Vector3(bm.o.x + bm.a.x * xc + px * side * s2, yy, bm.o.z + bm.a.z * xc + pz * side * s2), qYaw(yaw + Math.PI / 2), { drop, ti: r.tower });
+        add(`clamp|${st.riserConn}`, new THREE.Vector3(bm.o.x + bm.a.x * xc + px * side * s2, yy, bm.o.z + bm.a.z * xc + pz * side * s2), qYaw(yaw + Math.PI / 2), { drop, ti: r.tower, stubOf: r });
       }
     }
   });
@@ -1130,14 +1130,19 @@ function label(text, opts = {}) {
 const MATS = new Map();
 function matFor(c) { const k = c.getHexString(); if (!MATS.has(k)) MATS.set(k, new THREE.MeshLambertMaterial({ color: c })); return MATS.get(k); }
 let LAYOUT = null, measurables = [], splitGrp, spT = 0, spTarget = 0;
+// nhãn tách khung giữ cỡ cố định trên màn hình, không phình to khi zoom gần
+const fixLbl = l => { l.material.sizeAttenuation = false; l.scale.multiplyScalar(0.07); };
 /* Tách khung: góc (tháp, lồng, gối, đế, choãi) lùi chéo ra ngoài; đà nhấc lên và giãn ra */
 function computeSplit(g, parts) {
   const st = g.st, span = Math.max(st.L || 1, st.W || 1), out = clamp(span * 0.12, 1, 2.5), up = clamp(span * 0.08, 0.7, 1.6);
   const cx = st.x, cz = st.z, dirTo = (x, z) => { const dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz); return l > 1e-6 ? [dx / l, dz / l] : [0, 0]; };
   const corner = ti => { const c = g.towers[ti] || g.cubes[ti]; return c ? dirTo(c.x, c.z) : [0, 0]; };
   const beamOff = bi => { const bm = g.beams[bi]; if (!bm) return new THREE.Vector3(0, up, 0); const mx = bm.o.x + bm.a.x * bm.L / 2, mz = bm.o.z + bm.a.z * bm.L / 2, [dx, dz] = dirTo(mx, mz); return new THREE.Vector3(dx * out * 0.45, up, dz * out * 0.45); };
+  // gối tách riêng: nằm giữa tháp (lùi ra) và đà (nhấc lên), trượt thêm vào trong nhịp theo hướng gối
+  const stubOff = r => { const [dx, dz] = corner(r.tower), bm = g.beams[r.bi]; return new THREE.Vector3(dx * out * 0.5 + bm.a.x * r.dir * 0.4, up * 0.5, dz * out * 0.5 + bm.a.z * r.dir * 0.4); };
   parts.forEach(p => {
-    if (p.ti !== undefined) { const [dx, dz] = corner(p.ti); p.spv = new THREE.Vector3(dx * out, 0, dz * out); }
+    if (p.stubOf) p.spv = stubOff(p.stubOf);
+    else if (p.ti !== undefined) { const [dx, dz] = corner(p.ti); p.spv = new THREE.Vector3(dx * out, 0, dz * out); }
     else if (p.bi !== undefined) p.spv = beamOff(p.bi);
     else p.spv = new THREE.Vector3(0, 0, 0);
   });
@@ -1146,12 +1151,17 @@ function computeSplit(g, parts) {
   g.beams.forEach((bm, bi) => {
     const o = beamOff(bi), x = (bm.c0 + bm.c1) / 2;
     const txt = `${bm.label}${bm.stub ? ' (gác trên gối)' : ''}\n${bm.sys.name} · L = ${fmt(bm.c1 - bm.c0, 2)} m\n${bm.pieces.map(p => fmtL(p)).join(' + ')} m${bm.rest > 0.01 ? ` · hở ${fmt(bm.rest * 100)} cm` : ''}`;
-    const l = label(txt, { scale: 0.32, anchorBottom: true }); l.position.set(bm.o.x + bm.a.x * x + o.x, bm.yc + bm.P.d / 2 + 0.25 + o.y, bm.o.z + bm.a.z * x + o.z); splitGrp.add(l);
+    const l = label(txt, { scale: 0.32, anchorBottom: true }); l.position.set(bm.o.x + bm.a.x * x + o.x, bm.yc + bm.P.d / 2 + 0.25 + o.y, bm.o.z + bm.a.z * x + o.z); fixLbl(l); splitGrp.add(l);
+  });
+  g.risers.forEach(r => {
+    const bm = g.beams[r.bi], o = stubOff(r), xm = r.x0 + r.len / 2;
+    const l = label(`Gối · ${sysOf(g.sk).name}\nL = ${fmt(r.len, 2)} m · ${RISER_CONN[st.riserConn] || ''}`, { scale: 0.28, anchorBottom: true });
+    l.position.set(bm.o.x + bm.a.x * xm + o.x, r.y + g.PS.d / 2 + 0.15 + o.y, bm.o.z + bm.a.z * xm + o.z); fixLbl(l); splitGrp.add(l);
   });
   g.towers.forEach((t, ti) => {
     const [dx, dz] = corner(ti), r = g.risers.find(r => r.tower === ti);
     const txt = `Tháp #${ti + 1} · ${g.sys.name}\ntruss đứng ${t.pieces.map(p => fmtL(p)).join(' + ')} = ${fmt(t.sec, 2)} m${st.base !== false ? ' · có đế' : ''}${duckOn(st) ? ' · mỏ vịt' : ''}\nđỉnh ${fmt(t.top, 2)} m${st.kind === 'grid' ? ` · lồng ở ${fmt(g.sleeveY, 2)} m` : ''}${r ? `\ngối ${g.PS ? sysOf(g.sk).model : ''} ${fmtL(r.len)} m` : ''}`;
-    const l = label(txt, { scale: 0.32, anchorBottom: true }); l.position.set(t.x + dx * out, t.top + 0.35, t.z + dz * out); splitGrp.add(l);
+    const l = label(txt, { scale: 0.32, anchorBottom: true }); l.position.set(t.x + dx * out, t.top + 0.35, t.z + dz * out); fixLbl(l); splitGrp.add(l);
   });
 }
 function drawAxes(mk) {
