@@ -196,6 +196,7 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
     <div class="brand">Truss Rigging Planner<small>bàn dựng khung</small></div>
     <div class="spacer"></div>
     <button class="btn" id="btnExport">Dự án</button>
+    <button class="btn" id="btnPdf">Xuất PDF</button>
     <button class="btn primary" id="btnSkp">Xuất SketchUp</button>
   </header>
 
@@ -1503,6 +1504,68 @@ async function saveFile(filename, data) {
   try { await dl.save({ filename, data }); toast(`Đã tải ${filename}`); return true; }
   catch (e) { if (e?.code !== 'declined') toast(`Không tải được: ${e?.message || e?.code || 'lỗi'}`); return false; }
 }
+/* ---------- Xuất PDF theo view đang xem ---------- */
+// PDF một trang A3 ngang: ảnh khung đúng góc nhìn trên màn hình + tiêu đề, danh sách khung. Chữ vẽ vào ảnh nên giữ được dấu tiếng Việt.
+function pdfFromJpeg(jpg, iw, ih, pw, ph) {
+  const enc = new TextEncoder(), chunks = [], offs = [];
+  let len = 0;
+  const put = d => { const b = typeof d === 'string' ? enc.encode(d) : d; chunks.push(b); len += b.length; };
+  const obj = (n, body) => { offs[n] = len; put(`${n} 0 obj\n`); body(); put('\nendobj\n'); };
+  const cs = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => put('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
+  obj(3, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`));
+  obj(4, () => { put(`<< /Type /XObject /Subtype /Image /Width ${iw} /Height ${ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`); put(jpg); put('\nendstream'); });
+  obj(5, () => put(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+  const xref = len;
+  put(`xref\n0 6\n0000000000 65535 f \n${offs.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  const out = new Uint8Array(len); let k = 0; chunks.forEach(c => { out.set(c, k); k += c.length; });
+  return out;
+}
+async function exportPdf() {
+  if (!renderer) { toast('Chưa có khung 3D để xuất.'); return; }
+  // Chụp lại view ở độ phân giải cao hơn màn hình cho bản in nét
+  const pr0 = renderer.getPixelRatio(), cw = vp.clientWidth, ch = vp.clientHeight;
+  renderer.setPixelRatio(Math.min(3, Math.max(2, 2400 / Math.max(1, cw)))); renderer.setSize(cw, ch, false);
+  renderer.render(scene, camera);
+  const shot = document.createElement('canvas'); shot.width = renderer.domElement.width; shot.height = renderer.domElement.height;
+  shot.getContext('2d').drawImage(renderer.domElement, 0, 0);
+  renderer.setPixelRatio(pr0); renderer.setSize(cw, ch, false); renderer.render(scene, camera);
+  // Trang A3 ngang (pt) → canvas ~ 3500 px
+  const PW = 1190.55, PH = 841.89, S = 3508 / PW, W = Math.round(PW * S), H = Math.round(PH * S);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  const F = n => `${n}px ${css('--f-body') || 'sans-serif'}`, FD = n => `600 ${n}px ${css('--f-display') || 'sans-serif'}`;
+  x.fillStyle = css('--bg'); x.fillRect(0, 0, W, H);
+  const m = 110, head = 230, foot = 120;
+  const vName = { persp: '3D', top: 'Mặt bằng', front: 'Mặt đứng', side: 'Mặt bên' }[curView] || '3D';
+  const mode = [$('#btnExplode')?.getAttribute('aria-pressed') === 'true' && 'Bung item', $('#btnSplit')?.getAttribute('aria-pressed') === 'true' && 'Tách khung'].filter(Boolean).join(' · ');
+  const d = new Date(), date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  x.textBaseline = 'alphabetic';
+  x.fillStyle = css('--ink'); x.font = FD(64); x.fillText(state.name || 'Dự án truss', m, m + 50);
+  x.fillStyle = css('--muted'); x.font = F(38);
+  const V = state.venue; x.fillText(`Venue ${fmt(V.W, 1)} × ${fmt(V.D, 1)} × ${fmt(V.H, 1)} m · ${RES.length} khung`, m, m + 110);
+  x.textAlign = 'right'; x.fillStyle = css('--ink'); x.font = FD(48); x.fillText(vName + (mode ? ' · ' + mode : ''), W - m, m + 50);
+  x.fillStyle = css('--muted'); x.font = F(38); x.fillText(date, W - m, m + 110); x.textAlign = 'left';
+  // Ảnh view: giữ tỉ lệ, canh giữa vùng giữa trang
+  const bx = m, by = head, bw = W - 2 * m, bh = H - head - foot - 150;
+  const k = Math.min(bw / shot.width, bh / shot.height), iw = shot.width * k, ih = shot.height * k;
+  x.drawImage(shot, bx + (bw - iw) / 2, by + (bh - ih) / 2, iw, ih);
+  x.strokeStyle = css('--line') || '#333'; x.lineWidth = 3; x.strokeRect(bx, by, bw, bh);
+  // Danh sách khung dưới ảnh
+  x.font = F(30); x.fillStyle = css('--ink');
+  const lines = RES.map(g => { const st = g.st, kind = { flown: 'treo motor', box: 'khung vuông treo', goal: 'goalpost', grid: 'ground support' }[st.kind] || st.kind;
+    return `${st.name} (${kind}) · ${g.sys.name} · ${fmt(st.L, 2)}${st.kind === 'goal' || st.kind === 'flown' ? '' : ` × ${fmt(st.W, 2)}`} m · đỉnh ${fmt(g.Htop, 2)} m`; });
+  let ly = by + bh + 60, lx = m; const colW = (W - 2 * m) / 2;
+  lines.slice(0, 6).forEach((t, i) => { if (i === 3) { lx = m + colW; ly = by + bh + 60; } while (t.length > 20 && x.measureText(t).width > colW - 40) t = t.slice(0, -2) + '…'; x.fillText(t, lx, ly); ly += 46; });
+  x.fillStyle = css('--muted'); x.font = F(28);
+  x.fillText('Truss Rigging Planner · số liệu ước tính để lên phương án, không dùng làm hồ sơ an toàn', m, H - m + 40);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+  const jpg = new Uint8Array(await blob.arrayBuffer());
+  const pdf = pdfFromJpeg(jpg, W, H, PW, PH);
+  await saveFile(`${fileBase()}_${ascii(vName).replace(/[^\w]+/g, '')}.pdf`, new Blob([pdf], { type: 'application/pdf' }));
+}
+$('#btnPdf').addEventListener('click', exportPdf);
 $('#btnSkp').addEventListener('click', async () => {
   if (!window.JSZip) { toast('Thư viện nén chưa tải xong, thử lại sau vài giây.'); return; }
   const zip = new window.JSZip();
