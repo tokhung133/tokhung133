@@ -358,8 +358,8 @@ function sampleProject() {
     venue: { W: 24, D: 18, H: 8, ceiling: true, df: 1.2, defl: 200, hpct: 5, wind: 0, stage: { w: 12, d: 6, h: 1.2, x: 12, z: 14 } },
     lib: clone(DEF_LIB),
     structs: [
-      { id: uid(), name: 'Grid sân khấu', kind: 'grid', sys: 'gt_f44', conn: 'conical', riser: 1.5, riserConn: 'clamp8', riserClamps: 4, L: 10.4, W: 6.4, H: 6.5, x: 12, z: 13.5, rot: 0, hoists: 2, inset: 0.5, wll: 0,
-        eq: [E('led', 1, 3.3, 1, { w: 5, h: 3 }), ...[1.3, 3.1, 4.9, 6.7, 8.5, 10.3].map(x => E('mh_spot', 0, x)), ...[1.4, 3.8, 6.2].map(x => E('par', 2, x, 2)), ...[1.4, 3.8, 6.2].map(x => E('par', 3, x, 2))] },
+      { id: uid(), name: 'Grid sân khấu', kind: 'grid', sys: 'gt_f44', conn: 'conical', riser: 1, riserConn: 'clamp8', riserClamps: 4, riserSides: [true, false, false, false], riserInset: 0, L: 11.6, W: 7.6, H: 5.5, x: 12, z: 13.5, rot: 0, hoists: 2, inset: 0.5, wll: 0,
+        eq: [E('led', 1, 3.3, 1, { w: 5, h: 3 }), ...[1.3, 3.1, 4.9, 6.7, 8.5, 10.3].map(x => E('mh_spot', 4, x)), ...[1.5, 4.5, 7.5, 10.5].map(x => E('mh_beam', 0, x)), ...[1.4, 3.8, 6.2].map(x => E('par', 2, x, 2)), ...[1.4, 3.8, 6.2].map(x => E('par', 3, x, 2))] },
       { id: uid(), name: 'Truss treo mặt tiền', kind: 'flown', sys: 'gt_f34', conn: 'conical', L: 14, W: 0, H: 6, x: 12, z: 8.5, rot: 0, hoists: 3, inset: 0.5, wll: 0,
         eq: [...[1, 2.7, 4.4, 6.1, 7.9, 9.6, 11.3, 13].map(x => E('mh_beam', 0, x)), E('cable', 0, 0, 1, { len: 14 })] },
       { id: uid(), name: 'Khung vuông khán giả', kind: 'box', sys: 'gt_f34', conn: 'conical', L: 6.58, W: 4.58, H: 5.5, x: 12, z: 4.2, rot: 0, hoists: 4, inset: 0.5, wll: 0,
@@ -372,7 +372,7 @@ function sampleProject() {
   };
 }
 
-const STORE_KEY = 'truss-planner-v4';
+const STORE_KEY = 'truss-planner-v5';
 function loadState() {
   try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s && s.venue && s.structs && s.lib && s.lib.systems) return s; } catch (e) {}
   return null;
@@ -476,7 +476,7 @@ function geom(st) {
   const toW = (u, v) => ({ x: st.x + u * c - v * s, z: st.z + u * s + v * c });
   const axis = (du, dv) => ({ x: du * c - dv * s, z: du * s + dv * c });
   const beams = [], towers = [], cubes = [], risers = [];
-  let ecc = 0, sleeveY = 0;
+  let sleeveY = 0;
   const L = Math.max(1, st.L), W = Math.max(1, st.W || 1);
   const B = (label, Lb, u0, v0, du, dv, yc, c0, c1, sups) => beams.push({ label, L: Lb, u0, v0, du, dv, yc, c0, c1, sups });
   if (st.kind === 'flown') {
@@ -494,21 +494,6 @@ function geom(st) {
     const yc = st.H - d / 2;
     B('Xà ngang', L, -L / 2, 0, 1, 0, yc, d, L - d, [{ x: d / 2, kind: 'tower', id: 0 }, { x: L - d / 2, kind: 'tower', id: 1 }]);
     [[-L / 2 + d / 2, 0], [L / 2 - d / 2, 0]].forEach(([a, b2]) => { towers.push({ u: a, v: b2 }); cubes.push({ ...toW(a, b2), y: yc }); });
-  } else if (st.riser > 0) {
-    // Gối: khúc truss đứng gá ở góc ngoài lồng (qua cube chuyển), cube trên đỉnh gối, grid bắt vào cube trên
-    const sl = Math.max(d, P.w) + SLEEVE_PAD, off = sl / 2 + d / 2, cu = L / 2 + off, cv = W / 2 + off, Lb = 2 * cu + d, Wb = 2 * cv + d, yc = st.H - d / 2;
-    B('Trước', Lb, -Lb / 2, -cv, 1, 0, yc, d, Lb - d, [{ x: d / 2, kind: 'tower', id: 0 }, { x: Lb - d / 2, kind: 'tower', id: 1 }]);
-    B('Sau', Lb, -Lb / 2, cv, 1, 0, yc, d, Lb - d, [{ x: d / 2, kind: 'tower', id: 3 }, { x: Lb - d / 2, kind: 'tower', id: 2 }]);
-    B('Trái', Wb, -cu, -Wb / 2, 0, 1, yc, d, Wb - d, [{ x: d / 2, kind: 'tower', id: 0 }, { x: Wb - d / 2, kind: 'tower', id: 3 }]);
-    B('Phải', Wb, cu, -Wb / 2, 0, 1, yc, d, Wb - d, [{ x: d / 2, kind: 'tower', id: 1 }, { x: Wb - d / 2, kind: 'tower', id: 2 }]);
-    const dec = decompose(st.riser, lib.stock), y0 = st.H - d - st.riser;
-    [[-cu, -cv], [cu, -cv], [cu, cv], [-cu, cv]].forEach(([a, b2]) => {
-      const w = toW(a, b2);
-      cubes.push({ ...w, y: yc }, { ...w, y: y0 - d / 2, adapter: true });
-      risers.push({ ...w, y0, pieces: dec.pieces, rest: dec.rest });
-    });
-    towers.push({ u: -L / 2, v: -W / 2 }, { u: L / 2, v: -W / 2 }, { u: L / 2, v: W / 2 }, { u: -L / 2, v: W / 2 });
-    ecc = off * Math.SQRT2; sleeveY = y0 - d / 2;
   } else {
     const yc = st.H - d / 2, sl = Math.max(d, P.w) + SLEEVE_PAD;
     sleeveY = yc;
@@ -528,13 +513,36 @@ function geom(st) {
     bm.pieces.forEach((p, i) => { spans.push({ x0: x, x1: x + p, len: p }); x += p; if (attached || i < bm.pieces.length - 1) joints.push(x); });
     bm.joints = joints; bm.spans = spans;
   }
+  // Tầng trên: gối đứng trên thanh grid dưới (sát hai đầu), thanh truss dài gác lên gối
+  const rz = ['grid', 'goal', 'box'].includes(st.kind) ? Math.max(0, +st.riser || 0) : 0;
+  if (rz > 0) {
+    const sides = st.riserSides || [true, true, false, false], nLow = beams.length, decR = decompose(rz, lib.stock);
+    for (let bi = 0; bi < nLow; bi++) {
+      if (!sides[bi]) continue;
+      const lo = beams[bi], Lu = decompose(lo.c1 - lo.c0 - 2 * (+st.riserInset || 0), lib.stock).pieces.reduce((a, p) => a + p, 0);
+      if (Lu < 1) continue;
+      const xs = (lo.c0 + lo.c1) / 2 - Lu / 2, up = { label: `${lo.label} · tầng trên`, L: Lu, u0: lo.u0 + lo.du * xs, v0: lo.v0 + lo.dv * xs, du: lo.du, dv: lo.dv, yc: lo.yc + d + rz, c0: 0, c1: Lu, sups: [{ x: d / 2, kind: 'stub', id: 0 }, { x: Lu - d / 2, kind: 'stub', id: 1 }], upper: bi, free: true };
+      up.stubX = [xs + d / 2, xs + Lu - d / 2];
+      beams.push(up);
+      up.stubX.forEach(x => risers.push({ lower: bi, x, y0: lo.yc + d / 2, pieces: decR.pieces, rest: decR.rest }));
+    }
+  }
+  for (const bm of beams) {
+    if (bm.upper === undefined) continue;
+    bm.o = toW(bm.u0, bm.v0); bm.a = axis(bm.du, bm.dv);
+    const dec = decompose(bm.L, lib.stock); bm.pieces = dec.pieces; bm.rest = dec.rest;
+    let x = 0; const joints = [], spans = [];
+    bm.pieces.forEach((p, i) => { spans.push({ x0: x, x1: x + p, len: p }); x += p; if (i < bm.pieces.length - 1) joints.push(x); });
+    bm.joints = joints; bm.spans = spans;
+  }
+  risers.forEach(r => { const lo = beams[r.lower]; r.wx = lo.o.x + lo.a.x * r.x; r.wz = lo.o.z + lo.a.z * r.x; });
   for (const t of towers) {
     const w = toW(t.u, t.v); t.x = w.x; t.z = w.z;
     if (st.kind === 'goal') { const dec = decompose(st.H - d - 0.03, lib.stock); t.pieces = dec.pieces; t.rest = dec.rest; t.top = 0.03 + dec.pieces.reduce((a, p) => a + p, 0) + d; }
     else { const dec = decomposeUp(sleeveY + sleeveH(sys) / 2 + 0.3, lib.stock); t.pieces = dec.pieces; t.rest = 0; t.top = 0.03 + dec.pieces.reduce((a, p) => a + p, 0) + 1.0; }
   }
   const drop = st.kind === 'grid' ? Math.max(0, sleeveY - sleeveH(sys) / 2 - 0.4) : 0;
-  return { st, sys, mat, conn, P, beams, towers, cubes, risers, ecc, sleeveY, drop, yaw: -th };
+  return { st, sys, mat, conn, P, beams, towers, cubes, risers, sleeveY, drop, yaw: -th };
 }
 
 /* ---------- Phân tích toàn dự án ---------- */
@@ -572,11 +580,17 @@ function analyze() {
   const df = state.venue.df || 1, lib = LIB(), V = state.venue;
   RES = state.structs.map(st => {
     const g = geom(st);
-    g.br = g.beams.map((bm, bi) => {
+    const extra = {}, order = g.beams.map((bm, bi) => bi).sort((a, b) => (g.beams[b].upper !== undefined) - (g.beams[a].upper !== undefined));
+    const brArr = [];
+    order.forEach(bi => { brArr[bi] = analyzeBeam(bi); });
+    g.br = brArr;
+    function analyzeBeam(bi) {
+      const bm = g.beams[bi];
       const { pts, udls } = beamLoads(g, bm, bi);
+      (extra[bi] || []).forEach(p => pts.push(p));
       const sol = solveBeam(bm.L, bm.sups, pts, udls, g.P.EI);
       const out = { bm, bi, pts, udls, sol, maxU: NaN, at: 0, dmax: 0, dlim: 0 };
-      if (!sol) return out;
+      if (!sol) { if (bm.upper !== undefined) (extra[bm.upper] ||= []).push(...pts.map(p => ({ ...p, x: bm.stubX[0] }))); return out; }
       const u = new Float64Array(sol.n + 1); let mx = 0, at = 0;
       for (let j = 0; j <= sol.n; j++) {
         const c = capAt(g, bm, sol.xs[j]);
@@ -590,8 +604,12 @@ function analyze() {
       let span = 0; for (let i = 1; i < sx.length; i++) span = Math.max(span, sx[i] - sx[i - 1]);
       span = Math.max(span, 2 * sx[0], 2 * (bm.L - sx[sx.length - 1]));
       out.dlim = span / (V.defl || 200);
+      if (bm.upper !== undefined) {
+        const stubKg = (g.P.wkg * (+st.riser || 0) + g.conn.kgChord * g.P.n) * df;
+        sol.R.forEach((r, k) => (extra[bm.upper] ||= []).push({ x: bm.stubX[k] ?? bm.stubX[0], kg: r.kg + stubKg, src: 'stub' }));
+      }
       return out;
-    });
+    }
     const sup = {};
     g.br.forEach(br => { if (!br.sol) return; br.bm.sups.forEach(s => { const r = br.sol.R.find(r => Math.abs(r.x - s.x) < br.sol.h * 0.6); if (r) { const k = s.kind + s.id; (sup[k] ||= { kind: s.kind, id: s.id, kg: 0 }).kg += r.kg; } }); });
     g.hoists = []; g.towerRes = [];
@@ -609,7 +627,7 @@ function analyze() {
       g.towers.forEach((t, ti) => {
         const beamKg = sup['tower' + ti]?.kg || 0, tr0 = {};
         let kg;
-        if (st.kind === 'grid') { const rk = st.riser > 0 ? (2 * sys.kCube + g.P.wkg * st.riser) * df : 0; const lift = beamKg + sys.kSleeve * df + rk; tr0.ecc = g.ecc; tr0.Me = (beamKg + rk) * g.ecc; kg = lift + (g.P.wkg * (t.top - 1.03) + sys.kTop) * df; g.hoists.push({ i: ti, kg: lift, pos: { x: t.x, z: t.z, y: t.top - 0.5 }, inTower: true }); }
+        if (st.kind === 'grid') { const lift = beamKg + sys.kSleeve * df; kg = lift + (g.P.wkg * (t.top - 1.03) + sys.kTop) * df; g.hoists.push({ i: ti, kg: lift, pos: { x: t.x, z: t.z, y: t.top - 0.5 }, inTower: true }); }
         else kg = beamKg + (sys.kCube + g.P.wkg * (t.top - 0.03 - g.P.d)) * df;
         const Pcr = Math.PI ** 2 * g.P.EI / ((st.kind === 'goal' ? 2.0 : 1.5) * Math.max(1, t.top)) ** 2 / G;
         const cap = Math.min(g.P.Ncap, Pcr / 2);
@@ -728,13 +746,16 @@ function buildParts(g) {
   g.cubes.forEach(c => add(`cube|${sk}`, new THREE.Vector3(c.x, c.y, c.z), qYaw(g.yaw), { drop }));
   g.risers.forEach(r => {
     let y = r.y0;
-    r.pieces.forEach(pc => { add(`truss|${sk}|${pc}`, new THREE.Vector3(r.x, y, r.z), qVert(g.yaw), { util: NaN, drop, riser: true }); y += pc; });
+    r.pieces.forEach(pc => { add(`truss|${sk}|${pc}`, new THREE.Vector3(r.wx, y, r.wz), qVert(g.yaw), { util: NaN, drop, riser: true }); y += pc; });
     if (st.riserConn && st.riserConn !== 'conical') {
-      const n = Math.max(1, Math.round(st.riserClamps || 4)), s2 = g.P.s / 2;
-      for (let k = 0; k < n; k++) {
-        const ang = g.yaw + Math.PI / 4 + k * 2 * Math.PI / n, rr = s2 * Math.SQRT2;
-        add(`clamp|${st.riserConn}`, new THREE.Vector3(r.x + Math.cos(ang) * rr, st.H - g.P.d - 0.04, r.z - Math.sin(ang) * rr), qYaw(ang), { drop });
-      }
+      const n = Math.max(1, Math.round(st.riserClamps || 4)), lo = g.beams[r.lower], yaw = -Math.atan2(lo.a.z, lo.a.x), s2 = g.P.s / 2;
+      const sx = lo.a.x, sz = lo.a.z, px = -sz, pz = sx;
+      [r.y0, r.y0 + (+st.riser || 0)].forEach(yy => {
+        for (let k = 0; k < n; k++) {
+          const q = k % 4, ax = (q === 0 || q === 3 ? -1 : 1) * s2, pp = (q < 2 ? -1 : 1) * s2;
+          add(`clamp|${st.riserConn}`, new THREE.Vector3(r.wx + sx * ax + px * pp, yy, r.wz + sz * ax + pz * pp), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), { drop });
+        }
+      });
     }
   });
   g.towers.forEach((t, ti) => {
@@ -767,11 +788,11 @@ function buildBOM() {
   const G3 = '3. Phụ kiện nối', G4 = '4. Treo, nâng & an toàn', G5 = '5. Kẹp thiết bị', G6 = '6. Thiết bị trên khung';
   for (const g of RES) {
     const st = g.st;
-    buildParts(g).forEach(p => add(GR[p.cat], itemName(p.key), p.cat === 'truss' ? (p.tower ? 'đứng (tháp)' : p.riser ? 'đứng (gối)' : 'ngang') : p.cat === 'clamp' ? 'nối gối ↔ cube' : '', 1, itemKg(p.key), p.key));
+    buildParts(g).forEach(p => add(GR[p.cat], itemName(p.key), p.cat === 'truss' ? (p.tower ? 'đứng (tháp)' : p.riser ? 'đứng (gối)' : 'ngang') : p.cat === 'clamp' ? 'nối gối với truss dưới / trên' : '', 1, itemKg(p.key), p.key));
     let joints = 0;
     g.beams.forEach(bm => joints += bm.joints.length);
     g.towers.forEach(t => joints += t.pieces.length + 1);
-    g.risers.forEach(r => joints += r.pieces.length + (st.riserConn === 'conical' ? 1 : 0));
+    g.risers.forEach(r => joints += r.pieces.length - 1 + (st.riserConn === 'conical' ? 2 : 0));
     if (g.towerRes.length) add(G4, 'Cùm xoay gắn choãi vào tháp', 'Ø48–51', 4 * g.towerRes.length);
     g.conn.parts.forEach(([nm, q]) => add(G3, nm, g.sys.short, joints * g.P.n * q));
     const nh = g.hoists.length;
@@ -814,10 +835,10 @@ function warnings() {
       if (br.bm.rest > 0.01) out.push({ lv: 'warn', t: `${lb}: không ghép tròn bằng đoạn trong kho, hụt ${fmt(br.bm.rest * 100)} cm. Bấm "Làm tròn theo kho".` });
     });
     g.risers.forEach((r, ri) => { if (ri === 0 && r.rest > 0.01) out.push({ lv: 'warn', t: `${nm}: khúc gối ${fmt(st.riser, 2)} m không ghép tròn bằng đoạn trong kho (hụt ${fmt(r.rest * 100)} cm).` }); });
-    if (st.kind === 'grid' && st.riser > 0) {
-      const me = Math.max(...g.towerRes.map(t => t.Me || 0));
-      out.push({ lv: 'warn', t: `${nm}: gối đặt lệch tâm tháp ${fmt(g.ecc, 2)} m, tạo mô men ≈ ${fmt(me)} kg·m lên lồng và tháp. Xác nhận lồng chịu được tải lệch tâm này theo catalogue hãng, giằng chéo đỉnh gối.` });
-      if (st.riserConn !== 'conical') out.push({ lv: 'info', t: `${nm}: ${RISER_CONN[st.riserConn]} chỉ giữ cube với gối, tải đứng truyền qua mặt tì. Dùng cùm có tải cho phép in trên thân, đủ ${fmt(st.riserClamps || 4)} cái mỗi gối.` });
+    if (g.risers.length) {
+      const top = Math.max(...g.beams.filter(b => b.upper !== undefined).map(b => b.yc + g.P.d / 2));
+      if (top > V.H - 0.2) out.push({ lv: 'crit', t: `${nm}: tầng trên cao ${fmt(top, 2)} m, chạm trần ${fmt(V.H, 1)} m.` });
+      if (st.riserConn !== 'conical') out.push({ lv: 'info', t: `${nm}: gối nối bằng ${RISER_CONN[st.riserConn]}, ${fmt(st.riserClamps || 4)} cùm mỗi đầu gối. Tải đứng truyền qua mặt tì; cùm giữ không cho trượt, lật. Dùng cùm có tải cho phép in trên thân và giằng chéo cho tầng trên.` });
     }
     g.towers.forEach((t, ti) => { if (t.rest > 0.01) out.push({ lv: 'warn', t: `${nm}: chân tháp #${ti + 1} hụt ${fmt(t.rest * 100)} cm. Bấm "Làm tròn theo kho".` }); });
     st.eq.forEach(e => { const bm = g.beams[e.beam || 0]; if (!bm) out.push({ lv: 'warn', t: `${nm}: có thiết bị gắn vào cạnh không còn tồn tại.` }); else if (e.x < bm.c0 - 0.01 || e.x > bm.c1 + 0.01) out.push({ lv: 'warn', t: `${nm} · ${bm.label}: thiết bị ở x = ${fmt(e.x, 2)} m nằm ngoài đoạn truss (${fmt(bm.c0, 2)}–${fmt(bm.c1, 2)} m).` }); });
@@ -1388,11 +1409,12 @@ function khungHTML() {
           ${num(`structs.${i}.x`, st.x, 'Tâm x', 'm', 0.5)}${num(`structs.${i}.z`, st.z, 'Tâm z', 'm', 0.5)}
           ${num(`structs.${i}.rot`, st.rot, 'Xoay', '°', 15)}
           ${st.kind === 'flown' ? `${num(`structs.${i}.hoists`, st.hoists, 'Số pa lăng', '', 1)}${num(`structs.${i}.inset`, st.inset, 'Cách đầu thanh', 'm', 0.1)}` : ''}
-          ${st.kind === 'grid' ? `<div class="f"><label for="i_r${i}">Khúc gối trên lồng</label><select id="i_r${i}" data-k="structs.${i}.riser" data-num="1" data-rr="1">${[0, 0.5, 1, 1.5, 2, 2.5, 3].map(v => `<option value="${v}" ${v == (st.riser || 0) ? 'selected' : ''}>${v ? fmtL(v) + ' m' : 'Không dùng'}</option>`).join('')}</select></div>` : ''}
-          ${st.kind === 'grid' && st.riser > 0 ? `<div class="f"><label for="i_rc${i}">Nối gối ↔ cube</label><select id="i_rc${i}" data-k="structs.${i}.riserConn" data-rr="1">${Object.entries(RISER_CONN).map(([k, v]) => `<option value="${k}" ${k === st.riserConn ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>${st.riserConn !== 'conical' ? num(`structs.${i}.riserClamps`, st.riserClamps || 4, 'Số cùm mỗi gối', '', 1) : ''}` : ''}
+          ${['grid', 'goal', 'box'].includes(st.kind) ? `<div class="f"><label for="i_r${i}">Tầng trên (gối)</label><select id="i_r${i}" data-k="structs.${i}.riser" data-num="1" data-rr="1">${[0, 0.5, 1, 1.5, 2, 2.5, 3].map(v => `<option value="${v}" ${v == (st.riser || 0) ? 'selected' : ''}>${v ? 'Gối ' + fmtL(v) + ' m' : 'Không dùng'}</option>`).join('')}</select></div>` : ''}
+          ${['grid', 'goal', 'box'].includes(st.kind) && st.riser > 0 ? `<div class="f"><label for="i_rc${i}">Nối gối</label><select id="i_rc${i}" data-k="structs.${i}.riserConn" data-rr="1">${Object.entries(RISER_CONN).map(([k, v]) => `<option value="${k}" ${k === st.riserConn ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>${st.riserConn !== 'conical' ? num(`structs.${i}.riserClamps`, st.riserClamps || 4, 'Số cùm mỗi đầu gối', '', 1) : ''}${num(`structs.${i}.riserInset`, st.riserInset || 0, 'Lùi gối vào so với đầu truss dưới', 'm', 0.1)}
+          <div class="f wide"><label>Gác tầng trên lên cạnh</label><div class="row">${(geomCache(st).beams.filter(b => b.upper === undefined)).map((b, bi) => `<label class="check"><input type="checkbox" data-side="${bi}" data-si="${i}" ${(st.riserSides || [true, true, false, false])[bi] ? 'checked' : ''}> ${b.label}</label>`).join('')}</div></div>` : ''}
           ${st.kind !== 'goal' ? `<div class="f"><label for="i_w${i}">Pa lăng</label><select id="i_w${i}" data-k="structs.${i}.wll" data-num="1" data-rr="1"><option value="0" ${!(st.wll > 0) ? 'selected' : ''}>Tự đề xuất${g ? ` (${tons(g.wll)})` : ''}</option>${lib.hoists.map(h => `<option value="${h.wll}" ${h.wll == st.wll ? 'selected' : ''}>${tons(h.wll)}</option>`).join('')}</select></div>` : ''}
         </div>
-        <div class="hint">${connHint(st.conn)}${st.kind === 'grid' ? (st.riser > 0 ? ` Gối: lồng ôm tháp, cube chuyển gá ở góc ngoài lồng, khúc truss đứng ${fmtL(st.riser)} m, cube trên đỉnh nối gối bằng ${RISER_CONN[st.riserConn] || ''}; grid bắt vào cube trên. Lồng chỉ cần lên ${fmt(geomCache(st).sleeveY, 2)} m nên tháp thấp hơn, pa lăng không chiếm chiều cao grid.` : ' Ground support: lồng ôm tháp, grid bắt vào lồng, pa lăng trong đầu tháp kéo lồng lên. Muốn grid cao hơn mà tháp thấp, chọn "Khúc gối trên lồng".') : ''}</div>
+        <div class="hint">${connHint(st.conn)}${st.riser > 0 ? ` Tầng trên: gối truss đứng ${fmtL(st.riser)} m dựng ngay trên thanh dưới, sát hai đầu; thanh truss dài gác lên gối, nối bằng ${RISER_CONN[st.riserConn] || ''}. Tải tầng trên dồn xuống thanh dưới tại chân gối rồi về lồng/tháp.` : st.kind === 'grid' ? ' Ground support: lồng ôm tháp, grid bắt vào lồng, pa lăng trong đầu tháp kéo lồng lên. Muốn treo cao hơn đỉnh lồng, chọn "Tầng trên (gối)".' : ''}</div>
         <div class="row"><button class="btn sm" data-act="tb">Thiết bị (${st.eq.length})</button><button class="btn sm" data-act="snap" data-sid="${st.id}">Làm tròn theo kho</button><button class="btn sm" data-act="dup" data-sid="${st.id}">Nhân bản</button><button class="btn sm danger" data-act="del" data-sid="${st.id}">Xoá</button></div>
       </div>` : ''}
     </div>`;
@@ -1539,6 +1561,7 @@ left.addEventListener('input', e => {
 });
 left.addEventListener('change', async e => {
   const el = e.target;
+  if (el.dataset.side !== undefined) { const st = state.structs[+el.dataset.si]; const arr = (st.riserSides || [true, true, false, false]).slice(); arr[+el.dataset.side] = el.checked; st.riserSides = arr; schedule(true); return; }
   if (el.id === 'libSys') { ui.libSys = el.value; renderLeft(); return; }
   if (el.id === 'impFile' && el.files.length) { const res = await importFiles([...el.files]); el.value = ''; schedule(true); showImportResults(res); return; }
   if (el.dataset.k && el.dataset.k.startsWith('lib.') && el.tagName === 'INPUT' && el.type !== 'checkbox') { renderLeft(); return; }
