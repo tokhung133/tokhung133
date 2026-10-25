@@ -1130,7 +1130,9 @@ function catColor(p) {
 // Màu tự chọn: st.paint = { all: truss/cube, eq: thiết bị, gear: phụ kiện, m: { item: màu } }
 const paintGrp = p => ['truss', 'cube', 'top'].includes(p.cat) ? 'all' : ['eq', 'ledcab'].includes(p.cat) ? 'eq' : 'gear';
 const paintKey = p => p.cat === 'truss' ? splitKeyOf(p) : p.pid;
-function paintOf(st, p) { const pt = st.paint; if (!pt) return null; const h = pt.m?.[paintKey(p)] || pt[paintGrp(p)]; return h ? new THREE.Color(h) : null; }
+// Đang tô màu theo tải thì màu tải luôn thắng màu tự chọn (truss, đầu tháp, pa lăng quá tải)
+const loadColored = p => (VIS.util && (p.cat === 'truss' || p.cat === 'top')) || (p.cat === 'hoist' && Number.isFinite(p.util) && p.util > 1);
+function paintOf(st, p) { const pt = st.paint; if (!pt || loadColored(p)) return null; const h = pt.m?.[paintKey(p)] || pt[paintGrp(p)]; return h ? new THREE.Color(h) : null; }
 const CAT_VIS = { eq: 'eq', ledcab: 'eq', hoist: 'rig', base: 'outr', outr: 'outr' };
 
 /* ---------- 3D ---------- */
@@ -1632,6 +1634,7 @@ function applyPaint(hex) {
   st.paint = st.paint || { m: {} }; st.paint.m = st.paint.m || {};
   if (hex === null) { if (scope === 'item') delete st.paint.m[paintKey(p)]; else st.paint = { m: {} }; }
   else if (scope === 'item') st.paint.m[paintKey(p)] = hex; else st.paint[paintGrp(p)] = hex;
+  if (hex !== null && loadColored(p)) toast('Đang bật tô màu theo tải · màu mới hiện khi tắt');
   schedule(false);
 }
 const normDeg = d => ((Math.round(d) % 360) + 540) % 360 - 180;
