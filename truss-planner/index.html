@@ -370,7 +370,7 @@ function sampleProject() {
     venue: { W: 24, D: 18, H: 8, ceiling: true, df: 1.2, defl: 200, hpct: 5, wind: 0, stage: { w: 12, d: 6, h: 1.2, x: 12, z: 14 } },
     lib: clone(DEF_LIB),
     structs: [
-      { id: uid(), name: 'Grid sân khấu', kind: 'grid', sys: 'gt_f44', conn: 'conical', riser: 1, riserConn: 'clamp8', riserClamps: 4, stubSys: 'gt_f44', sides: [{ sys: 'gt_f34', stub: true }, { sys: 'gt_f44', stub: false }, { sys: 'gt_f44', stub: false }, { sys: 'gt_f44', stub: false }], L: 11.6, W: 7.6, H: 6, x: 12, z: 13.5, rot: 0, hoists: 2, inset: 0.5, wll: 0,
+      { id: uid(), name: 'Grid sân khấu', kind: 'grid', sys: 'gt_f44', conn: 'conical', towerH: 6, riser: 1, riserConn: 'clamp8', riserClamps: 4, stubSys: 'gt_f44', sides: [{ sys: 'gt_f34', stub: true }, { sys: 'gt_f44', stub: false }, { sys: 'gt_f44', stub: false }, { sys: 'gt_f44', stub: false }], L: 11.6, W: 7.6, H: 6, x: 12, z: 13.5, rot: 0, hoists: 2, inset: 0.5, wll: 0,
         eq: [E('led', 1, 3.3, 1, { w: 5, h: 3 }), ...[1.3, 3.1, 4.9, 6.7, 8.5, 10.3].map(x => E('mh_spot', 0, x)), ...[1.4, 3.8, 6.2].map(x => E('par', 2, x, 2)), ...[1.4, 3.8, 6.2].map(x => E('par', 3, x, 2))] },
       { id: uid(), name: 'Truss treo mặt tiền', kind: 'flown', sys: 'gt_f34', conn: 'conical', L: 14, W: 0, H: 6, x: 12, z: 8.5, rot: 0, hoists: 3, inset: 0.5, wll: 0,
         eq: [...[1, 2.7, 4.4, 6.1, 7.9, 9.6, 11.3, 13].map(x => E('mh_beam', 0, x)), E('cable', 0, 0, 1, { len: 14 })] },
@@ -530,7 +530,8 @@ function geom(st) {
     B('Phải', W, u, -W / 2, 0, 1, dF, W - dF, [{ x: dF / 2, kind: 'hoist', id: 1 }, { x: W - dF / 2, kind: 'hoist', id: 2 }]);
     [[-u, -v], [u, -v], [u, v], [-u, v]].forEach(([a, b2]) => cubes.push({ ...toW(a, b2), y: yA }));
   } else if (st.kind === 'goal') {
-    yA = st.H - above[0];
+    const tH = +st.towerH || 0;
+    yA = tH > 0 ? 0.03 + decompose(tH, lib.stock).pieces.reduce((a, p) => a + p, 0) + dF / 2 : st.H - above[0];
     B('Xà ngang', L, -L / 2, 0, 1, 0, dF, L - dF, [{ x: dF / 2, kind: 'tower', id: 0 }, { x: L - dF / 2, kind: 'tower', id: 1 }]);
     [[-L / 2 + dF / 2, 0], [L / 2 - dF / 2, 0]].forEach(([a, b2]) => { towers.push({ u: a, v: b2 }); cubes.push({ ...toW(a, b2), y: yA }); });
   } else {
@@ -576,11 +577,18 @@ function geom(st) {
   risers.forEach(r => { const bm = beams[r.bi]; r.x0 = r.dir > 0 ? r.root : r.root - r.len; });
   for (const t of towers) {
     const w = toW(t.u, t.v); t.x = w.x; t.z = w.z;
-    if (st.kind === 'goal') { const dec = decompose(yA - dF / 2 - 0.03, lib.stock); t.pieces = dec.pieces; t.rest = dec.rest; t.top = 0.03 + dec.pieces.reduce((a, p) => a + p, 0) + dF; }
-    else { const dec = decomposeUp(sleeveY + sleeveH(sys) / 2 + 0.3, lib.stock); t.pieces = dec.pieces; t.rest = 0; t.top = 0.03 + dec.pieces.reduce((a, p) => a + p, 0) + 1.0; }
+    const tH = +st.towerH || 0;
+    if (st.kind === 'goal') { const dec = decompose(tH > 0 ? tH : yA - dF / 2 - 0.03, lib.stock); t.pieces = dec.pieces; t.rest = dec.rest; t.top = 0.03 + dec.pieces.reduce((a, p) => a + p, 0) + dF; }
+    else {
+      const dec = tH > 0 ? decompose(tH, lib.stock) : decomposeUp(sleeveY + sleeveH(sys) / 2 + 0.3, lib.stock);
+      t.pieces = dec.pieces; t.rest = tH > 0 ? dec.rest : 0;
+      const sec = dec.pieces.reduce((a, p) => a + p, 0);
+      t.top = 0.03 + sec + 1.0; t.sleeveMax = 0.03 + sec - sleeveH(sys) / 2; // lồng chỉ chạy trên đoạn truss đứng
+    }
   }
   const drop = st.kind === 'grid' ? Math.max(0, sleeveY - sleeveH(sys) / 2 - 0.4) : 0;
-  return { st, sys, fk, mat, conn, P, PS, sk, beams, towers, cubes, risers, sleeveY, drop, yaw: -th };
+  const Htop = Math.max(...beams.map(b => b.yc + b.P.d / 2));
+  return { st, sys, fk, mat, conn, P, PS, sk, beams, towers, cubes, risers, sleeveY, drop, Htop, yaw: -th };
 }
 
 /* ---------- Phân tích toàn dự án ---------- */
@@ -880,6 +888,8 @@ function warnings() {
       else if (sb.util > 0.75) out.push({ lv: 'warn', t: `${lb} sát tải ${fmt(sb.util * 100)}% (mô men chân gối ${fmt(sb.M)} kg·m).` });
     }));
     if (g.risers.length && st.riserConn !== 'conical') out.push({ lv: 'info', t: `${nm}: truss gác lên gối, kẹp bằng ${RISER_CONN[st.riserConn]} (${fmt(st.riserClamps || 4)} cùm mỗi đầu). Tải đứng truyền qua mặt tì; cùm giữ chống trượt và lật. Dùng cùm có tải cho phép in trên thân.` });
+    if (st.kind === 'grid' && g.towers[0]?.sleeveMax !== undefined && +st.towerH > 0 && g.sleeveY > g.towers[0].sleeveMax + 1e-6)
+      out.push({ lv: 'crit', t: `${nm}: tháp ${fmtL(st.towerH)} m không đủ cho lồng lên tới ${fmt(g.sleeveY, 2)} m (tối đa ${fmt(g.towers[0].sleeveMax, 2)} m). Hạ cao đỉnh khung xuống ≤ ${fmt(st.H - (g.sleeveY - g.towers[0].sleeveMax), 2)} m hoặc nối thêm truss đứng.` });
     g.towers.forEach((t, ti) => { if (t.rest > 0.01) out.push({ lv: 'warn', t: `${nm}: chân tháp #${ti + 1} hụt ${fmt(t.rest * 100)} cm. Bấm "Làm tròn theo kho".` }); });
     st.eq.forEach(e => { const bm = g.beams[e.beam || 0]; if (!bm) out.push({ lv: 'warn', t: `${nm}: có thiết bị gắn vào cạnh không còn tồn tại.` }); else if (e.x < bm.c0 - 0.01 || e.x > bm.c1 + 0.01) out.push({ lv: 'warn', t: `${nm} · ${bm.label}: thiết bị ở x = ${fmt(e.x, 2)} m nằm ngoài đoạn truss (${fmt(bm.c0, 2)}–${fmt(bm.c1, 2)} m).` }); });
     g.hoists.forEach(h => {
@@ -1513,7 +1523,9 @@ function khungHTML() {
           <div class="f wide"><label for="i_c${i}">Cách nối</label><select id="i_c${i}" data-k="structs.${i}.conn" data-rr="1">${opt(lib.conns, st.conn)}</select></div>
           ${num(`structs.${i}.L`, st.L, lbL, 'm', 0.5)}
           ${st.kind === 'grid' || st.kind === 'box' ? num(`structs.${i}.W`, st.W, lbW, 'm', 0.5) : ''}
-          ${num(`structs.${i}.H`, st.H, st.kind === 'flown' || st.kind === 'box' ? 'Cao trim (đáy truss)' : 'Cao đỉnh khung', 'm', 0.1)}
+          ${['grid', 'goal'].includes(st.kind) ? `<div class="f"><label for="i_th${i}">Chiều cao truss đứng (tháp) <span class="unit">(m, 0 = tự tính)</span></label><input id="i_th${i}" type="number" step="0.5" min="0" value="${st.towerH || 0}" data-k="structs.${i}.towerH"></div>` : ''}
+          ${st.kind === 'goal' && st.towerH > 0 ? `<div class="f"><label>Cao đỉnh khung (theo tháp)</label><input value="${fmt(g?.Htop, 2)} m" disabled></div>` : num(`structs.${i}.H`, st.H, st.kind === 'flown' || st.kind === 'box' ? 'Cao trim (đáy truss)' : st.kind === 'grid' ? 'Cao đỉnh grid (kéo lồng lên)' : 'Cao đỉnh khung', 'm', 0.1)}
+          ${st.kind === 'grid' && g ? `<div class="f wide hint">Tháp: ${g.towers[0].pieces.map(p => fmtL(p)).join(' + ')} m truss đứng + đế + đầu tháp 1 m = đỉnh ${fmt(g.towers[0].top, 2)} m. Lồng lên tối đa ${fmt(g.towers[0].sleeveMax, 2)} m (tâm lồng), đang ở ${fmt(g.sleeveY, 2)} m.</div>` : ''}
           ${num(`structs.${i}.x`, st.x, 'Tâm x', 'm', 0.5)}${num(`structs.${i}.z`, st.z, 'Tâm z', 'm', 0.5)}
           ${num(`structs.${i}.rot`, st.rot, 'Xoay', '°', 15)}
           ${st.kind === 'flown' ? `${num(`structs.${i}.hoists`, st.hoists, 'Số pa lăng', '', 1)}${num(`structs.${i}.inset`, st.inset, 'Cách đầu thanh', 'm', 0.1)}` : ''}
@@ -1697,7 +1709,7 @@ left.addEventListener('change', async e => {
   if (false && el.dataset.side !== undefined) { const st = state.structs[+el.dataset.si]; const arr = (st.riserSides || [true, true, false, false]).slice(); arr[+el.dataset.side] = el.checked; st.riserSides = arr; schedule(true); return; }
   if (el.id === 'libSys') { ui.libSys = el.value; renderLeft(); return; }
   if (el.id === 'impFile' && el.files.length) { const res = await importFiles([...el.files]); el.value = ''; schedule(true); showImportResults(res); return; }
-  if (el.dataset.k && el.dataset.k.startsWith('lib.') && el.tagName === 'INPUT' && el.type !== 'checkbox') { renderLeft(); return; }
+  if (el.dataset.k && el.tagName === 'INPUT' && el.type !== 'checkbox' && (el.dataset.k.startsWith('lib.') || /\.(towerH|H|L|W)$/.test(el.dataset.k))) { renderLeft(); return; }
   if (!el.dataset.k || !(el.tagName === 'SELECT' || el.type === 'checkbox')) return;
   if (setPath(el.dataset.k, el)) {
     if (/^structs\.\d+\.sys$/.test(el.dataset.k)) { const st = state.structs[+el.dataset.k.split('.')[1]], sy = state.lib.systems[st.sys]; if (sy?.conn && state.lib.conns[sy.conn]) st.conn = sy.conn; }
@@ -1985,7 +1997,7 @@ function renderChecks(W) {
       <li>Mỗi thanh tính như dầm liên tục trên các gối (pa lăng, cube treo, tháp), phần tử hữu hạn bước 5 cm. Các cạnh khung tính riêng, bỏ qua làm việc không gian.</li>
       <li>Khả năng mô men = lực dọc ống chủ × cánh tay đòn, ống chủ chịu nén giảm 15%. Khả năng cắt = thanh xiên 45° với hệ số ổn định 0,6.</li>
       <li>Nhôm 6082-T6: f = fy × 0,5 (vùng hàn) / 1,5. Thép: f = fy / 1,5. Tự trọng = ống chủ × 1,6.</li>
-      <li>Ground support: lồng rộng hơn truss 20 cm, đầu tháp 1 m, tháp cao hơn đỉnh grid ≥ 30 cm cho lồng chạy. Grid khi hạ nằm ở ≈ 1,2 m để lắp.</li>
+      <li>Ground support: lồng rộng hơn truss 20 cm, đầu tháp 1 m, khi để tự tính thì truss đứng dài hơn đỉnh lồng ≥ 30 cm; khi nhập cố định thì kiểm lồng còn chạy được tới cao độ cần không. Grid khi hạ nằm ở ≈ 1,2 m để lắp.</li>
       <li>Tháp kiểm nén + ổn định Euler (K = 2 goalpost, 1,5 ground support, an toàn 2). Chưa kiểm sàn, lệch tâm.</li>
       <li>Tiêu chuẩn tham chiếu khi tính chính thức: EN 17115, ANSI E1.2, pa lăng D8 / D8+ / C1.</li>
     </ul>`;
