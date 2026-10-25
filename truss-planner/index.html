@@ -282,7 +282,7 @@ function buildSystems(rows) {
     const cls = depth <= 230 ? [3, 15, 12, 6] : depth <= 310 ? [6, 22, 18, 12] : depth <= 410 ? [9, 30, 22, 16] : [14, 40, 28, 22];
     const k = mat === 'steel' ? cls.map(v => v * 2) : cls;
     const n = Math.round(depth / 100) * 10, size = shape === 'tri' ? `tam giác ${n}` : shape === 'lad' ? `thang ${n}` : shape === 'rect' ? `${Math.round(width / 100) * 10}×${n}` : `${n}×${n}`;
-    out[id] = { brand, model, name: `${brand} ${model} (${size})`, short: `${model} ${shape === 'sq' || shape === 'rect' ? size : ''}`.trim(), shape, depth, width: width || null, cd, ct, dd, dt, kgm: kgm ? Math.round(kgm * 100) / 100 : null, mat, conn, src, note: note || '', ref: ref || null, refSrc: refSrc || src, kCube: k[0], kSleeve: k[1], kBase: k[2], kTop: k[3] };
+    out[id] = { brand, model, name: model.includes(size) ? `${brand} ${model}` : `${brand} ${model} (${size})`, short: model.includes(size) ? model : `${model} ${shape === 'sq' || shape === 'rect' ? size : ''}`.trim(), shape, depth, width: width || null, cd, ct, dd, dt, kgm: kgm ? Math.round(kgm * 100) / 100 : null, mat, conn, src, note: note || '', ref: ref || null, refSrc: refSrc || src, kCube: k[0], kSleeve: k[1], kBase: k[2], kTop: k[3] };
   });
   return out;
 }
@@ -328,6 +328,10 @@ const DEF_LIB = {
     ['cn_honor300', 'Honor Truss (TQ)', 'Spigot 300×300', 'sq', 300, 50, 3, 20, 2, 7.85, 'alu', 'spigot', 'https://honortruss.com/square-spigot-truss-300300mm-p00080p1.html'],
     ['cn_xy300', 'XY Stage (TQ)', '300×300', 'sq', 300, 50, 3, 25, 2, 7.5, 'alu', 'conical', 'https://xystagetruss.com/product/300x300-SQUARE-TRUSS.html', 'Chưa ghi kiểu khớp; hợp kim 6061 hoặc 6082'],
     ['et_xd', 'Eurotruss', 'XD (chữ nhật)', 'rect', 400, 50, 3, 25, 3, 9, 'alu', 'conical', 'https://www.eurotruss.com/product/xd-rectangular-truss/', 'Cao 400, rộng 290', null, null, 290],
+    ['vn_a30', 'Hàng VN', 'Nhôm 30×30', 'sq', 300, 50, 2, 25, 2, null, 'alu', 'conical', '', 'Chưa có datasheet: ống chủ và thanh xiên là giả định. Đo đường kính, độ dày ống hàng thật rồi sửa'],
+    ['vn_a40', 'Hàng VN', 'Nhôm 40×40', 'sq', 400, 50, 2, 25, 2, null, 'alu', 'conical', '', 'Chưa có datasheet: ống chủ và thanh xiên là giả định. Đo đường kính, độ dày ống hàng thật rồi sửa'],
+    ['vn_a50', 'Hàng VN', 'Nhôm 50×50', 'sq', 500, 50, 3, 25, 2, null, 'alu', 'conical', '', 'Chưa có datasheet: ống chủ và thanh xiên là giả định. Đo đường kính, độ dày ống hàng thật rồi sửa'],
+    ['vn_a60', 'Hàng VN', 'Nhôm 60×60', 'sq', 600, 50, 3, 30, 2, null, 'alu', 'conical', '', 'Chưa có datasheet: ống chủ và thanh xiên là giả định. Đo đường kính, độ dày ống hàng thật rồi sửa'],
     ['vn_a5060', 'Hàng VN', 'Nhôm 50×60', 'rect', 600, 50, 3, 25, 2, null, 'alu', 'conical', '', 'Chưa có datasheet: ống chủ 50×3, xiên 25×2 và hướng cao 60 / rộng 50 là giả định. Đo hàng thật rồi sửa', null, null, 500],
     ['vn_s5060', 'Truss sắt VN', 'Sắt 50×60', 'rect', 600, 42, 1.4, 21, 1.4, null, 'steel', 'bolt', 'https://www.firstsound.vn/cho-thue-khung-truss-san-khau.html', 'Nguồn chỉ nhắc có cỡ 50×60. Ống và xiên là giả định. Đo hàng thật', null, null, 500],
     ['vn_s30', 'Truss sắt VN', 'Sắt 30×30', 'sq', 300, 42, 1.4, 21, 1.4, null, 'steel', 'bolt', 'https://www.firstsound.vn/cho-thue-khung-truss-san-khau.html', 'Nguồn chỉ ghi ống 34 hoặc 42, dày 1,2–1,4. Xiên là giả định. Đo hàng thật'],
@@ -392,6 +396,7 @@ let state = loadState() || sampleProject();
 (function migrate() {
   const eq = state.lib.equip, HANG = { area: 'Thanh treo + cùm', line: 'Dây rút' };
   Object.entries(DEF_LIB.equip).forEach(([k, v]) => { if (!eq[k]) eq[k] = clone(v); });
+  Object.entries(DEF_LIB.systems).forEach(([k, v]) => { if (!state.lib.systems[k]) state.lib.systems[k] = clone(v); });
   if (eq.mh_beam && eq.mh_beam.src === 'mẫu' && !eq.mh_beam.hang) Object.assign(eq.mh_beam, { clamps: 0, hang: 'Omega + cùm kèm sẵn' });
   Object.values(eq).forEach(e => { if (!e.hang) e.hang = HANG[e.kind] || (e.cat === 'audio' ? 'Bumper + ma ní' : 'Cùm'); });
 })();
