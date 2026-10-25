@@ -62,6 +62,12 @@ header.top > * { pointer-events: auto; }
 .btn[aria-pressed="true"], .btn[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
 .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+.tools { position: absolute; top: 56px; left: var(--gx); width: 108px; max-height: calc(100% - 56px - 64px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 10px 8px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: var(--r); z-index: 7; }
+.tg, .tcol { display: flex; flex-direction: column; gap: 4px; }
+.tg > .lbl { padding: 0 2px 2px; display: flex; justify-content: space-between; gap: 6px; }
+.tools .btn { text-align: left; width: 100%; padding: 5px 9px; }
+.tools input[type=range] { width: 100%; accent-color: var(--accent); }
+.tools .pop { position: fixed; bottom: auto; right: auto; z-index: 20; max-height: calc(100% - 16px); overflow: auto; }
 .rail { position: absolute; top: 56px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
 .rail.l { left: var(--gx); }
 .rail.r { right: var(--gr); align-items: flex-end; }
@@ -71,7 +77,7 @@ header.top > * { pointer-events: auto; }
 .badge.crit { background: var(--crit-bg); color: var(--crit); }
 
 .drawer { position: absolute; top: 56px; bottom: 64px; width: 360px; max-width: calc(100% - 2 * 16px); background: color-mix(in srgb, var(--panel) 96%, transparent); border: 1px solid var(--line); border-radius: var(--r); display: flex; flex-direction: column; z-index: 6; min-height: 0; }
-.drawer.l { left: calc(var(--gx) + 96px); }
+.drawer.l { left: calc(var(--gx) + 120px); }
 .drawer.r { right: calc(var(--gr) + 104px); width: 390px; }
 .drawer.l.wide { width: 560px; }
 .drawer.l.full { left: var(--gx); right: var(--gr); width: auto; max-width: none; top: 56px; bottom: 64px; z-index: 8; }
@@ -93,7 +99,7 @@ header.top > * { pointer-events: auto; }
 .pop { position: absolute; bottom: calc(100% + 8px); right: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; min-width: 210px; }
 .dockwrap { position: relative; }
 
-.legend { position: absolute; left: var(--gx); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 9px; font-size: 11px; display: flex; flex-direction: column; gap: 4px; z-index: 4; }
+.legend { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 9px; font-size: 11px; display: flex; flex-direction: column; gap: 4px; z-index: 4; }
 .legend .bar { width: 150px; height: 6px; border-radius: 2px; background: linear-gradient(90deg, var(--ok) 0%, var(--ok) 45%, var(--warn) 75%, var(--crit) 100%); }
 .legend .ticks { display: flex; justify-content: space-between; font-family: var(--f-mono); color: var(--muted); }
 .vhint { position: absolute; right: var(--gr); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); font-size: 11px; color: var(--muted); z-index: 4; max-width: 260px; text-align: right; }
@@ -110,7 +116,7 @@ details.more > summary { cursor: pointer; font-size: 12px; color: var(--muted); 
 .f input[type="number"] { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
 .f .unit { font-size: 10.5px; color: var(--muted); }
 .check { display: flex; align-items: center; gap: 7px; font-size: 12.5px; cursor: pointer; }
-.check input { accent-color: var(--accent); }
+.check input { accent-color: var(--accent); width: auto; flex: none; }
 
 .card { border: 1px solid var(--line); border-radius: var(--r); }
 .card.sel { border-color: var(--steel); }
@@ -176,9 +182,15 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
 
 @media (max-width: 900px) {
   .brand small { display: none; }
+  .brand { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+  .top .spacer { display: none; }
   .rail { top: 52px; flex-direction: row; flex-wrap: wrap; }
-  .rail.l { left: var(--gx); right: auto; }
-  .rail.r { top: 88px; left: var(--gx); right: auto; align-items: center; }
+  .rail.r { left: var(--gx); right: auto; align-items: center; }
+  .tools { top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); right: var(--gr); width: auto; max-height: none; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 6px; gap: 10px; }
+  .tg, .tcol { flex-direction: row; align-items: center; flex-shrink: 0; }
+  .tg > .lbl { display: none; }
+  .tools .btn { width: auto; }
+  #liftBox input { width: 80px; }
   .rail .btn { min-width: 0; }
   .drawer.l, .drawer.r { left: var(--gx); right: var(--gr); width: auto; max-width: none; top: auto; bottom: 64px; height: 58%; }
   .vhint { display: none; }
@@ -201,30 +213,55 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
   <header class="top">
     <div class="brand">Truss Rigging Planner<small>bàn dựng khung</small></div>
     <div class="spacer"></div>
-    <button class="btn" id="btnExport">Dự án</button>
-    <button class="btn" id="btnPdf">Xuất PDF</button>
-    <button class="btn primary" id="btnSkp">Xuất SketchUp</button>
+    <button class="btn" id="btnExport">Project</button>
+    <button class="btn" id="btnPdf">PDF</button>
+    <button class="btn primary" id="btnSkp">SketchUp</button>
   </header>
 
-  <nav class="rail l" id="ltabs" aria-label="Thiết lập">
-    <button class="btn" data-ltab="khung" aria-selected="false">Khung</button>
-    <button class="btn" data-ltab="tb" aria-selected="false">Thiết bị</button>
-    <button class="btn" data-ltab="venue" aria-selected="false">Venue</button>
-    <button class="btn" data-ltab="lib" aria-selected="false">Thư viện</button>
-  </nav>
+  <aside class="tools" id="tools" aria-label="Công cụ">
+    <div class="tg"><span class="lbl">Setup</span>
+      <nav id="ltabs" class="tcol">
+        <button class="btn" data-ltab="khung" aria-selected="false">Frames</button>
+        <button class="btn" data-ltab="tb" aria-selected="false">Equipment</button>
+        <button class="btn" data-ltab="venue" aria-selected="false">Venue</button>
+        <button class="btn" data-ltab="lib" aria-selected="false">Library</button>
+      </nav>
+    </div>
+    <div class="tg" id="vbar"><span class="lbl">View</span>
+      <button class="btn" data-view="persp" aria-pressed="true">3D</button>
+      <button class="btn" data-view="top" aria-pressed="false">Plan</button>
+      <button class="btn" data-view="front" aria-pressed="false">Front</button>
+      <button class="btn" data-view="side" aria-pressed="false">Side</button>
+    </div>
+    <div class="tg"><span class="lbl">Mode</span>
+      <button class="btn" id="btnImplode" aria-pressed="true" title="Khung lắp hoàn chỉnh">Implode</button>
+      <button class="btn" id="btnExplode" aria-pressed="false" title="Bung item ra bãi, đếm số lượng">Explode</button>
+      <button class="btn" id="btnSplit" aria-pressed="false" title="Tách tháp, gối, đà để xem thông số">Split</button>
+    </div>
+    <div class="tg"><span class="lbl">Tools</span>
+      <button class="btn" id="btnMeasure" aria-pressed="false" title="Đo khoảng cách 2 điểm">Dim</button>
+      <div class="dockwrap">
+        <button class="btn" id="btnVis" aria-expanded="false" title="Bật / tắt lớp hiển thị">Layers</button>
+        <div class="pop" id="visPop" hidden></div>
+      </div>
+    </div>
+    <div class="tg" id="liftBox" hidden><span class="lbl">Lift grid <span id="liftVal" class="mono"></span></span>
+      <input type="range" id="liftSlider" min="0" max="1" step="0.01" value="1" aria-label="Lift grid">
+    </div>
+  </aside>
   <aside class="drawer l" id="left" hidden>
-    <div class="dh"><h2 id="lTitle">Khung</h2><button class="btn sm" id="btnFull" aria-pressed="false">Toàn màn hình</button><button class="btn sm" data-close="l" aria-label="Đóng ngăn">Đóng</button></div>
+    <div class="dh"><h2 id="lTitle">Frames</h2><button class="btn sm" id="btnFull" aria-pressed="false">Full</button><button class="btn sm" data-close="l" aria-label="Đóng ngăn">Close</button></div>
     <div class="scroll" id="leftBody"></div>
   </aside>
 
-  <nav class="rail r" id="rtabs" aria-label="Kết quả">
-    <button class="btn" data-rtab="tai" aria-selected="false">Tải trọng</button>
-    <button class="btn" data-rtab="bom" aria-selected="false">Bóc item</button>
-    <button class="btn" data-rtab="dim" aria-selected="false">Kích thước</button>
-    <button class="btn" data-rtab="chk" aria-selected="false">Kiểm tra<span class="badge" id="chkBadge" hidden></span></button>
+  <nav class="rail r" id="rtabs" aria-label="Results">
+    <button class="btn" data-rtab="tai" aria-selected="false">Loads</button>
+    <button class="btn" data-rtab="bom" aria-selected="false">BOM</button>
+    <button class="btn" data-rtab="dim" aria-selected="false">Dimensions</button>
+    <button class="btn" data-rtab="chk" aria-selected="false">Checks<span class="badge" id="chkBadge" hidden></span></button>
   </nav>
   <aside class="drawer r" id="right" hidden>
-    <div class="dh"><h2 id="rTitle">Tải trọng</h2><button class="btn sm" data-close="r" aria-label="Đóng ngăn">Đóng</button></div>
+    <div class="dh"><h2 id="rTitle">Loads</h2><button class="btn sm" data-close="r" aria-label="Đóng ngăn">Close</button></div>
     <div class="scroll" id="rp-tai">
       <div id="sumList"></div>
       <div class="chartcard">
@@ -240,27 +277,13 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
     <div class="scroll" id="rp-dim" hidden></div>
   </aside>
 
-  <div class="dock" id="vbar">
-    <button class="btn sm" data-view="persp" aria-pressed="true">3D</button>
-    <button class="btn sm" data-view="top" aria-pressed="false">Mặt bằng</button>
-    <button class="btn sm" data-view="front" aria-pressed="false">Mặt đứng</button>
-    <button class="btn sm" data-view="side" aria-pressed="false">Mặt bên</button>
-    <button class="btn sm" id="btnExplode" aria-pressed="false">Bung item</button>
-    <button class="btn sm" id="btnSplit" aria-pressed="false">Tách khung</button>
-    <button class="btn sm" id="btnMeasure" aria-pressed="false">Đo</button>
-    <label class="liftbox" id="liftBox" hidden>Nâng grid <input type="range" id="liftSlider" min="0" max="1" step="0.01" value="1"><span id="liftVal" class="mono"></span></label>
-    <div class="dockwrap">
-      <button class="btn sm" id="btnVis" aria-expanded="false">Hiển thị</button>
-      <div class="pop" id="visPop" hidden></div>
-    </div>
-  </div>
   <div class="legend" id="legend" hidden>
-    <span class="lbl">Tận dụng khả năng chịu tải</span>
+    <span class="lbl">Utilization</span>
     <div class="bar"></div>
     <div class="ticks"><span>0%</span><span>75%</span><span>100%+</span></div>
   </div>
   <div class="navmenu" id="navMenu" role="menu" hidden></div>
-  <div class="vhint" id="vhint">Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom · bấm con lăn để chọn Pan / Zoom / Xoay</div>
+  <div class="vhint" id="vhint">Click truss: tải · Drag: xoay · Wheel-click: menu</div>
 </div>
 
 <div class="modal" id="modal" hidden>
@@ -1253,10 +1276,10 @@ function drawMeasure() {
 }
 function measureHint() {
   const p = measure.pts, f = v => `X ${fmt(v.x, 2)} · Z ${fmt(v.z, 2)} · Y ${fmt(v.y, 2)}`;
-  $('#vhint').textContent = !measure.on ? 'Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom · bấm con lăn để chọn Pan / Zoom / Xoay'
-    : p.length === 0 ? 'Đo: bấm điểm thứ nhất trên khung hoặc sàn'
-    : p.length === 1 ? `Điểm 1: ${f(p[0])} · bấm điểm thứ hai`
-    : `${fmt(p[0].distanceTo(p[1]), 2)} m · điểm 2: ${f(p[1])} · bấm tiếp để đo lại`;
+  $('#vhint').textContent = !measure.on ? 'Click truss: tải · Drag: xoay · Wheel-click: menu'
+    : p.length === 0 ? 'Dim · click điểm 1'
+    : p.length === 1 ? `P1 ${f(p[0])} · click điểm 2`
+    : `${fmt(p[0].distanceTo(p[1]), 2)} m · click để đo lại`;
 }
 function rebuildScene() {
   if (!renderer) return;
@@ -1439,8 +1462,8 @@ function setView(v) {
 function setExplode(on) {
   ui.explode = on; exTarget = on ? 1 : 0;
   $('#btnExplode').setAttribute('aria-pressed', String(on));
-  $('#btnExplode').textContent = on ? 'Lắp lại khung' : 'Bung item';
-  $('#vhint').textContent = on ? 'Item xếp theo nhóm ở bãi tập kết trước venue · số lượng ghi trên mỗi nhóm' : 'Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom · bấm con lăn để chọn Pan / Zoom / Xoay';
+  syncMode();
+  $('#vhint').textContent = on ? 'Explode · số lượng ghi trên từng nhóm' : 'Click truss: tải · Drag: xoay · Wheel-click: menu';
   setView(on ? 'explode' : 'persp');
   if (!$('#rp-bom').hidden) renderBOM();
 }
@@ -1448,20 +1471,22 @@ $('#btnExplode').addEventListener('click', () => { if (spTarget) setSplit(false)
 function setSplit(on) {
   spTarget = on ? 1 : 0;
   $('#btnSplit').setAttribute('aria-pressed', String(on));
-  $('#btnSplit').textContent = on ? 'Ghép khung' : 'Tách khung';
+  syncMode();
   if (on && ui.explode) setExplode(false);
   if (!on) { splitSel = null; showSplitSel(); }
-  $('#vhint').textContent = on ? 'Khung đã tách · bấm vào một tháp, gối hoặc đà để xem thông số, bấm lại để ẩn' : 'Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom · bấm con lăn để chọn Pan / Zoom / Xoay';
+  $('#vhint').textContent = on ? 'Split · click tháp / gối / đà để xem thông số' : 'Click truss: tải · Drag: xoay · Wheel-click: menu';
 }
 $('#btnSplit').addEventListener('click', () => setSplit(!spTarget));
+function syncMode() { $('#btnImplode').setAttribute('aria-pressed', String(!ui.explode && !spTarget)); }
+$('#btnImplode').addEventListener('click', () => { if (spTarget) setSplit(false); if (ui.explode) setExplode(false); });
 /* ---------- Menu điều hướng (bấm con lăn) ---------- */
 let navMode = 'rotate';
-const NAV_MODES = { rotate: ['Xoay', 'R'], pan: ['Pan (dời khung nhìn)', 'P'], zoom: ['Zoom (kéo lên / xuống)', 'Z'] };
+const NAV_MODES = { rotate: ['Rotate', 'R'], pan: ['Pan', 'P'], zoom: ['Zoom', 'Z'] };
 function setNavMode(m) {
   navMode = m; if (!controls) return;
   controls.mouseButtons.LEFT = m === 'pan' ? THREE.MOUSE.PAN : m === 'zoom' ? THREE.MOUSE.DOLLY : THREE.MOUSE.ROTATE;
   controls.touches.ONE = m === 'pan' ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
-  if (m !== 'rotate') toast(`Chuột trái: ${NAV_MODES[m][0].split(' (')[0]} · bấm con lăn để đổi`);
+  if (m !== 'rotate') toast(`Drag: ${NAV_MODES[m][0]}`);
 }
 function pointAt(cx, cy) {
   const r = renderer.domElement.getBoundingClientRect(), rc = new THREE.Raycaster();
@@ -1479,9 +1504,9 @@ function fitAll() {
 function openNavMenu(cx, cy) {
   const mn = $('#navMenu');
   mn.innerHTML = Object.entries(NAV_MODES).map(([k, [t, kb]]) => `<button role="menuitemradio" aria-checked="${navMode === k}" data-nav="${k}"><span>${navMode === k ? '● ' : ''}${t}</span><kbd>${kb}</kbd></button>`).join('')
-    + `<hr><button role="menuitem" data-nav="center"><span>Lấy tâm xoay tại đây</span><kbd>C</kbd></button>`
-    + `<button role="menuitem" data-nav="fit"><span>Vừa khung</span><kbd>F</kbd></button>`
-    + `<button role="menuitem" data-nav="reset"><span>Về góc nhìn ban đầu</span><kbd>H</kbd></button>`;
+    + `<hr><button role="menuitem" data-nav="center"><span>Set pivot here</span><kbd>C</kbd></button>`
+    + `<button role="menuitem" data-nav="fit"><span>Fit all</span><kbd>F</kbd></button>`
+    + `<button role="menuitem" data-nav="reset"><span>Reset view</span><kbd>H</kbd></button>`;
   mn.hidden = false;
   const w = mn.offsetWidth, h = mn.offsetHeight;
   mn.style.left = Math.min(cx, innerWidth - w - 8) + 'px'; mn.style.top = Math.min(cy, innerHeight - h - 8) + 'px';
@@ -1589,7 +1614,7 @@ function pdfFromJpeg(jpg, iw, ih, pw, ph) {
   return out;
 }
 function pickPdf() {
-  openModal('Xuất PDF', `<div class="hint">Xuất đúng góc nhìn đang xem. Bản đen trắng đảo nền tối thành giấy trắng, nét khung đậm, đỡ tốn mực khi in.</div>
+  openModal('Xuất PDF', `<div class="hint">Xuất đúng góc nhìn đang xem.</div>
     <div class="row"><button class="btn primary" id="pdfBw">Đen trắng (in giấy)</button><button class="btn" id="pdfDark">Nền tối như màn hình</button></div>`);
   $('#pdfBw').onclick = () => { $('#modal').hidden = true; exportPdf(true); };
   $('#pdfDark').onclick = () => { $('#modal').hidden = true; exportPdf(false); };
@@ -1622,8 +1647,8 @@ async function exportPdf(bw = true) {
   const INK = bw ? '#000' : css('--ink'), MUTED = bw ? '#555' : css('--muted'), LINE = bw ? '#999' : css('--line');
   x.fillStyle = bw ? '#fff' : css('--bg'); x.fillRect(0, 0, W, H);
   const m = 110, head = 230, foot = 120;
-  const vName = { persp: '3D', top: 'Mặt bằng', front: 'Mặt đứng', side: 'Mặt bên' }[curView] || '3D';
-  const mode = [$('#btnExplode')?.getAttribute('aria-pressed') === 'true' && 'Bung item', $('#btnSplit')?.getAttribute('aria-pressed') === 'true' && 'Tách khung'].filter(Boolean).join(' · ');
+  const vName = { persp: '3D', top: 'Plan', front: 'Front', side: 'Side' }[curView] || '3D';
+  const mode = [$('#btnExplode')?.getAttribute('aria-pressed') === 'true' && 'Explode', $('#btnSplit')?.getAttribute('aria-pressed') === 'true' && 'Split'].filter(Boolean).join(' · ');
   const d = new Date(), date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
   x.textBaseline = 'alphabetic';
   x.fillStyle = INK; x.font = FD(64); x.fillText(state.name || 'Dự án truss', m, m + 50);
@@ -1714,7 +1739,7 @@ function showImportResults(res) {
     ${res.length ? `<div class="tblwrap"><table><thead><tr><th>Thiết bị</th><th class="n">kg</th><th class="n">SL</th><th></th></tr></thead><tbody>
     ${res.map((r, i) => `<tr><td>${esc(r.name)}${!r.err && !(r.kg > 0) ? `<br><span class="hint" style="color:${css('--crit')}">File không có khối lượng, nhập tay ở tab Thư viện</span>` : ''}</td><td class="n">${r.kg > 0 ? fmt(r.kg, 1) : '—'}</td><td class="n">${r.count || ''}</td>
     <td>${!r.err && bm ? `<button class="btn sm" data-imp="${i}">Rải ${r.count} lên ${esc(g.st.name)} · ${bm.label}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="hint">Không đọc được thiết bị nào. Mỗi dòng cần dạng "Tên; kg; số lượng".</div>'}
-    <div class="hint">Thiết bị đã vào thư viện (cột Nguồn ghi GDTF / MVR / CSV). Nút "Rải" đặt đều số lượng đó trên cạnh đang chọn.</div>`);
+    <div class="hint">Đã thêm vào thư viện. "Rải" = chia đều lên cạnh đang chọn.</div>`);
   $('#mBody').querySelectorAll('[data-imp]').forEach(b => b.onclick = () => {
     const r = res[+b.dataset.imp], st = g.st, n = Math.max(1, r.count);
     for (let k = 0; k < n; k++) st.eq.push({ id: uid(), lib: r.key, beam: state.sel.bi, x: Math.round((n === 1 ? (bm.c0 + bm.c1) / 2 : bm.c0 + 0.3 + k * (bm.c1 - bm.c0 - 0.6) / (n - 1)) * 100) / 100, qty: 1 });
@@ -1732,13 +1757,13 @@ function opt(map, sel) { return Object.entries(map).map(([k, v]) => `<option val
 function num(k, val, lab, unit = '', step = 0.1, extra = '') { return `<div class="f ${extra}"><label for="i_${k}">${lab}${unit ? ` <span class="unit">(${unit})</span>` : ''}</label><input id="i_${k}" type="number" step="${step}" value="${val}" data-k="${k}"></div>`; }
 function pillFor(u) { if (!Number.isFinite(u)) return '<span class="pill na">—</span>'; const c = u > 1 ? 'crit' : u > 0.75 ? 'warn' : 'ok'; return `<span class="pill ${c}">${fmt(u * 100)}%</span>`; }
 function tons(w) { return `${fmt(w / 1000, 2).replace(/,00$/, '').replace(/(,\d)0$/, '$1')} tấn`; }
-const LT = { khung: 'Khung', tb: 'Thiết bị', venue: 'Venue', lib: 'Thư viện' }, RT = { tai: 'Tải trọng', bom: 'Bóc item', dim: 'Kích thước', chk: 'Kiểm tra' };
+const LT = { khung: 'Frames', tb: 'Equipment', venue: 'Venue', lib: 'Library' }, RT = { tai: 'Loads', bom: 'BOM', dim: 'Dimensions', chk: 'Checks' };
 function renderLeft() {
   const t = state.ui.ltab, open = !!state.ui.lOpen;
   $('#left').hidden = !open; $('#lTitle').textContent = LT[t] || '';
   $('#left').classList.toggle('wide', t === 'tb' || t === 'lib');
   $('#left').classList.toggle('full', !!ui.full);
-  $('#btnFull').setAttribute('aria-pressed', String(!!ui.full)); $('#btnFull').textContent = ui.full ? 'Thu nhỏ' : 'Toàn màn hình';
+  $('#btnFull').setAttribute('aria-pressed', String(!!ui.full)); $('#btnFull').textContent = ui.full ? 'Exit full' : 'Full';
   document.querySelectorAll('#ltabs [data-ltab]').forEach(b => b.setAttribute('aria-selected', String(open && b.dataset.ltab === t)));
   if (!open) return;
   left.innerHTML = t === 'venue' ? venueHTML() : t === 'khung' ? khungHTML() : t === 'tb' ? tbHTML() : libHTML();
@@ -1753,7 +1778,7 @@ function venueHTML() {
     ${num('venue.H', V.H, 'Cao thông thủy', 'm', 0.1)}
     <div class="f"><label>Điểm treo trần</label><label class="check"><input type="checkbox" id="i_ceil" data-k="venue.ceiling" data-rr="1" ${V.ceiling ? 'checked' : ''}> Có (treo motor được)</label></div>
   </div>
-  <div class="hint">Gốc tọa độ ở góc trước-trái. x theo chiều ngang, z theo chiều sâu (z = 0 phía khán giả). Bãi tập kết khi bung item nằm trước venue.</div>
+  <div class="hint">Gốc (0,0) ở góc trước-trái · z = 0 phía khán giả.</div>
   <h3>Sân khấu</h3>
   <div class="fields">
     ${num('venue.stage.w', s.w, 'Rộng', 'm', 0.5)}${num('venue.stage.d', s.d, 'Sâu', 'm', 0.5)}
@@ -1765,7 +1790,7 @@ function venueHTML() {
     ${num('venue.df', V.df, 'Hệ số động', '×', 0.05)}${num('venue.defl', V.defl, 'Giới hạn võng L/…', '', 10)}
     ${num('venue.hpct', V.hpct ?? 5, 'Lực ngang giả định', '% tải đứng', 0.5)}${num('venue.wind', V.wind ?? 0, 'Gió (ngoài trời)', 'm/s', 1)}
   </div>
-  <div class="hint">Hệ số động kể đến rung khi motor chạy, giật khi dừng (thường 1,2). Lực ngang và gió dùng để tính chân choãi: trong nhà để gió 0; ngoài trời nhập tốc độ gió thiết kế, khi đó màn LED rất dễ làm lật khung.</div>`;
+  <div class="hint">Hệ số động thường 1,2 · trong nhà để gió 0.</div>`;
 }
 function khungHTML() {
   const lib = LIB();
@@ -1774,7 +1799,7 @@ function khungHTML() {
   ${state.structs.length ? '' : '<div class="hint">Chưa có khung. Thêm một khung để bắt đầu.</div>'}
   ${state.structs.map((st, i) => {
     const g = RES.find(r => r.st.id === st.id); const sel = st.id === state.sel.sid;
-    const lbL = st.kind === 'grid' ? 'Tâm tháp ↔ tâm tháp (dài)' : st.kind === 'box' ? 'Dài ngoài' : 'Dài nhịp', lbW = st.kind === 'grid' ? 'Tâm tháp ↔ tâm tháp (rộng)' : 'Rộng ngoài';
+    const lbL = st.kind === 'grid' ? 'Dài (tâm tháp)' : st.kind === 'box' ? 'Dài ngoài' : 'Dài nhịp', lbW = st.kind === 'grid' ? 'Rộng (tâm tháp)' : 'Rộng ngoài';
     return `<div class="card ${sel ? 'sel' : ''}" data-card="${st.id}">
       <div class="card-h" data-act="sel" data-sid="${st.id}" tabindex="0"><span class="name">${esc(st.name)}</span><span class="kind">${KINDS[st.kind]}</span><span data-pill="${st.id}">${pillFor(g?.maxU)}</span></div>
       ${sel ? `<div class="card-b">
@@ -1785,10 +1810,10 @@ function khungHTML() {
           <div class="f wide"><label for="i_c${i}">Cách nối</label><select id="i_c${i}" data-k="structs.${i}.conn" data-rr="1">${opt(lib.conns, st.conn)}</select></div>
           ${num(`structs.${i}.L`, st.L, lbL, 'm', 0.5)}
           ${st.kind === 'grid' || st.kind === 'box' ? num(`structs.${i}.W`, st.W, lbW, 'm', 0.5) : ''}
-          ${['grid', 'goal'].includes(st.kind) ? `<div class="f"><label for="i_th${i}">Truss đứng của tháp <span class="unit">(m, chưa gồm đế${st.kind === 'grid' ? ', mỏ vịt' : ', cube'}; 0 = tự tính)</span></label><input id="i_th${i}" type="number" step="0.5" min="0" value="${st.towerH || 0}" data-k="structs.${i}.towerH"></div>` : ''}
-          ${st.kind === 'goal' && st.towerH > 0 ? `<div class="f"><label>Cao đỉnh khung (theo tháp)</label><input value="${fmt(g?.Htop, 2)} m" disabled></div>` : num(`structs.${i}.H`, st.H, st.kind === 'flown' || st.kind === 'box' ? 'Cao trim (đáy truss)' : st.kind === 'grid' ? 'Cao đỉnh grid (kéo lồng lên)' : 'Cao đỉnh khung', 'm', 0.1)}
-          ${['grid', 'goal'].includes(st.kind) ? `<div class="f wide"><div class="row"><label class="check"><input type="checkbox" data-k="structs.${i}.base" data-rr="1" ${st.base !== false ? 'checked' : ''}> Có đế (${fmt((lib.baseH ?? 0.03) * 100)} cm)</label>${st.kind === 'grid' ? `<label class="check"><input type="checkbox" data-k="structs.${i}.duck" data-rr="1" ${st.duck !== false ? 'checked' : ''}> Mỏ vịt treo pa lăng (${fmt((lib.duckH ?? 0.15) * 100)} cm)</label>` : ''}</div></div>` : ''}
-          ${st.kind === 'grid' && g ? `<div class="f wide hint">Tháp = ${st.base !== false ? `đế ${fmt(g.towers[0].y0 * 100)} cm + ` : ''}truss đứng ${g.towers[0].pieces.map(p => fmtL(p)).join(' + ')} m${duckOn(st) ? ` + mỏ vịt ${fmt((lib.duckH ?? 0.15) * 100)} cm` : ''} = đỉnh ${fmt(g.towers[0].top, 2)} m. Pa lăng thòng dưới ${duckOn(st) ? 'mỏ vịt' : 'đầu tháp'} ~${fmt(lib.hoistDrop ?? 0.7, 2)} m nên lồng lên tối đa ${fmt(g.towers[0].sleeveMax, 2)} m (tâm lồng), đang ở ${fmt(g.sleeveY, 2)} m.</div>` : ''}
+          ${['grid', 'goal'].includes(st.kind) ? `<div class="f"><label for="i_th${i}">Truss đứng <span class="unit">(m · 0 = tự tính)</span></label><input id="i_th${i}" type="number" step="0.5" min="0" value="${st.towerH || 0}" data-k="structs.${i}.towerH"></div>` : ''}
+          ${st.kind === 'goal' && st.towerH > 0 ? `<div class="f"><label>Cao đỉnh khung (theo tháp)</label><input value="${fmt(g?.Htop, 2)} m" disabled></div>` : num(`structs.${i}.H`, st.H, st.kind === 'flown' || st.kind === 'box' ? 'Cao trim (đáy truss)' : st.kind === 'grid' ? 'Cao đỉnh grid' : 'Cao đỉnh khung', 'm', 0.1)}
+          ${['grid', 'goal'].includes(st.kind) ? `<div class="f wide"><div class="row"><label class="check"><input type="checkbox" data-k="structs.${i}.base" data-rr="1" ${st.base !== false ? 'checked' : ''}> Đế</label>${st.kind === 'grid' ? `<label class="check"><input type="checkbox" data-k="structs.${i}.duck" data-rr="1" ${st.duck !== false ? 'checked' : ''}> Mỏ vịt</label>` : ''}</div></div>` : ''}
+          ${st.kind === 'grid' && g ? `<div class="f wide hint">Đỉnh tháp ${fmt(g.towers[0].top, 2)} m · lồng max ${fmt(g.towers[0].sleeveMax, 2)} m, đang ${fmt(g.sleeveY, 2)} m</div>` : ''}
           ${num(`structs.${i}.x`, st.x, 'Tâm x', 'm', 0.5)}${num(`structs.${i}.z`, st.z, 'Tâm z', 'm', 0.5)}
           ${num(`structs.${i}.rot`, st.rot, 'Xoay', '°', 15)}
           ${st.kind === 'flown' ? `${num(`structs.${i}.hoists`, st.hoists, 'Số pa lăng', '', 1)}${num(`structs.${i}.inset`, st.inset, 'Cách đầu thanh', 'm', 0.1)}` : ''}
@@ -1863,7 +1888,7 @@ function tbHTML() {
       <td><input class="w" value="${esc(it.hang || '')}" data-k="lib.equip.${k}.hang" data-text="1" aria-label="cách treo" style="width:130px"></td>
       <td class="n">${it.kind === 'point' ? `<input type="number" step="1" min="0" value="${it.clamps || 0}" data-k="lib.equip.${k}.clamps" aria-label="cùm mỗi cái" style="width:44px">` : it.kind === 'area' ? '1/thanh' : '—'}</td><td class="n">${fmt(o.cl)}</td><td><button class="btn sm danger" data-act="eq-delgrp" data-lib="${esc(k)}">Xoá cả loại</button></td></tr>`; }).join('')}
     <tr><td><b>Tổng</b></td><td class="n"><b>${fmt(tQ)}</b></td><td></td><td class="n"><b>${fmt(tKg)}</b></td><td></td><td></td><td class="n"><b>${fmt(tCl)}</b></td><td>${st.eq.length ? '<button class="btn sm danger" data-act="eq-delgrp" data-lib="*">Xoá tất cả</button>' : ''}</td></tr></tbody></table></div>
-  <div class="hint">Cùm/cái là số cùm phải mang thêm cho mỗi thiết bị (beam đã kèm cùm thì để 0; katana, pixel bar thường 2). Sửa ở đây áp dụng cho cả thư viện.</div>
+  <div class="hint">Cùm/cái: beam 0 · katana, pixel bar 2.</div>
   <details class="more" open><summary>Thêm thiết bị</summary><div class="card" style="margin-top:8px"><div class="card-b" style="padding-top:10px">
     <div class="fields">
       <div class="f wide"><label for="eqFind">Tìm trong thư viện</label><input id="eqFind" placeholder="gõ tên đèn, loa…"></div>
@@ -1907,7 +1932,7 @@ function libHTML() {
     <div class="tblwrap"><table><thead><tr><th>Nhịp</th><th class="n">UDL tool</th><th class="n">UDL hãng</th><th class="n">Tải giữa tool</th><th class="n">Tải giữa hãng</th></tr></thead><tbody>
       ${(p.ref && p.ref.length ? p.ref : [[6], [10]]).map(([L, u, c]) => `<tr><td class="n">${L} m</td><td class="n">${fmt(udl(L))}</td><td class="n">${u ?? '—'}</td><td class="n">${fmt(cpl(L))}</td><td class="n">${c ?? '—'}</td></tr>`).join('')}
     </tbody></table></div>
-    <div class="hint">UDL: tải phân bố đều cho phép (kg/m), nhịp tựa đơn. ${p.ref ? 'Số của hãng đọc từ bảng tải qua trích dẫn, cần kiểm lại bản gốc trước khi dựa vào.' : 'Chưa có bảng tải hãng để đối chiếu.'}</div>
+    <div class="hint">UDL kg/m, nhịp đơn. ${p.ref ? 'Số hãng cần kiểm bản gốc.' : 'Chưa có bảng tải hãng.'}</div>
     ${p.note ? `<div class="warn-item warn"><span>${esc(p.note)}</span></div>` : ''}
     <div class="src">Nguồn: <a href="${esc(p.src || '#')}" target="_blank" rel="noopener">${esc((p.src || '').replace(/^https?:\/\//, '').slice(0, 60))}…</a>${p.ref && p.refSrc && p.refSrc !== p.src ? ` · bảng tải: <a href="${esc(p.refSrc)}" target="_blank" rel="noopener">${esc(p.refSrc.replace(/^https?:\/\//, '').slice(0, 40))}…</a>` : ''}</div>
     <div class="row"><button class="btn sm" data-act="sys-dup" data-k="${sk}">Nhân bản thành hàng kho AZ</button>${sk.startsWith('az_') ? `<button class="btn sm danger" data-act="sys-del" data-k="${sk}">Xoá</button>` : ''}</div>
@@ -1917,7 +1942,7 @@ function libHTML() {
   const ho = lib.hoists.map((h, i) => `<tr><td class="n">${tons(h.wll)}</td><td class="n"><input type="number" step="1" value="${h.kg}" data-k="lib.hoists.${i}.kg" aria-label="kg pa lăng"></td></tr>`).join('');
   const eq = Object.entries(lib.equip).map(([k, e]) => `<tr><td><input class="w" value="${esc(e.name)}" data-k="lib.equip.${k}.name" data-text="1" aria-label="tên"></td><td class="n"><input type="number" step="0.5" value="${e.kg}" data-k="lib.equip.${k}.kg" aria-label="kg"></td><td>${e.kind === 'area' ? 'kg/m²' : e.kind === 'line' ? 'kg/m' : 'kg/cái'}</td><td class="n"><input type="number" step="1" value="${e.clamps}" data-k="lib.equip.${k}.clamps" aria-label="kẹp"></td><td class="src">${esc(e.src || '')}</td></tr>`).join('');
   return `
-  <div class="hint">Số trong thư viện là giá trị tham khảo. Sửa theo hàng thật trong kho AZ (cân cube, lồng, đế, đầu tháp), bảng tải nhà sản xuất và datasheet thiết bị trước khi dùng cho show.</div>
+  <div class="hint">Số tham khảo · sửa theo hàng thật AZ trước khi dùng.</div>
   <h3>Hệ truss</h3>
   ${sy}
   <h3>Chiều dài có trong kho</h3>
@@ -2167,7 +2192,7 @@ function renderReadout() {
   const piece = br.bm.spans.find(sp => x >= sp.x0 - 1e-6 && x <= sp.x1 + 1e-6);
   const where = piece ? `cây ${fmtL(piece.len)} m` : (x < br.bm.c0 || x > br.bm.c1) ? (g.st.kind === 'grid' ? 'lồng' : g.st.kind === 'flown' ? '—' : 'cube') : '—';
   $('#readout').innerHTML = `
-    <div class="big"><span class="lbl">Có thể treo thêm tại x = ${fmt(x, 2)} m</span><span class="v" style="color:${add <= 0 ? css('--crit') : add < 50 ? css('--warn') : css('--ink')}">${add <= 0 ? 'Đã hết tải' : '≈ ' + fmt(Math.floor(add / 5) * 5) + ' kg'}</span><span class="hint">Một tải điểm thực tế (đã chia hệ số động ${fmt(state.venue.df, 2)}), xét cả thanh, mối nối, ${g.st.kind === 'goal' ? 'tháp' : 'pa lăng'}.</span></div>
+    <div class="big"><span class="lbl">Có thể treo thêm tại x = ${fmt(x, 2)} m</span><span class="v" style="color:${add <= 0 ? css('--crit') : add < 50 ? css('--warn') : css('--ink')}">${add <= 0 ? 'Đã hết tải' : '≈ ' + fmt(Math.floor(add / 5) * 5) + ' kg'}</span><span class="hint">Tải điểm thực, đã chia hệ số động ${fmt(state.venue.df, 2)}.</span></div>
     <div><span class="lbl">Đang ở</span><span class="v">${where}</span></div>
     <div><span class="lbl">Mối nối tại đây</span><span class="v">${c.joint ? `Có · ${fmt(g.conn.eff * 100)}%` : 'Không'}</span></div>
     <div><span class="lbl">Mô men M</span><span class="v">${fmt(M)} kg·m</span></div>
@@ -2254,7 +2279,7 @@ function renderDims() {
       ${g.towers.map((t, i) => `<tr><td>Tháp #${i + 1}</td><td class="n">${r2(t.x)}</td><td class="n">${r2(t.z)}</td><td class="n">${r2(t.top)}</td></tr>`).join('')}
       ${g.beams.map(b => [b.c0, b.c1].map((x, k) => `<tr><td>${b.label} ${k ? 'cuối' : 'đầu'}</td><td class="n">${r2(b.o.x + b.a.x * x)}</td><td class="n">${r2(b.o.z + b.a.z * x)}</td><td class="n">${r2(b.yc)}</td></tr>`).join('')).join('')}
     </tbody></table></div>
-    <div class="hint">Y là cao độ tâm truss so với sàn. Bật "Hệ trục toạ độ" trong Hiển thị để thấy thước trên sàn, dùng nút Đo để đo hai điểm bất kỳ.</div>`;
+    <div class="hint">Y = cao độ tâm truss so với sàn.</div>`;
   $('#dimShow').onchange = e => { VIS.fdim = e.target.checked; saveVis(); renderVis(); rebuildScene(); };
 }
 function renderChecks(W) {
@@ -2271,11 +2296,11 @@ function renderChecks(W) {
     ${W.length ? W.map(w => `<div class="warn-item ${w.lv}"><span>${esc(w.t)}</span></div>`).join('') : '<div class="warn-item info"><span>Không có cảnh báo với giả định hiện tại.</span></div>'}
     ${st ? `<h3>Chân choãi chống lật</h3>
     <div class="tblwrap"><table><thead><tr><th>Tháp</th><th class="n">Lực ngang kg</th><th class="n">M lật kg·m</th><th class="n">Cần (m)</th><th class="n">Chọn (m)</th><th class="n">Ballast kg</th></tr></thead><tbody>${st}</tbody></table></div>
-    <div class="hint">Chân choãi đo từ tâm tháp tới chân đế, 4 chân chéo 45°. Hệ số an toàn chống lật 1,5. Lực ngang = ${fmt(state.venue.hpct ?? 5, 1)}% tải đứng (tối thiểu 10 kg)${state.venue.wind > 0 ? ` + gió ${fmt(state.venue.wind)} m/s` : ', chưa có gió (trong nhà)'}. Lúc dựng tháp chưa có tải thì luôn chằng tạm.</div>` : ''}
+    <div class="hint">Choãi đo từ tâm tháp · SF chống lật 1,5 · ngang ${fmt(state.venue.hpct ?? 5, 1)}%${state.venue.wind > 0 ? ` + gió ${fmt(state.venue.wind)} m/s` : ''}.</div>` : ''}
     <h3>Tải xuống điểm treo và sàn (gửi venue)</h3>
     <div class="tblwrap"><table><thead><tr><th>Khung</th><th>Điểm</th><th class="n">Tải tĩnh kg</th></tr></thead><tbody>${reac.map(r => `<tr><td>${esc(r[0])}</td><td>${r[1]}</td><td class="n">${fmt(r[2])}</td></tr>`).join('')}
     <tr><td colspan="2"><b>Tổng tải treo trần</b></td><td class="n"><b>${fmt(ceilSum)}</b></td></tr></tbody></table></div>
-    <div class="hint">Tải tĩnh = đã bỏ hệ số động. Venue cần xác nhận mỗi điểm chịu được giá trị này nhân hệ số an toàn của họ.</div>
+    <div class="hint">Tải tĩnh, chưa nhân hệ số an toàn của venue.</div>
     <h3>Cách đề xuất pa lăng</h3>
     <div class="hint">Chọn cỡ nhỏ nhất có tải động (tải tĩnh × ${fmt(df, 2)}) không quá 80% WLL; một khung dùng chung một cỡ. Treo trên đầu người nên dùng pa lăng chuẩn D8+ hoặc C1.</div>
     <h3>Giả định của mô hình</h3>
@@ -2304,7 +2329,7 @@ function copyText(text, msg) {
 }
 function fallbackCopy(text) { openModal('Sao chép', `<div class="hint">Trình duyệt chặn sao chép tự động. Nội dung đã được chọn sẵn, bấm Ctrl/Cmd + C.</div><textarea id="cpBox">${esc(text)}</textarea>`); $('#cpBox').select(); }
 $('#btnExport').onclick = () => {
-  openModal('Dự án (JSON)', `<div class="hint">Lưu dự án để mở lại, gửi Hoon dựng file SketchUp, hoặc dán JSON dự án khác vào rồi bấm Nạp.</div>
+  openModal('Dự án (JSON)', `<div class="hint">Lưu để mở lại, hoặc dán JSON rồi bấm Nạp.</div>
     <textarea id="jsonBox" spellcheck="false">${esc(JSON.stringify({ name: state.name, venue: state.venue, lib: state.lib, structs: state.structs }, null, 1))}</textarea>
     <div class="row"><button class="btn primary" id="btnJsonDl">Tải file .json</button><button class="btn" id="btnSample">Nạp ví dụ</button><button class="btn" id="btnCopyJson">Sao chép</button><button class="btn" id="btnLoadJson">Nạp JSON này</button></div><div class="hint" id="jsonMsg"></div>`);
   $('#btnSample').onclick = e => loadSample(e.target);
@@ -2324,7 +2349,9 @@ function loadSample(btn) {
 function renderVis() {
   $('#visPop').innerHTML = Object.keys(VIS_DEF).map(k => `<label class="check"><input type="checkbox" data-vis="${k}" ${VIS[k] ? 'checked' : ''}> ${VIS_LBL[k]}</label>`).join('');
 }
-$('#btnVis').addEventListener('click', () => { const p = $('#visPop'); p.hidden = !p.hidden; $('#btnVis').setAttribute('aria-expanded', String(!p.hidden)); $('#btnVis').setAttribute('aria-pressed', String(!p.hidden)); });
+$('#btnVis').addEventListener('click', () => { const p = $('#visPop'); p.hidden = !p.hidden;
+  if (!p.hidden) { const r = $('#btnVis').getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight; p.style.left = Math.max(8, Math.min(r.right + 12, innerWidth - w - 8)) + 'px'; p.style.top = Math.max(8, Math.min(r.top, innerHeight - h - 8)) + 'px'; }
+  $('#btnVis').setAttribute('aria-expanded', String(!p.hidden)); $('#btnVis').setAttribute('aria-pressed', String(!p.hidden)); });
 $('#visPop').addEventListener('change', e => { const k = e.target.dataset.vis; if (!k) return; VIS[k] = e.target.checked; saveVis(); rebuildScene(); });
 document.addEventListener('click', e => { if (!e.target.closest('.dockwrap')) { $('#visPop').hidden = true; $('#btnVis').setAttribute('aria-pressed', 'false'); $('#btnVis').setAttribute('aria-expanded', 'false'); } });
 document.querySelectorAll('#vbar [data-view]').forEach(b => b.addEventListener('click', () => { if (ui.explode) setExplode(false); setView(b.dataset.view); }));
