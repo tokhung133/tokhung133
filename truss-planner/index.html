@@ -242,6 +242,7 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
     <button class="btn sm" id="btnExplode" aria-pressed="false">Bung item</button>
     <button class="btn sm" id="btnSplit" aria-pressed="false">Tách khung</button>
     <button class="btn sm" id="btnMeasure" aria-pressed="false">Đo</button>
+    <button class="btn sm" id="btnPan" aria-pressed="false" title="Kéo chuột trái để dời khung nhìn. Lúc nào cũng pan được bằng chuột phải hoặc Shift + kéo">Pan</button>
     <label class="liftbox" id="liftBox" hidden>Nâng grid <input type="range" id="liftSlider" min="0" max="1" step="0.01" value="1"><span id="liftVal" class="mono"></span></label>
     <div class="dockwrap">
       <button class="btn sm" id="btnVis" aria-expanded="false">Hiển thị</button>
@@ -253,7 +254,7 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
     <div class="bar"></div>
     <div class="ticks"><span>0%</span><span>75%</span><span>100%+</span></div>
   </div>
-  <div class="vhint" id="vhint">Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom</div>
+  <div class="vhint" id="vhint">Bấm vào truss để đọc tải · kéo để xoay · chuột phải / Shift + kéo để pan · lăn để zoom</div>
 </div>
 
 <div class="modal" id="modal" hidden>
@@ -1239,7 +1240,7 @@ function drawMeasure() {
 }
 function measureHint() {
   const p = measure.pts, f = v => `X ${fmt(v.x, 2)} · Z ${fmt(v.z, 2)} · Y ${fmt(v.y, 2)}`;
-  $('#vhint').textContent = !measure.on ? 'Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom'
+  $('#vhint').textContent = !measure.on ? 'Bấm vào truss để đọc tải · kéo để xoay · chuột phải / Shift + kéo để pan · lăn để zoom'
     : p.length === 0 ? 'Đo: bấm điểm thứ nhất trên khung hoặc sàn'
     : p.length === 1 ? `Điểm 1: ${f(p[0])} · bấm điểm thứ hai`
     : `${fmt(p[0].distanceTo(p[1]), 2)} m · điểm 2: ${f(p[1])} · bấm tiếp để đo lại`;
@@ -1426,7 +1427,7 @@ function setExplode(on) {
   ui.explode = on; exTarget = on ? 1 : 0;
   $('#btnExplode').setAttribute('aria-pressed', String(on));
   $('#btnExplode').textContent = on ? 'Lắp lại khung' : 'Bung item';
-  $('#vhint').textContent = on ? 'Item xếp theo nhóm ở bãi tập kết trước venue · số lượng ghi trên mỗi nhóm' : 'Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom';
+  $('#vhint').textContent = on ? 'Item xếp theo nhóm ở bãi tập kết trước venue · số lượng ghi trên mỗi nhóm' : 'Bấm vào truss để đọc tải · kéo để xoay · chuột phải / Shift + kéo để pan · lăn để zoom';
   setView(on ? 'explode' : 'persp');
   if (!$('#rp-bom').hidden) renderBOM();
 }
@@ -1437,9 +1438,17 @@ function setSplit(on) {
   $('#btnSplit').textContent = on ? 'Ghép khung' : 'Tách khung';
   if (on && ui.explode) setExplode(false);
   if (!on) { splitSel = null; showSplitSel(); }
-  $('#vhint').textContent = on ? 'Khung đã tách · bấm vào một tháp, gối hoặc đà để xem thông số, bấm lại để ẩn' : 'Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom';
+  $('#vhint').textContent = on ? 'Khung đã tách · bấm vào một tháp, gối hoặc đà để xem thông số, bấm lại để ẩn' : 'Bấm vào truss để đọc tải · kéo để xoay · chuột phải / Shift + kéo để pan · lăn để zoom';
 }
 $('#btnSplit').addEventListener('click', () => setSplit(!spTarget));
+let panOn = false;
+function setPan(on) {
+  panOn = on; $('#btnPan').setAttribute('aria-pressed', String(on));
+  if (!controls) return;
+  controls.mouseButtons.LEFT = on ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+  controls.touches.ONE = on ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+}
+$('#btnPan').addEventListener('click', () => setPan(!panOn));
 $('#btnMeasure').addEventListener('click', () => {
   measure.on = !measure.on; measure.pts = []; drawMeasure(); measureHint();
   $('#btnMeasure').setAttribute('aria-pressed', String(measure.on));
@@ -1523,7 +1532,24 @@ function pdfFromJpeg(jpg, iw, ih, pw, ph) {
   const out = new Uint8Array(len); let k = 0; chunks.forEach(c => { out.set(c, k); k += c.length; });
   return out;
 }
-async function exportPdf() {
+function pickPdf() {
+  openModal('Xuất PDF', `<div class="hint">Xuất đúng góc nhìn đang xem. Bản đen trắng đảo nền tối thành giấy trắng, nét khung đậm, đỡ tốn mực khi in.</div>
+    <div class="row"><button class="btn primary" id="pdfBw">Đen trắng (in giấy)</button><button class="btn" id="pdfDark">Nền tối như màn hình</button></div>`);
+  $('#pdfBw').onclick = () => { $('#modal').hidden = true; exportPdf(true); };
+  $('#pdfDark').onclick = () => { $('#modal').hidden = true; exportPdf(false); };
+}
+// Đảo ảnh nền tối thành đen trắng: nền về trắng, nét sáng thành nét đậm
+function toPrintBW(cv) {
+  const x = cv.getContext('2d'), im = x.getImageData(0, 0, cv.width, cv.height), d = im.data;
+  // Lấy màu nền thật ở góc ảnh (đã qua chuyển màu của renderer) để nền ra trắng tinh
+  const Lb = Math.min(200, 0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2]);
+  for (let i = 0; i < d.length; i += 4) {
+    const L = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2], t = Math.max(0, (L - Lb) / (255 - Lb));
+    d[i] = d[i + 1] = d[i + 2] = Math.round(255 * (1 - Math.pow(t, 0.75)));
+  }
+  x.putImageData(im, 0, 0);
+}
+async function exportPdf(bw = true) {
   if (!renderer) { toast('Chưa có khung 3D để xuất.'); return; }
   // Chụp lại view ở độ phân giải cao hơn màn hình cho bản in nét
   const pr0 = renderer.getPixelRatio(), cw = vp.clientWidth, ch = vp.clientHeight;
@@ -1531,41 +1557,43 @@ async function exportPdf() {
   renderer.render(scene, camera);
   const shot = document.createElement('canvas'); shot.width = renderer.domElement.width; shot.height = renderer.domElement.height;
   shot.getContext('2d').drawImage(renderer.domElement, 0, 0);
+  if (bw) toPrintBW(shot);
   renderer.setPixelRatio(pr0); renderer.setSize(cw, ch, false); renderer.render(scene, camera);
   // Trang A3 ngang (pt) → canvas ~ 3500 px
   const PW = 1190.55, PH = 841.89, S = 3508 / PW, W = Math.round(PW * S), H = Math.round(PH * S);
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
   const F = n => `${n}px ${css('--f-body') || 'sans-serif'}`, FD = n => `600 ${n}px ${css('--f-display') || 'sans-serif'}`;
-  x.fillStyle = css('--bg'); x.fillRect(0, 0, W, H);
+  const INK = bw ? '#000' : css('--ink'), MUTED = bw ? '#555' : css('--muted'), LINE = bw ? '#999' : css('--line');
+  x.fillStyle = bw ? '#fff' : css('--bg'); x.fillRect(0, 0, W, H);
   const m = 110, head = 230, foot = 120;
   const vName = { persp: '3D', top: 'Mặt bằng', front: 'Mặt đứng', side: 'Mặt bên' }[curView] || '3D';
   const mode = [$('#btnExplode')?.getAttribute('aria-pressed') === 'true' && 'Bung item', $('#btnSplit')?.getAttribute('aria-pressed') === 'true' && 'Tách khung'].filter(Boolean).join(' · ');
   const d = new Date(), date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
   x.textBaseline = 'alphabetic';
-  x.fillStyle = css('--ink'); x.font = FD(64); x.fillText(state.name || 'Dự án truss', m, m + 50);
-  x.fillStyle = css('--muted'); x.font = F(38);
+  x.fillStyle = INK; x.font = FD(64); x.fillText(state.name || 'Dự án truss', m, m + 50);
+  x.fillStyle = MUTED; x.font = F(38);
   const V = state.venue; x.fillText(`Venue ${fmt(V.W, 1)} × ${fmt(V.D, 1)} × ${fmt(V.H, 1)} m · ${RES.length} khung`, m, m + 110);
-  x.textAlign = 'right'; x.fillStyle = css('--ink'); x.font = FD(48); x.fillText(vName + (mode ? ' · ' + mode : ''), W - m, m + 50);
-  x.fillStyle = css('--muted'); x.font = F(38); x.fillText(date, W - m, m + 110); x.textAlign = 'left';
+  x.textAlign = 'right'; x.fillStyle = INK; x.font = FD(48); x.fillText(vName + (mode ? ' · ' + mode : ''), W - m, m + 50);
+  x.fillStyle = MUTED; x.font = F(38); x.fillText(date, W - m, m + 110); x.textAlign = 'left';
   // Ảnh view: giữ tỉ lệ, canh giữa vùng giữa trang
-  const bx = m, by = head, bw = W - 2 * m, bh = H - head - foot - 150;
-  const k = Math.min(bw / shot.width, bh / shot.height), iw = shot.width * k, ih = shot.height * k;
-  x.drawImage(shot, bx + (bw - iw) / 2, by + (bh - ih) / 2, iw, ih);
-  x.strokeStyle = css('--line') || '#333'; x.lineWidth = 3; x.strokeRect(bx, by, bw, bh);
+  const bx = m, by = head, boxW = W - 2 * m, boxH = H - head - foot - 150;
+  const k = Math.min(boxW / shot.width, boxH / shot.height), iw = shot.width * k, ih = shot.height * k;
+  x.drawImage(shot, bx + (boxW - iw) / 2, by + (boxH - ih) / 2, iw, ih);
+  x.strokeStyle = LINE; x.lineWidth = 3; x.strokeRect(bx, by, boxW, boxH);
   // Danh sách khung dưới ảnh
-  x.font = F(30); x.fillStyle = css('--ink');
+  x.font = F(30); x.fillStyle = INK;
   const lines = RES.map(g => { const st = g.st, kind = { flown: 'treo motor', box: 'khung vuông treo', goal: 'goalpost', grid: 'ground support' }[st.kind] || st.kind;
     return `${st.name} (${kind}) · ${g.sys.name} · ${fmt(st.L, 2)}${st.kind === 'goal' || st.kind === 'flown' ? '' : ` × ${fmt(st.W, 2)}`} m · đỉnh ${fmt(g.Htop, 2)} m`; });
-  let ly = by + bh + 60, lx = m; const colW = (W - 2 * m) / 2;
-  lines.slice(0, 6).forEach((t, i) => { if (i === 3) { lx = m + colW; ly = by + bh + 60; } while (t.length > 20 && x.measureText(t).width > colW - 40) t = t.slice(0, -2) + '…'; x.fillText(t, lx, ly); ly += 46; });
-  x.fillStyle = css('--muted'); x.font = F(28);
+  let ly = by + boxH + 60, lx = m; const colW = (W - 2 * m) / 2;
+  lines.slice(0, 6).forEach((t, i) => { if (i === 3) { lx = m + colW; ly = by + boxH + 60; } while (t.length > 20 && x.measureText(t).width > colW - 40) t = t.slice(0, -2) + '…'; x.fillText(t, lx, ly); ly += 46; });
+  x.fillStyle = MUTED; x.font = F(28);
   x.fillText('Truss Rigging Planner · số liệu ước tính để lên phương án, không dùng làm hồ sơ an toàn', m, H - m + 40);
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
   const jpg = new Uint8Array(await blob.arrayBuffer());
   const pdf = pdfFromJpeg(jpg, W, H, PW, PH);
-  await saveFile(`${fileBase()}_${ascii(vName).replace(/[^\w]+/g, '')}.pdf`, new Blob([pdf], { type: 'application/pdf' }));
+  await saveFile(`${fileBase()}_${ascii(vName).replace(/[^\w]+/g, '')}${bw ? '_BW' : ''}.pdf`, new Blob([pdf], { type: 'application/pdf' }));
 }
-$('#btnPdf').addEventListener('click', exportPdf);
+$('#btnPdf').addEventListener('click', pickPdf);
 $('#btnSkp').addEventListener('click', async () => {
   if (!window.JSZip) { toast('Thư viện nén chưa tải xong, thử lại sau vài giây.'); return; }
   const zip = new window.JSZip();
