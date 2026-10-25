@@ -272,11 +272,11 @@ const ascii = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/�
 /* ---------- Thư viện mặc định. Số kg phụ kiện là ước tính: cân hàng thật trong kho rồi sửa ở tab Thư viện ---------- */
 function buildSystems(rows) {
   const out = {};
-  rows.forEach(([id, brand, model, shape, depth, cd, ct, dd, dt, kgm, mat, conn, src, note, ref, refSrc]) => {
+  rows.forEach(([id, brand, model, shape, depth, cd, ct, dd, dt, kgm, mat, conn, src, note, ref, refSrc, width]) => {
     const cls = depth <= 230 ? [3, 15, 12, 6] : depth <= 310 ? [6, 22, 18, 12] : depth <= 410 ? [9, 30, 22, 16] : [14, 40, 28, 22];
     const k = mat === 'steel' ? cls.map(v => v * 2) : cls;
-    const n = Math.round(depth / 100) * 10, size = shape === 'tri' ? `tam giác ${n}` : shape === 'lad' ? `thang ${n}` : `${n}×${n}`;
-    out[id] = { brand, model, name: `${brand} ${model} (${size})`, short: `${model} ${shape === 'sq' ? size : ''}`.trim(), shape, depth, cd, ct, dd, dt, kgm: kgm ? Math.round(kgm * 100) / 100 : null, mat, conn, src, note: note || '', ref: ref || null, refSrc: refSrc || src, kCube: k[0], kSleeve: k[1], kBase: k[2], kTop: k[3] };
+    const n = Math.round(depth / 100) * 10, size = shape === 'tri' ? `tam giác ${n}` : shape === 'lad' ? `thang ${n}` : shape === 'rect' ? `${Math.round(width / 100) * 10}×${n}` : `${n}×${n}`;
+    out[id] = { brand, model, name: `${brand} ${model} (${size})`, short: `${model} ${shape === 'sq' || shape === 'rect' ? size : ''}`.trim(), shape, depth, width: width || null, cd, ct, dd, dt, kgm: kgm ? Math.round(kgm * 100) / 100 : null, mat, conn, src, note: note || '', ref: ref || null, refSrc: refSrc || src, kCube: k[0], kSleeve: k[1], kBase: k[2], kTop: k[3] };
   });
   return out;
 }
@@ -321,6 +321,9 @@ const DEF_LIB = {
     ['jt_gp2020', 'James Thomas', 'GP 20.5×20.5', 'sq', 521, 50.8, 3.175, 25.4, 3.175, 39.9 / 3.048, 'alu', 'bolt', 'https://www.jthomaseng.com/getmedia/f0c99420-dc4f-4527-ab37-47cd5baec49d/General-Purpose-20-5-%C3%97-20-5_1.pdf.aspx?ext=.pdf', 'Quy đổi từ inch / lb'],
     ['cn_honor300', 'Honor Truss (TQ)', 'Spigot 300×300', 'sq', 300, 50, 3, 20, 2, 7.85, 'alu', 'spigot', 'https://honortruss.com/square-spigot-truss-300300mm-p00080p1.html'],
     ['cn_xy300', 'XY Stage (TQ)', '300×300', 'sq', 300, 50, 3, 25, 2, 7.5, 'alu', 'conical', 'https://xystagetruss.com/product/300x300-SQUARE-TRUSS.html', 'Chưa ghi kiểu khớp; hợp kim 6061 hoặc 6082'],
+    ['et_xd', 'Eurotruss', 'XD (chữ nhật)', 'rect', 400, 50, 3, 25, 3, 9, 'alu', 'conical', 'https://www.eurotruss.com/product/xd-rectangular-truss/', 'Cao 400, rộng 290', null, null, 290],
+    ['vn_a5060', 'Hàng VN', 'Nhôm 50×60', 'rect', 600, 50, 3, 25, 2, null, 'alu', 'conical', '', 'Chưa có datasheet: ống chủ 50×3, xiên 25×2 và hướng cao 60 / rộng 50 là giả định. Đo hàng thật rồi sửa', null, null, 500],
+    ['vn_s5060', 'Truss sắt VN', 'Sắt 50×60', 'rect', 600, 42, 1.4, 21, 1.4, null, 'steel', 'bolt', 'https://www.firstsound.vn/cho-thue-khung-truss-san-khau.html', 'Nguồn chỉ nhắc có cỡ 50×60. Ống và xiên là giả định. Đo hàng thật', null, null, 500],
     ['vn_s30', 'Truss sắt VN', 'Sắt 30×30', 'sq', 300, 42, 1.4, 21, 1.4, null, 'steel', 'bolt', 'https://www.firstsound.vn/cho-thue-khung-truss-san-khau.html', 'Nguồn chỉ ghi ống 34 hoặc 42, dày 1,2–1,4. Xiên là giả định. Đo hàng thật'],
     ['vn_s40', 'Truss sắt VN', 'Sắt 40×40', 'sq', 400, 42, 1.4, 21, 1.4, null, 'steel', 'bolt', 'https://www.firstsound.vn/cho-thue-khung-truss-san-khau.html', 'Nguồn chỉ ghi ống 34 hoặc 42, dày 1,2–1,4. Xiên là giả định. Đo hàng thật']
   ]),
@@ -355,7 +358,7 @@ function sampleProject() {
     venue: { W: 24, D: 18, H: 8, ceiling: true, df: 1.2, defl: 200, hpct: 5, wind: 0, stage: { w: 12, d: 6, h: 1.2, x: 12, z: 14 } },
     lib: clone(DEF_LIB),
     structs: [
-      { id: uid(), name: 'Grid sân khấu', kind: 'grid', sys: 'gt_f44', conn: 'conical', L: 11.6, W: 7.6, H: 6, x: 12, z: 13.5, rot: 0, hoists: 2, inset: 0.5, wll: 0,
+      { id: uid(), name: 'Grid sân khấu', kind: 'grid', sys: 'gt_f44', conn: 'conical', riser: 1.5, riserConn: 'clamp8', riserClamps: 4, L: 10.4, W: 6.4, H: 6.5, x: 12, z: 13.5, rot: 0, hoists: 2, inset: 0.5, wll: 0,
         eq: [E('led', 1, 3.3, 1, { w: 5, h: 3 }), ...[1.3, 3.1, 4.9, 6.7, 8.5, 10.3].map(x => E('mh_spot', 0, x)), ...[1.4, 3.8, 6.2].map(x => E('par', 2, x, 2)), ...[1.4, 3.8, 6.2].map(x => E('par', 3, x, 2))] },
       { id: uid(), name: 'Truss treo mặt tiền', kind: 'flown', sys: 'gt_f34', conn: 'conical', L: 14, W: 0, H: 6, x: 12, z: 8.5, rot: 0, hoists: 3, inset: 0.5, wll: 0,
         eq: [...[1, 2.7, 4.4, 6.1, 7.9, 9.6, 11.3, 13].map(x => E('mh_beam', 0, x)), E('cable', 0, 0, 1, { len: 14 })] },
@@ -369,7 +372,7 @@ function sampleProject() {
   };
 }
 
-const STORE_KEY = 'truss-planner-v3';
+const STORE_KEY = 'truss-planner-v4';
 function loadState() {
   try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s && s.venue && s.structs && s.lib && s.lib.systems) return s; } catch (e) {}
   return null;
@@ -393,12 +396,12 @@ function props(sys, mat) {
   const s = Math.max(0.05, (sys.depth - sys.cd) / 1000);
   const chi = 0.85;
   let n, top, bot, lever, I, planes, angF = 1;
-  if (sys.shape === 'sq') { n = 4; top = 2; bot = 2; lever = s; I = 4 * A * (s * 500) ** 2; planes = 2; }
+  if (sys.shape === 'sq' || sys.shape === 'rect') { n = 4; top = 2; bot = 2; lever = s; I = 4 * A * (s * 500) ** 2; planes = 2; }
   else if (sys.shape === 'tri') { n = 3; top = 1; bot = 2; const h = s * 0.866; lever = h; I = (2 / 3) * A * (h * 1000) ** 2; planes = 2; angF = 0.866; }
   else { n = 2; top = 1; bot = 1; lever = s; I = 2 * A * (s * 500) ** 2; planes = 1; }
   const NA = A * fd;
   return {
-    A, Ad, fd, s, n, lever, I, d: sys.depth / 1000, r: sys.cd / 2000, rd: sys.dd / 2000,
+    A, Ad, fd, s, n, lever, I, d: sys.depth / 1000, w: (sys.width || sys.depth) / 1000, sw: Math.max(0.05, ((sys.width || sys.depth) - sys.cd) / 1000), r: sys.cd / 2000, rd: sys.dd / 2000,
     Mpos: Math.min(top * NA * chi, bot * NA) * lever / G,
     Mneg: Math.min(bot * NA * chi, top * NA) * lever / G,
     Vcap: planes * Ad * fd * 0.707 * 0.6 * angF / G,
@@ -461,6 +464,7 @@ function decompose(Lc, stock) {
 }
 function decomposeUp(Lc, stock) { const step = Math.min(...stock); return decompose(Math.ceil(Lc / step - 1e-6) * step, stock); }
 const SLEEVE_PAD = 0.2;
+const sleeveH = sys => Math.max(0.5, sys.depth / 1000 + 0.3);
 
 function geom(st) {
   const lib = LIB();
@@ -471,7 +475,8 @@ function geom(st) {
   const th = (st.rot || 0) * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
   const toW = (u, v) => ({ x: st.x + u * c - v * s, z: st.z + u * s + v * c });
   const axis = (du, dv) => ({ x: du * c - dv * s, z: du * s + dv * c });
-  const beams = [], towers = [], cubes = [];
+  const beams = [], towers = [], cubes = [], risers = [];
+  let ecc = 0, sleeveY = 0;
   const L = Math.max(1, st.L), W = Math.max(1, st.W || 1);
   const B = (label, Lb, u0, v0, du, dv, yc, c0, c1, sups) => beams.push({ label, L: Lb, u0, v0, du, dv, yc, c0, c1, sups });
   if (st.kind === 'flown') {
@@ -489,8 +494,24 @@ function geom(st) {
     const yc = st.H - d / 2;
     B('Xà ngang', L, -L / 2, 0, 1, 0, yc, d, L - d, [{ x: d / 2, kind: 'tower', id: 0 }, { x: L - d / 2, kind: 'tower', id: 1 }]);
     [[-L / 2 + d / 2, 0], [L / 2 - d / 2, 0]].forEach(([a, b2]) => { towers.push({ u: a, v: b2 }); cubes.push({ ...toW(a, b2), y: yc }); });
+  } else if (st.riser > 0) {
+    // Gối: khúc truss đứng gá ở góc ngoài lồng (qua cube chuyển), cube trên đỉnh gối, grid bắt vào cube trên
+    const sl = Math.max(d, P.w) + SLEEVE_PAD, off = sl / 2 + d / 2, cu = L / 2 + off, cv = W / 2 + off, Lb = 2 * cu + d, Wb = 2 * cv + d, yc = st.H - d / 2;
+    B('Trước', Lb, -Lb / 2, -cv, 1, 0, yc, d, Lb - d, [{ x: d / 2, kind: 'tower', id: 0 }, { x: Lb - d / 2, kind: 'tower', id: 1 }]);
+    B('Sau', Lb, -Lb / 2, cv, 1, 0, yc, d, Lb - d, [{ x: d / 2, kind: 'tower', id: 3 }, { x: Lb - d / 2, kind: 'tower', id: 2 }]);
+    B('Trái', Wb, -cu, -Wb / 2, 0, 1, yc, d, Wb - d, [{ x: d / 2, kind: 'tower', id: 0 }, { x: Wb - d / 2, kind: 'tower', id: 3 }]);
+    B('Phải', Wb, cu, -Wb / 2, 0, 1, yc, d, Wb - d, [{ x: d / 2, kind: 'tower', id: 1 }, { x: Wb - d / 2, kind: 'tower', id: 2 }]);
+    const dec = decompose(st.riser, lib.stock), y0 = st.H - d - st.riser;
+    [[-cu, -cv], [cu, -cv], [cu, cv], [-cu, cv]].forEach(([a, b2]) => {
+      const w = toW(a, b2);
+      cubes.push({ ...w, y: yc }, { ...w, y: y0 - d / 2, adapter: true });
+      risers.push({ ...w, y0, pieces: dec.pieces, rest: dec.rest });
+    });
+    towers.push({ u: -L / 2, v: -W / 2 }, { u: L / 2, v: -W / 2 }, { u: L / 2, v: W / 2 }, { u: -L / 2, v: W / 2 });
+    ecc = off * Math.SQRT2; sleeveY = y0 - d / 2;
   } else {
-    const yc = st.H - d / 2, sl = d + SLEEVE_PAD;
+    const yc = st.H - d / 2, sl = Math.max(d, P.w) + SLEEVE_PAD;
+    sleeveY = yc;
     B('Trước', L, -L / 2, -W / 2, 1, 0, yc, sl / 2, L - sl / 2, [{ x: 0, kind: 'tower', id: 0 }, { x: L, kind: 'tower', id: 1 }]);
     B('Sau', L, -L / 2, W / 2, 1, 0, yc, sl / 2, L - sl / 2, [{ x: 0, kind: 'tower', id: 3 }, { x: L, kind: 'tower', id: 2 }]);
     B('Trái', W, -L / 2, -W / 2, 0, 1, yc, sl / 2, W - sl / 2, [{ x: 0, kind: 'tower', id: 0 }, { x: W, kind: 'tower', id: 3 }]);
@@ -510,9 +531,10 @@ function geom(st) {
   for (const t of towers) {
     const w = toW(t.u, t.v); t.x = w.x; t.z = w.z;
     if (st.kind === 'goal') { const dec = decompose(st.H - d - 0.03, lib.stock); t.pieces = dec.pieces; t.rest = dec.rest; t.top = 0.03 + dec.pieces.reduce((a, p) => a + p, 0) + d; }
-    else { const dec = decomposeUp(st.H + 0.3, lib.stock); t.pieces = dec.pieces; t.rest = 0; t.top = 0.03 + dec.pieces.reduce((a, p) => a + p, 0) + 1.0; }
+    else { const dec = decomposeUp(sleeveY + sleeveH(sys) / 2 + 0.3, lib.stock); t.pieces = dec.pieces; t.rest = 0; t.top = 0.03 + dec.pieces.reduce((a, p) => a + p, 0) + 1.0; }
   }
-  return { st, sys, mat, conn, P, beams, towers, cubes, yaw: -th };
+  const drop = st.kind === 'grid' ? Math.max(0, sleeveY - sleeveH(sys) / 2 - 0.4) : 0;
+  return { st, sys, mat, conn, P, beams, towers, cubes, risers, ecc, sleeveY, drop, yaw: -th };
 }
 
 /* ---------- Phân tích toàn dự án ---------- */
@@ -585,20 +607,21 @@ function analyze() {
       });
     } else {
       g.towers.forEach((t, ti) => {
-        const beamKg = sup['tower' + ti]?.kg || 0;
+        const beamKg = sup['tower' + ti]?.kg || 0, tr0 = {};
         let kg;
-        if (st.kind === 'grid') { const lift = beamKg + sys.kSleeve * df; kg = lift + (g.P.wkg * (t.top - 1.03) + sys.kTop) * df; g.hoists.push({ i: ti, kg: lift, pos: { x: t.x, z: t.z, y: t.top - 0.5 }, inTower: true }); }
+        if (st.kind === 'grid') { const rk = st.riser > 0 ? (2 * sys.kCube + g.P.wkg * st.riser) * df : 0; const lift = beamKg + sys.kSleeve * df + rk; tr0.ecc = g.ecc; tr0.Me = (beamKg + rk) * g.ecc; kg = lift + (g.P.wkg * (t.top - 1.03) + sys.kTop) * df; g.hoists.push({ i: ti, kg: lift, pos: { x: t.x, z: t.z, y: t.top - 0.5 }, inTower: true }); }
         else kg = beamKg + (sys.kCube + g.P.wkg * (t.top - 0.03 - g.P.d)) * df;
         const Pcr = Math.PI ** 2 * g.P.EI / ((st.kind === 'goal' ? 2.0 : 1.5) * Math.max(1, t.top)) ** 2 / G;
         const cap = Math.min(g.P.Ncap, Pcr / 2);
-        g.towerRes.push({ ti, kg, cap, util: kg / cap });
+        g.towerRes.push({ ti, kg, cap, util: kg / cap, ...tr0 });
       });
       // chống lật: chân choãi cần thiết cho từng tháp
       const wd = windKg(g), share = wd.struct / Math.max(1, g.towers.length), SF = 1.5;
       g.towerRes.forEach(tr => {
         const t = g.towers[tr.ti], Wst = tr.kg / df + sys.kBase;
         const Fh = Math.max((V.hpct ?? 5) / 100 * Wst, 10) + share;
-        const Mot = Fh * t.top + (wd.towerKgPerM || 0) * t.top * t.top / 2;
+        const lev = Math.max(t.top, st.H);
+        const Mot = Fh * lev + (wd.towerKgPerM || 0) * t.top * t.top / 2;
         const need = SF * Mot * Math.SQRT2 / Wst;
         const outs = [...lib.outr].sort((a, b) => a - b);
         const pick = outs.find(r => r >= need) ?? outs[outs.length - 1];
@@ -643,7 +666,9 @@ function addableAt(g, br, x) {
 }
 
 /* ---------- Danh sách item vật lý (dùng chung cho 3D, bung item, bóc item, SketchUp) ---------- */
-const CAT_ORDER = ['truss', 'cube', 'sleeve', 'top', 'base', 'outr', 'hoist', 'eq', 'ledcab'];
+const CAT_ORDER = ['truss', 'cube', 'sleeve', 'top', 'base', 'outr', 'clamp', 'hoist', 'eq', 'ledcab'];
+const RISER_CONN = { clamp8: 'Cùm số 8 (cùm đôi Ø48–51)', horseshoe: 'Cùm móng ngựa (U-bolt)', conical: 'Khớp côn như truss' };
+const outrLen = r => Math.round(Math.hypot(r, r) * 10) / 10;
 function itemName(key) {
   const [cat, a, b] = key.split('|'), lib = LIB(), sys = lib.systems[a];
   const sn = sys ? sys.short : a;
@@ -652,7 +677,8 @@ function itemName(key) {
   if (cat === 'sleeve') return `Lồng (sleeve block) ${sn}`;
   if (cat === 'top') return `Đầu tháp (top section) ${sn}`;
   if (cat === 'base') return `Đế tháp ${sn}`;
-  if (cat === 'outr') return `Chân choãi ${fmtL(+a)} m`;
+  if (cat === 'outr') return `Choãi xéo ${fmtL(outrLen(+a))} m (vươn ${fmtL(+a)} m)`;
+  if (cat === 'clamp') return RISER_CONN[a] || a;
   if (cat === 'hoist') return `Pa lăng xích ${tons(+a)}`;
   if (cat === 'eq') return lib.equip[a]?.name || a;
   if (cat === 'ledcab') return 'LED cabinet 500×500';
@@ -662,7 +688,7 @@ function itemKg(key) {
   const [cat, a, b] = key.split('|'), lib = LIB(), sys = lib.systems[a];
   if (cat === 'truss') { const P = props(sys, lib.materials[sys.mat]); return P.wkg * +b; }
   if (cat === 'cube') return sys.kCube; if (cat === 'sleeve') return sys.kSleeve; if (cat === 'top') return sys.kTop; if (cat === 'base') return sys.kBase;
-  if (cat === 'outr') return lib.outrKgM * +a;
+  if (cat === 'outr') return lib.outrKgM * outrLen(+a);
   if (cat === 'hoist') return lib.hoists.find(h => h.wll == a)?.kg || 0;
   if (cat === 'eq') return lib.equip[a]?.kg || 0;
   if (cat === 'ledcab') return (lib.equip[a]?.kg || 30) * 0.25;
@@ -674,7 +700,7 @@ function buildParts(g) {
   const qYaw = a => new THREE.Quaternion().setFromAxisAngle(Y, a);
   const qVert = yaw => qYaw(yaw).multiply(new THREE.Quaternion().setFromAxisAngle(Z, Math.PI / 2));
   const dirYaw = a => -Math.atan2(a.z, a.x);
-  const drop = st.kind === 'grid' ? Math.max(0, st.H - d - 1.2) : 0;
+  const drop = g.drop;
   const add = (key, pos, quat, extra = {}) => parts.push({ key, cat: key.split('|')[0], pos, quat, sid: st.id, drop: 0, ...extra });
   g.beams.forEach((bm, bi) => {
     const br = g.br[bi], yaw = dirYaw(bm.a);
@@ -699,16 +725,27 @@ function buildParts(g) {
       }
     });
   });
-  g.cubes.forEach(c => add(`cube|${sk}`, new THREE.Vector3(c.x, c.y, c.z), qYaw(g.yaw)));
+  g.cubes.forEach(c => add(`cube|${sk}`, new THREE.Vector3(c.x, c.y, c.z), qYaw(g.yaw), { drop }));
+  g.risers.forEach(r => {
+    let y = r.y0;
+    r.pieces.forEach(pc => { add(`truss|${sk}|${pc}`, new THREE.Vector3(r.x, y, r.z), qVert(g.yaw), { util: NaN, drop, riser: true }); y += pc; });
+    if (st.riserConn && st.riserConn !== 'conical') {
+      const n = Math.max(1, Math.round(st.riserClamps || 4)), s2 = g.P.s / 2;
+      for (let k = 0; k < n; k++) {
+        const ang = g.yaw + Math.PI / 4 + k * 2 * Math.PI / n, rr = s2 * Math.SQRT2;
+        add(`clamp|${st.riserConn}`, new THREE.Vector3(r.x + Math.cos(ang) * rr, st.H - g.P.d - 0.04, r.z - Math.sin(ang) * rr), qYaw(ang), { drop });
+      }
+    }
+  });
   g.towers.forEach((t, ti) => {
     const tr = g.towerRes[ti], u = tr ? tr.util : NaN;
     add(`base|${sk}`, new THREE.Vector3(t.x, 0, t.z), qYaw(g.yaw));
-    if (tr) for (let k = 0; k < 4; k++) add(`outr|${tr.reach}`, new THREE.Vector3(t.x, 0, t.z), qYaw(g.yaw + Math.PI / 4 + k * Math.PI / 2));
+    if (tr) for (let k = 0; k < 4; k++) add(`outr|${tr.reach}|${sk}`, new THREE.Vector3(t.x, 0, t.z), qYaw(g.yaw + Math.PI / 4 + k * Math.PI / 2));
     let y = 0.03;
     t.pieces.forEach(p => { add(`truss|${sk}|${p}`, new THREE.Vector3(t.x, y, t.z), qVert(g.yaw), { util: u, tower: true }); y += p; });
     if (st.kind === 'grid') {
       add(`top|${sk}`, new THREE.Vector3(t.x, y, t.z), qVert(g.yaw), { util: u });
-      add(`sleeve|${sk}`, new THREE.Vector3(t.x, st.H - d / 2, t.z), qYaw(g.yaw), { drop });
+      add(`sleeve|${sk}`, new THREE.Vector3(t.x, g.sleeveY, t.z), qYaw(g.yaw), { drop });
     }
   });
   g.hoists.forEach(h => {
@@ -726,14 +763,16 @@ function buildBOM() {
     const o = m.get(k) || { grp, name, spec, qty: 0, kg: 0, key }; o.qty += qty; o.kg += kgEach * qty; m.set(k, o);
   };
   const G2 = '2. Cube, lồng, đầu tháp, đế, choãi';
-  const GR = { truss: '1. Truss thẳng', cube: G2, sleeve: G2, top: G2, base: G2, outr: G2, hoist: '4. Treo, nâng & an toàn', eq: '6. Thiết bị trên khung', ledcab: '6. Thiết bị trên khung' };
+  const GR = { truss: '1. Truss thẳng', cube: G2, sleeve: G2, top: G2, base: G2, outr: G2, clamp: '3. Phụ kiện nối', hoist: '4. Treo, nâng & an toàn', eq: '6. Thiết bị trên khung', ledcab: '6. Thiết bị trên khung' };
   const G3 = '3. Phụ kiện nối', G4 = '4. Treo, nâng & an toàn', G5 = '5. Kẹp thiết bị', G6 = '6. Thiết bị trên khung';
   for (const g of RES) {
     const st = g.st;
-    buildParts(g).forEach(p => add(GR[p.cat], itemName(p.key), p.cat === 'truss' ? (p.tower ? 'đứng (tháp)' : 'ngang') : '', 1, itemKg(p.key), p.key));
+    buildParts(g).forEach(p => add(GR[p.cat], itemName(p.key), p.cat === 'truss' ? (p.tower ? 'đứng (tháp)' : p.riser ? 'đứng (gối)' : 'ngang') : p.cat === 'clamp' ? 'nối gối ↔ cube' : '', 1, itemKg(p.key), p.key));
     let joints = 0;
     g.beams.forEach(bm => joints += bm.joints.length);
     g.towers.forEach(t => joints += t.pieces.length + 1);
+    g.risers.forEach(r => joints += r.pieces.length + (st.riserConn === 'conical' ? 1 : 0));
+    if (g.towerRes.length) add(G4, 'Cùm xoay gắn choãi vào tháp', 'Ø48–51', 4 * g.towerRes.length);
     g.conn.parts.forEach(([nm, q]) => add(G3, nm, g.sys.short, joints * g.P.n * q));
     const nh = g.hoists.length;
     if (st.kind === 'flown' || st.kind === 'box') {
@@ -774,6 +813,12 @@ function warnings() {
       if (br.dmax > br.dlim) out.push({ lv: 'warn', t: `${lb}: võng ${fmt(br.dmax * 1000)} mm, vượt giới hạn L/${V.defl} = ${fmt(br.dlim * 1000)} mm.` });
       if (br.bm.rest > 0.01) out.push({ lv: 'warn', t: `${lb}: không ghép tròn bằng đoạn trong kho, hụt ${fmt(br.bm.rest * 100)} cm. Bấm "Làm tròn theo kho".` });
     });
+    g.risers.forEach((r, ri) => { if (ri === 0 && r.rest > 0.01) out.push({ lv: 'warn', t: `${nm}: khúc gối ${fmt(st.riser, 2)} m không ghép tròn bằng đoạn trong kho (hụt ${fmt(r.rest * 100)} cm).` }); });
+    if (st.kind === 'grid' && st.riser > 0) {
+      const me = Math.max(...g.towerRes.map(t => t.Me || 0));
+      out.push({ lv: 'warn', t: `${nm}: gối đặt lệch tâm tháp ${fmt(g.ecc, 2)} m, tạo mô men ≈ ${fmt(me)} kg·m lên lồng và tháp. Xác nhận lồng chịu được tải lệch tâm này theo catalogue hãng, giằng chéo đỉnh gối.` });
+      if (st.riserConn !== 'conical') out.push({ lv: 'info', t: `${nm}: ${RISER_CONN[st.riserConn]} chỉ giữ cube với gối, tải đứng truyền qua mặt tì. Dùng cùm có tải cho phép in trên thân, đủ ${fmt(st.riserClamps || 4)} cái mỗi gối.` });
+    }
     g.towers.forEach((t, ti) => { if (t.rest > 0.01) out.push({ lv: 'warn', t: `${nm}: chân tháp #${ti + 1} hụt ${fmt(t.rest * 100)} cm. Bấm "Làm tròn theo kho".` }); });
     st.eq.forEach(e => { const bm = g.beams[e.beam || 0]; if (!bm) out.push({ lv: 'warn', t: `${nm}: có thiết bị gắn vào cạnh không còn tồn tại.` }); else if (e.x < bm.c0 - 0.01 || e.x > bm.c1 + 0.01) out.push({ lv: 'warn', t: `${nm} · ${bm.label}: thiết bị ở x = ${fmt(e.x, 2)} m nằm ngoài đoạn truss (${fmt(bm.c0, 2)}–${fmt(bm.c1, 2)} m).` }); });
     g.hoists.forEach(h => {
@@ -816,8 +861,8 @@ function utilColor(u) {
   if (u <= 1) return wa.clone().lerp(cr, (u - 0.75) / 0.25);
   return cr;
 }
-function sectionOffsets(shape, s) {
-  if (shape === 'sq') return [[s / 2, s / 2], [s / 2, -s / 2], [-s / 2, -s / 2], [-s / 2, s / 2]];
+function sectionOffsets(shape, s, sw = s) {
+  if (shape === 'sq' || shape === 'rect') return [[s / 2, sw / 2], [s / 2, -sw / 2], [-s / 2, -sw / 2], [-s / 2, sw / 2]];
   if (shape === 'tri') { const h = s * 0.866; return [[2 * h / 3, 0], [-h / 3, -s / 2], [-h / 3, s / 2]]; }
   return [[s / 2, 0], [-s / 2, 0]];
 }
@@ -833,7 +878,7 @@ function strip(g) { const o = new THREE.BufferGeometry(); o.setAttribute('positi
 function merge(list) { return mergeGeometries(list.map(strip), false); }
 function trussGeo(sys, len, shapeOverride) {
   const P = props(sys, LIB().materials[sys.mat] || LIB().materials.alu);
-  const offs = sectionOffsets(shapeOverride || sys.shape, P.s), list = [];
+  const offs = sectionOffsets(shapeOverride || sys.shape, P.s, P.sw), list = [];
   const pt = (x, o) => new THREE.Vector3(x, o[0], o[1]);
   offs.forEach(o => list.push(cyl(pt(0, o), pt(len, o), P.r, 8)));
   const faces = offs.length === 2 ? [[0, 1]] : offs.map((_, i) => [i, (i + 1) % offs.length]);
@@ -843,11 +888,46 @@ function trussGeo(sys, len, shapeOverride) {
   return merge(list);
 }
 function cubeGeo(sys) {
-  const P = props(sys, LIB().materials[sys.mat] || LIB().materials.alu), h = P.d / 2 - P.r, list = [];
-  const c = [-h, h]; const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
-  c.forEach(a => c.forEach(b => { list.push(cyl(V3(-h, a, b), V3(h, a, b), P.r, 8)); list.push(cyl(V3(a, -h, b), V3(a, h, b), P.r, 8)); list.push(cyl(V3(a, b, -h), V3(a, b, h), P.r, 8)); }));
-  list.push(boxAt(P.d * 0.62, P.d * 0.62, P.d * 0.62));
+  const P = props(sys, LIB().materials[sys.mat] || LIB().materials.alu), h = P.d / 2 - P.r, hz = P.w / 2 - P.r, list = [];
+  const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  [-h, h].forEach(a => [-hz, hz].forEach(b => list.push(cyl(V3(-hz, a, b), V3(hz, a, b), P.r, 8))));
+  [-hz, hz].forEach(a => [-hz, hz].forEach(b => list.push(cyl(V3(a, -h, b), V3(a, h, b), P.r, 8))));
+  [-hz, hz].forEach(a => [-h, h].forEach(b => list.push(cyl(V3(a, b, -hz), V3(a, b, hz), P.r, 8))));
+  list.push(boxAt(P.w * 0.6, P.d * 0.6, P.w * 0.6));
   return merge(list);
+}
+function sleeveGeo(sys) {
+  // Lồng: khung 4 trụ, 2 vành trên/dưới, giằng chéo, 8 bánh lăn ôm ống chủ tháp, 4 mặt đầu nối, 2 tai móc pa lăng
+  const P = props(sys, LIB().materials[sys.mat] || LIB().materials.alu), o = Math.max(P.d, P.w) + SLEEVE_PAD, h = sleeveH(sys), a = o / 2, y = h / 2, r = 0.022, list = [];
+  const V3 = (x, yy, z) => new THREE.Vector3(x, yy, z);
+  [[-a, -a], [a, -a], [a, a], [-a, a]].forEach(([x, z]) => list.push(cyl(V3(x, -y, z), V3(x, y, z), r, 8)));
+  [-y, y].forEach(yy => { list.push(cyl(V3(-a, yy, -a), V3(a, yy, -a), r, 6), cyl(V3(-a, yy, a), V3(a, yy, a), r, 6), cyl(V3(-a, yy, -a), V3(-a, yy, a), r, 6), cyl(V3(a, yy, -a), V3(a, yy, a), r, 6)); });
+  [[V3(-a, -y, -a), V3(a, y, -a)], [V3(-a, -y, a), V3(a, y, a)], [V3(-a, -y, -a), V3(-a, y, a)], [V3(a, -y, -a), V3(a, y, a)]].forEach(([p1, p2]) => list.push(cyl(p1, p2, r * 0.7, 6)));
+  const s2 = P.s / 2, sw2 = P.sw / 2, rr = 0.035;
+  [[-s2, -sw2], [s2, -sw2], [s2, sw2], [-s2, sw2]].forEach(([x, z]) => [-y + 0.08, y - 0.08].forEach(yy => {
+    const ox = x + Math.sign(x) * (P.r + rr), oz = z + Math.sign(z) * (P.r + rr);
+    list.push(cyl(V3(ox - 0.03, yy, oz), V3(ox + 0.03, yy, oz), rr, 10), cyl(V3(ox, yy, oz), V3(Math.sign(x) * a, yy, Math.sign(z) * a), 0.012, 4));
+  }));
+  [[a, 0], [-a, 0], [0, a], [0, -a]].forEach(([x, z]) => list.push(boxAt(x ? 0.03 : P.w * 0.7, P.d * 0.7, z ? 0.03 : P.w * 0.7, x + Math.sign(x) * 0.015, 0, z + Math.sign(z) * 0.015)));
+  [[a * 0.6, 0], [-a * 0.6, 0]].forEach(([x]) => list.push(boxAt(0.04, 0.09, 0.012, x, y + 0.045, 0)));
+  return merge(list);
+}
+function clampGeo(type) {
+  const list = [], V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  if (type === 'horseshoe') {
+    const t = new THREE.TorusGeometry(0.035, 0.007, 6, 12, Math.PI); t.rotateY(Math.PI / 2); list.push(t);
+    list.push(boxAt(0.02, 0.012, 0.09, 0, -0.006, 0), cyl(V3(0, 0, -0.035), V3(0, -0.04, -0.035), 0.006, 6), cyl(V3(0, 0, 0.035), V3(0, -0.04, 0.035), 0.006, 6));
+  } else {
+    const t1 = new THREE.TorusGeometry(0.03, 0.009, 6, 14); t1.rotateY(Math.PI / 2); t1.translate(0, 0.022, 0);
+    const t2 = new THREE.TorusGeometry(0.03, 0.009, 6, 14); t2.rotateX(Math.PI / 2); t2.translate(0, -0.022, 0);
+    list.push(t1, t2, cyl(V3(0, 0.012, 0), V3(0, -0.012, 0), 0.012, 8));
+  }
+  return merge(list);
+}
+function outrGeo(r, sys) {
+  // Choãi xéo: ống chống từ thân tháp (cao = vươn, 45°) xuống chân đế có vít chỉnh
+  const d = sys.depth / 1000, dh = d / 2 + 0.03, V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  return merge([cyl(V3(dh, r, 0), V3(r, 0.08, 0), 0.024, 8), boxAt(0.05, 0.08, 0.07, dh, r, 0), cyl(V3(r, 0.02, 0), V3(r, 0.12, 0), 0.016, 6), boxAt(0.16, 0.02, 0.16, r, 0.01, 0)]);
 }
 const GEO = new Map();
 function geoFor(key) {
@@ -856,10 +936,11 @@ function geoFor(key) {
   let g;
   if (cat === 'truss') g = trussGeo(sys, +b);
   else if (cat === 'cube') g = cubeGeo(sys);
-  else if (cat === 'sleeve') { const d = sys.depth / 1000, o = d + SLEEVE_PAD; g = merge([boxAt(o, d + 0.25, 0.06, 0, 0, o / 2 - 0.03), boxAt(o, d + 0.25, 0.06, 0, 0, -o / 2 + 0.03), boxAt(0.06, d + 0.25, o, o / 2 - 0.03), boxAt(0.06, d + 0.25, o, -o / 2 + 0.03)]); }
+  else if (cat === 'sleeve') g = sleeveGeo(sys);
+  else if (cat === 'clamp') g = clampGeo(a);
   else if (cat === 'top') { const d = sys.depth / 1000; g = merge([trussGeo(sys, 1.0, 'sq'), boxAt(0.04, d + 0.06, d + 0.06, 1.0)]); }
-  else if (cat === 'base') { const d = sys.depth / 1000, w = d + 0.35; g = boxAt(w, 0.03, w, 0, 0.015, 0); }
-  else if (cat === 'outr') { const r = +a; g = merge([cyl(new THREE.Vector3(0, 0.05, 0), new THREE.Vector3(r, 0.05, 0), 0.025, 8), boxAt(0.16, 0.025, 0.16, r, 0.0125, 0), cyl(new THREE.Vector3(r, 0.025, 0), new THREE.Vector3(r, 0.16, 0), 0.02, 8)]); }
+  else if (cat === 'base') { const d = Math.max(sys.depth, sys.width || 0) / 1000, w = d + 0.35; g = boxAt(w, 0.03, w, 0, 0.015, 0); }
+  else if (cat === 'outr') g = outrGeo(+a, lib.systems[b] || Object.values(lib.systems)[0]);
   else if (cat === 'hoist') { const s = Math.sqrt((+a || 500) / 500); g = merge([boxAt(0.26 * s, 0.4 * s, 0.26 * s), cyl(new THREE.Vector3(0, -0.2 * s, 0), new THREE.Vector3(0, -0.36 * s, 0), 0.03, 6)]); }
   else if (cat === 'eq') { const it = lib.equip[a]; g = it?.cat === 'audio' ? boxAt(0.9, 0.35, 0.6) : boxAt(0.3, 0.42, 0.3); }
   else if (cat === 'ledcab') g = boxAt(0.5, 0.5, 0.08);
@@ -869,6 +950,7 @@ function geoFor(key) {
 function catColor(p) {
   const sel = p.sid === state.sel.sid;
   if (p.cat === 'truss' || p.cat === 'top' || p.cat === 'cube') return VIS.util && p.cat !== 'cube' ? utilColor(p.util) : col(sel ? '--accent' : '--truss');
+  if (p.cat === 'clamp') return col('--truss');
   if (p.cat === 'hoist') return Number.isFinite(p.util) && p.util > 1 ? col('--crit') : col('--gear-2');
   if (p.cat === 'ledcab') return new THREE.Color(0x07090b);
   return col('--gear');
@@ -985,7 +1067,7 @@ function rebuildScene() {
     });
     g.beams.forEach((bm, bi) => {
       const pk = new THREE.Mesh(new THREE.BoxGeometry(bm.L, P.d * 1.6 + 0.2, P.d * 1.6 + 0.2), new THREE.MeshBasicMaterial({ visible: false }));
-      pk.userData = { sid: g.st.id, bi, base: new THREE.Vector3(bm.o.x + bm.a.x * bm.L / 2, bm.yc, bm.o.z + bm.a.z * bm.L / 2), drop: g.st.kind === 'grid' ? Math.max(0, g.st.H - P.d - 1.2) : 0 };
+      pk.userData = { sid: g.st.id, bi, base: new THREE.Vector3(bm.o.x + bm.a.x * bm.L / 2, bm.yc, bm.o.z + bm.a.z * bm.L / 2), drop: g.drop };
       pk.rotation.y = -Math.atan2(bm.a.z, bm.a.x); world.add(pk); picks.push(pk);
     });
     if (!VIS.labels) continue;
@@ -999,12 +1081,13 @@ function rebuildScene() {
 }
 /* Bung item: xếp từng nhóm item thành hàng ở bãi tập kết phía trước venue (z âm) */
 function itemSize(key) {
-  const [cat, a, b] = key.split('|'), sys = LIB().systems[a], d = sys ? sys.depth / 1000 : 0.3;
-  if (cat === 'truss') return { w: +b, d, h: d, start: true };
+  const [cat, a, b] = key.split('|'), sys = LIB().systems[cat === 'outr' ? b : a], d = sys ? sys.depth / 1000 : 0.3;
+  if (cat === 'truss') return { w: +b, d: Math.max(d, (sys?.width || 0) / 1000), h: d, start: true };
   if (cat === 'top') return { w: 1.05, d: d + 0.06, h: d + 0.06, start: true };
-  if (cat === 'outr') return { w: +a + 0.1, d: 0.18, h: 0.16, start: true, floor: true };
+  if (cat === 'outr') return { w: outrLen(+a) + 0.15, d: 0.18, h: 0.1, start: true, floor: true, outr: +a, sd: d };
+  if (cat === 'clamp') return { w: 0.1, d: 0.1, h: 0.08 };
   if (cat === 'cube') return { w: d, d, h: d };
-  if (cat === 'sleeve') return { w: d + SLEEVE_PAD, d: d + SLEEVE_PAD, h: d + 0.25 };
+  if (cat === 'sleeve') { const o = Math.max(d, (sys.width || 0) / 1000) + SLEEVE_PAD; return { w: o, d: o, h: sleeveH(sys) }; }
   if (cat === 'base') return { w: d + 0.35, d: d + 0.35, h: 0.03, floor: true };
   if (cat === 'hoist') { const s = Math.sqrt((+a || 500) / 500); return { w: 0.26 * s, d: 0.26 * s, h: 0.56 * s, yOff: 0.36 * s }; }
   if (cat === 'eq') return LIB().equip[a]?.cat === 'audio' ? { w: 0.9, d: 0.6, h: 0.35 } : { w: 0.3, d: 0.3, h: 0.42 };
@@ -1017,7 +1100,7 @@ function layoutExplode(parts) {
   const keys = [...groups.keys()].sort((a, b) => {
     const A = a.split('|'), B = b.split('|');
     const ca = CAT_ORDER.indexOf(A[0]), cb = CAT_ORDER.indexOf(B[0]); if (ca !== cb) return ca - cb;
-    if (A[0] !== 'outr' && A[0] !== 'hoist' && A[1] !== B[1]) return A[1] < B[1] ? -1 : 1;
+    if (!['outr', 'hoist', 'clamp'].includes(A[0]) && A[1] !== B[1]) return A[1] < B[1] ? -1 : 1;
     return (+B[2] || +B[1] || 0) - (+A[2] || +A[1] || 0);
   });
   const maxW = Math.max(V.W, 22), Q0 = new THREE.Quaternion();
@@ -1037,6 +1120,13 @@ function layoutExplode(parts) {
       const z = rowZ - r * (s.d + gap) - s.d / 2;
       const y = s.floor ? 0 : s.h / 2 + (s.yOff || 0) - (cat === 'hoist' ? s.h / 2 : 0);
       p.ex = new THREE.Vector3(x, y, z); p.exq = Q0;
+      if (s.outr) {
+        // nằm phẳng: xoay quanh trục z cho ống chống nằm ngang trên sàn
+        const r = s.outr, dh = s.sd / 2 + 0.03, Lb = Math.hypot(r - dh, r - 0.08), phi = Math.atan2(r - 0.08, r - dh);
+        p.exq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), phi);
+        const xa = dh * Math.cos(phi) - r * Math.sin(phi);
+        p.ex.set(x - xa, 0.06 - (dh * Math.sin(phi) + r * Math.cos(phi)), z);
+      }
     });
     sp.position.set(maxW - (cx + bw / 2), 0.45, rowZ + 0.3); explodeGrp.add(sp);
     rowDepth = Math.max(rowDepth, bd); cx += bw + 0.8; usedW = Math.max(usedW, cx); lastCat = cat;
@@ -1074,7 +1164,7 @@ function updateMarker() {
   disposeGroup(markerGrp);
   const g = curG(), br = curBR(); if (!g || !br) return;
   const bm = br.bm, x = clamp(state.sel.x, 0, bm.L);
-  const drop = g.st.kind === 'grid' ? Math.max(0, g.st.H - g.P.d - 1.2) * (1 - ui.lift) : 0;
+  const drop = g.drop * (1 - ui.lift);
   const p = new THREE.Vector3(bm.o.x + bm.a.x * x, bm.yc - drop, bm.o.z + bm.a.z * x);
   const s = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.1, g.P.d * 0.35), 20, 14), new THREE.MeshBasicMaterial({ color: col('--accent'), transparent: true, opacity: 0.85, depthTest: false }));
   s.position.copy(p); s.renderOrder = 5; markerGrp.add(s);
@@ -1238,7 +1328,7 @@ function showImportResults(res) {
 const left = $('#leftBody');
 function sysOpts(sel) {
   const by = {}; Object.entries(LIB().systems).forEach(([k, v]) => (by[v.brand || 'Khác'] ||= []).push([k, v]));
-  return Object.entries(by).map(([b, list]) => `<optgroup label="${esc(b)}">${list.map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(v.model || v.name)} · ${v.shape === 'tri' ? 'tam giác' : v.shape === 'lad' ? 'thang' : 'vuông'} ${v.depth}</option>`).join('')}</optgroup>`).join('');
+  return Object.entries(by).map(([b, list]) => `<optgroup label="${esc(b)}">${list.map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(v.model || v.name)} · ${v.shape === 'tri' ? 'tam giác ' + v.depth : v.shape === 'lad' ? 'thang ' + v.depth : v.shape === 'rect' ? `chữ nhật ${v.width}×${v.depth}` : 'vuông ' + v.depth}</option>`).join('')}</optgroup>`).join('');
 }
 function opt(map, sel) { return Object.entries(map).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(v.name || v)}</option>`).join(''); }
 function num(k, val, lab, unit = '', step = 0.1, extra = '') { return `<div class="f ${extra}"><label for="i_${k}">${lab}${unit ? ` <span class="unit">(${unit})</span>` : ''}</label><input id="i_${k}" type="number" step="${step}" value="${val}" data-k="${k}"></div>`; }
@@ -1298,14 +1388,17 @@ function khungHTML() {
           ${num(`structs.${i}.x`, st.x, 'Tâm x', 'm', 0.5)}${num(`structs.${i}.z`, st.z, 'Tâm z', 'm', 0.5)}
           ${num(`structs.${i}.rot`, st.rot, 'Xoay', '°', 15)}
           ${st.kind === 'flown' ? `${num(`structs.${i}.hoists`, st.hoists, 'Số pa lăng', '', 1)}${num(`structs.${i}.inset`, st.inset, 'Cách đầu thanh', 'm', 0.1)}` : ''}
+          ${st.kind === 'grid' ? `<div class="f"><label for="i_r${i}">Khúc gối trên lồng</label><select id="i_r${i}" data-k="structs.${i}.riser" data-num="1" data-rr="1">${[0, 0.5, 1, 1.5, 2, 2.5, 3].map(v => `<option value="${v}" ${v == (st.riser || 0) ? 'selected' : ''}>${v ? fmtL(v) + ' m' : 'Không dùng'}</option>`).join('')}</select></div>` : ''}
+          ${st.kind === 'grid' && st.riser > 0 ? `<div class="f"><label for="i_rc${i}">Nối gối ↔ cube</label><select id="i_rc${i}" data-k="structs.${i}.riserConn" data-rr="1">${Object.entries(RISER_CONN).map(([k, v]) => `<option value="${k}" ${k === st.riserConn ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>${st.riserConn !== 'conical' ? num(`structs.${i}.riserClamps`, st.riserClamps || 4, 'Số cùm mỗi gối', '', 1) : ''}` : ''}
           ${st.kind !== 'goal' ? `<div class="f"><label for="i_w${i}">Pa lăng</label><select id="i_w${i}" data-k="structs.${i}.wll" data-num="1" data-rr="1"><option value="0" ${!(st.wll > 0) ? 'selected' : ''}>Tự đề xuất${g ? ` (${tons(g.wll)})` : ''}</option>${lib.hoists.map(h => `<option value="${h.wll}" ${h.wll == st.wll ? 'selected' : ''}>${tons(h.wll)}</option>`).join('')}</select></div>` : ''}
         </div>
-        <div class="hint">${connHint(st.conn)}${st.kind === 'grid' ? ' Ground support: lồng ôm tháp, grid bắt vào lồng, pa lăng trong đầu tháp kéo lồng lên. Kéo thanh "Nâng grid" trên khung 3D để xem.' : ''}</div>
+        <div class="hint">${connHint(st.conn)}${st.kind === 'grid' ? (st.riser > 0 ? ` Gối: lồng ôm tháp, cube chuyển gá ở góc ngoài lồng, khúc truss đứng ${fmtL(st.riser)} m, cube trên đỉnh nối gối bằng ${RISER_CONN[st.riserConn] || ''}; grid bắt vào cube trên. Lồng chỉ cần lên ${fmt(geomCache(st).sleeveY, 2)} m nên tháp thấp hơn, pa lăng không chiếm chiều cao grid.` : ' Ground support: lồng ôm tháp, grid bắt vào lồng, pa lăng trong đầu tháp kéo lồng lên. Muốn grid cao hơn mà tháp thấp, chọn "Khúc gối trên lồng".') : ''}</div>
         <div class="row"><button class="btn sm" data-act="tb">Thiết bị (${st.eq.length})</button><button class="btn sm" data-act="snap" data-sid="${st.id}">Làm tròn theo kho</button><button class="btn sm" data-act="dup" data-sid="${st.id}">Nhân bản</button><button class="btn sm danger" data-act="del" data-sid="${st.id}">Xoá</button></div>
       </div>` : ''}
     </div>`;
   }).join('')}`;
 }
+const geomCache = st => RES.find(r => r.st.id === st.id) || geom(st);
 function connHint(c) {
   if (c === 'conical') return 'Khớp côn: mỗi ống chủ 1 côn + 2 chốt côn + 2 R-clip, hiệu suất mối nối 100%.';
   if (c === 'fork') return 'Ngàm chạc: mỗi ống chủ 1 chốt + 1 R-clip, hiệu suất 100% nếu đúng bộ nhà sản xuất.';
@@ -1364,7 +1457,7 @@ function libHTML() {
   const sy = `
   <div class="f"><label for="libSys">Chọn hệ truss (${Object.keys(lib.systems).length} dòng)</label><select id="libSys">${sysOpts(sk)}</select></div>
   <div class="card"><div class="card-b" style="padding-top:10px">
-    <div class="row" style="justify-content:space-between"><b>${esc(p.name)}</b><span class="kind">${p.shape === 'sq' ? 'Vuông' : p.shape === 'tri' ? 'Tam giác' : 'Thang'} · ${esc(lib.materials[p.mat]?.name || p.mat)}</span></div>
+    <div class="row" style="justify-content:space-between"><b>${esc(p.name)}</b><span class="kind">${p.shape === 'sq' ? 'Vuông' : p.shape === 'rect' ? `Chữ nhật ${p.width}×${p.depth}` : p.shape === 'tri' ? 'Tam giác' : 'Thang'} · ${esc(lib.materials[p.mat]?.name || p.mat)}</span></div>
     <div class="fields">
       ${nf('depth', 'Cạnh ngoài', 'mm', 1)}${nf('kgm', 'Khối lượng hãng', 'kg/m', 0.1)}
       ${nf('cd', 'Ống chủ Ø', 'mm', 0.1)}${nf('ct', 'Ống chủ dày', 'mm', 0.1)}
@@ -1466,7 +1559,7 @@ left.addEventListener('click', e => {
   if (act === 'sel') { state.sel = { sid: b.dataset.sid, bi: 0, x: 1 }; renderLeft(); renderRight(); rebuildScene(); saveState(); return; }
   if (act === 'add') {
     const k = b.dataset.kind;
-    const st = { id: uid(), name: `${KINDS[k]} ${state.structs.length + 1}`, kind: k, sys: 'gt_f34', conn: 'conical', L: k === 'grid' ? 8.49 : k === 'box' ? 6.58 : 8, W: k === 'grid' ? 6.49 : k === 'box' ? 4.58 : 0, H: k === 'flown' || k === 'box' ? Math.max(3, V.H - 2.5) : Math.min(5, V.H - 1.5), x: V.W / 2, z: V.D / 2, rot: 0, hoists: 2, inset: 0.5, wll: 0, eq: [] };
+    const st = { id: uid(), name: `${KINDS[k]} ${state.structs.length + 1}`, kind: k, sys: 'gt_f34', conn: 'conical', riser: 0, riserConn: 'clamp8', riserClamps: 4, L: k === 'grid' ? 8.49 : k === 'box' ? 6.58 : 8, W: k === 'grid' ? 6.49 : k === 'box' ? 4.58 : 0, H: k === 'flown' || k === 'box' ? Math.max(3, V.H - 2.5) : Math.min(5, V.H - 1.5), x: V.W / 2, z: V.D / 2, rot: 0, hoists: 2, inset: 0.5, wll: 0, eq: [] };
     state.structs.push(st); state.sel = { sid: st.id, bi: 0, x: st.L / 2 }; schedule(true); return;
   }
   if (act === 'dup') { const o = state.structs.find(s => s.id === b.dataset.sid); const c = clone(o); c.id = uid(); c.name = o.name + ' (bản sao)'; c.x = clamp(o.x + 2, 0, V.W); c.eq.forEach(q => q.id = uid()); state.structs.push(c); state.sel = { sid: c.id, bi: 0, x: 1 }; schedule(true); return; }
@@ -1730,5 +1823,5 @@ analyze();
 renderLeft(); setRTab(state.ui.rtab || 'tai', !!state.ui.rOpen); renderRight(); updateLiftUI(); renderVis();
 if (initGL()) { rebuildScene(); setView('persp'); }
 document.fonts?.ready?.then(() => rebuildScene());
-window.__tp = { state: () => state, RES: () => RES, buildDAE, buildBOM, setExplode };
+window.__tp = { state: () => state, RES: () => RES, buildDAE, buildBOM, setExplode, cam: () => [camera, controls] };
 </script>
