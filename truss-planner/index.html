@@ -346,6 +346,10 @@ const DEF_LIB = {
   hoists: [{ wll: 250, kg: 18 }, { wll: 500, kg: 24 }, { wll: 1000, kg: 35 }, { wll: 2000, kg: 55 }],
   outr: [1, 1.5, 2, 2.5, 3],
   outrKgM: 5,
+  baseH: 0.03,   // dày đế (m)
+  duckH: 0.15,   // mỏ vịt cao 10–20 cm
+  kDuck: 8,      // kg mỏ vịt, ước tính
+  hoistDrop: 0.7, // chiều dài pa lăng + móc + sling thòng dưới mỏ vịt (m), giả định
   equip: {
     mh_beam: { name: 'Moving head Beam (chung)', kg: 18, kind: 'point', clamps: 0, hang: 'Omega + cùm kèm sẵn', cat: 'light', src: 'mẫu' },
     katana: { name: 'Katana (thanh LED quay)', kg: 0, kind: 'point', clamps: 2, hang: 'Cùm', cat: 'light', src: 'nhập kg' },
@@ -370,7 +374,7 @@ function sampleProject() {
     venue: { W: 24, D: 18, H: 8, ceiling: true, df: 1.2, defl: 200, hpct: 5, wind: 0, stage: { w: 12, d: 6, h: 1.2, x: 12, z: 14 } },
     lib: clone(DEF_LIB),
     structs: [
-      { id: uid(), name: 'Grid sân khấu', kind: 'grid', sys: 'gt_f44', conn: 'conical', towerH: 6, riser: 1, riserConn: 'clamp8', riserClamps: 4, stubSys: 'gt_f44', sides: [{ sys: 'gt_f34', stub: true }, { sys: 'gt_f44', stub: false }, { sys: 'gt_f44', stub: false }, { sys: 'gt_f44', stub: false }], L: 11.6, W: 7.6, H: 6, x: 12, z: 13.5, rot: 0, hoists: 2, inset: 0.5, wll: 0,
+      { id: uid(), name: 'Grid sân khấu', kind: 'grid', sys: 'gt_f44', conn: 'conical', towerH: 6.5, riser: 1, riserConn: 'clamp8', riserClamps: 4, stubSys: 'gt_f44', sides: [{ sys: 'gt_f34', stub: true }, { sys: 'gt_f44', stub: false }, { sys: 'gt_f44', stub: false }, { sys: 'gt_f44', stub: false }], L: 11.6, W: 7.6, H: 6, x: 12, z: 13.5, rot: 0, hoists: 2, inset: 0.5, wll: 0,
         eq: [E('led', 1, 3.3, 1, { w: 5, h: 3 }), ...[1.3, 3.1, 4.9, 6.7, 8.5, 10.3].map(x => E('mh_spot', 0, x)), ...[1.4, 3.8, 6.2].map(x => E('par', 2, x, 2)), ...[1.4, 3.8, 6.2].map(x => E('par', 3, x, 2))] },
       { id: uid(), name: 'Truss treo mặt tiền', kind: 'flown', sys: 'gt_f34', conn: 'conical', L: 14, W: 0, H: 6, x: 12, z: 8.5, rot: 0, hoists: 3, inset: 0.5, wll: 0,
         eq: [...[1, 2.7, 4.4, 6.1, 7.9, 9.6, 11.3, 13].map(x => E('mh_beam', 0, x)), E('cable', 0, 0, 1, { len: 14 })] },
@@ -394,6 +398,7 @@ function saveState() { try { localStorage.setItem(STORE_KEY, JSON.stringify(stat
 let state = loadState() || sampleProject();
 // bổ sung mục thư viện mới cho dự án đã lưu
 (function migrate() {
+  ['baseH', 'duckH', 'kDuck', 'hoistDrop'].forEach(k => { if (state.lib[k] === undefined) state.lib[k] = DEF_LIB[k]; });
   const eq = state.lib.equip, HANG = { area: 'Thanh treo + cùm', line: 'Dây rút' };
   Object.entries(DEF_LIB.equip).forEach(([k, v]) => { if (!eq[k]) eq[k] = clone(v); });
   Object.entries(DEF_LIB.systems).forEach(([k, v]) => { if (!state.lib.systems[k]) state.lib.systems[k] = clone(v); });
@@ -485,6 +490,8 @@ function decompose(Lc, stock) {
 function decomposeUp(Lc, stock) { const step = Math.min(...stock); return decompose(Math.ceil(Lc / step - 1e-6) * step, stock); }
 const SLEEVE_PAD = 0.2;
 const sleeveH = sys => Math.max(0.5, sys.depth / 1000 + 0.3);
+const baseOf = st => st.base === false ? 0 : (LIB().baseH ?? 0.03);
+const duckOn = st => st.kind === 'grid' && st.duck !== false;
 
 const sysOf = id => LIB().systems[id] || Object.values(LIB().systems)[0];
 const sysKey = id => (id in LIB().systems ? id : Object.keys(LIB().systems)[0]);
@@ -531,7 +538,7 @@ function geom(st) {
     [[-u, -v], [u, -v], [u, v], [-u, v]].forEach(([a, b2]) => cubes.push({ ...toW(a, b2), y: yA }));
   } else if (st.kind === 'goal') {
     const tH = +st.towerH || 0;
-    yA = tH > 0 ? 0.03 + decompose(tH, lib.stock).pieces.reduce((a, p) => a + p, 0) + dF / 2 : st.H - above[0];
+    yA = tH > 0 ? baseOf(st) + decompose(tH, lib.stock).pieces.reduce((a, p) => a + p, 0) + dF / 2 : st.H - above[0];
     B('Xà ngang', L, -L / 2, 0, 1, 0, dF, L - dF, [{ x: dF / 2, kind: 'tower', id: 0 }, { x: L - dF / 2, kind: 'tower', id: 1 }]);
     [[-L / 2 + dF / 2, 0], [L / 2 - dF / 2, 0]].forEach(([a, b2]) => { towers.push({ u: a, v: b2 }); cubes.push({ ...toW(a, b2), y: yA }); });
   } else {
@@ -578,12 +585,17 @@ function geom(st) {
   for (const t of towers) {
     const w = toW(t.u, t.v); t.x = w.x; t.z = w.z;
     const tH = +st.towerH || 0;
-    if (st.kind === 'goal') { const dec = decompose(tH > 0 ? tH : yA - dF / 2 - 0.03, lib.stock); t.pieces = dec.pieces; t.rest = dec.rest; t.top = 0.03 + dec.pieces.reduce((a, p) => a + p, 0) + dF; }
+    const b0 = baseOf(st); t.y0 = b0;
+    if (st.kind === 'goal') { const dec = decompose(tH > 0 ? tH : yA - dF / 2 - b0, lib.stock); t.pieces = dec.pieces; t.rest = dec.rest; t.sec = dec.pieces.reduce((a, p) => a + p, 0); t.top = b0 + t.sec + dF; }
     else {
-      const dec = tH > 0 ? decompose(tH, lib.stock) : decomposeUp(sleeveY + sleeveH(sys) / 2 + 0.3, lib.stock);
+      // Đỉnh tháp = đế (nếu có) + truss đứng + mỏ vịt (nếu có). Pa lăng treo dưới mỏ vịt nên lồng chỉ lên tới dưới thân pa lăng.
+      const hd = duckOn(st) ? (lib.hoistDrop ?? 0.7) : 0;
+      const dec = tH > 0 ? decompose(tH, lib.stock) : decomposeUp(sleeveY + sleeveH(sys) / 2 + hd + 0.05 - b0, lib.stock);
       t.pieces = dec.pieces; t.rest = tH > 0 ? dec.rest : 0;
-      const sec = dec.pieces.reduce((a, p) => a + p, 0);
-      t.top = 0.03 + sec + 1.0; t.sleeveMax = 0.03 + sec - sleeveH(sys) / 2; // lồng chỉ chạy trên đoạn truss đứng
+      t.sec = dec.pieces.reduce((a, p) => a + p, 0);
+      t.trussTop = b0 + t.sec;
+      t.top = t.trussTop + (duckOn(st) ? (lib.duckH ?? 0.15) : 0);
+      t.sleeveMax = t.trussTop - hd - sleeveH(sys) / 2;
     }
   }
   const drop = st.kind === 'grid' ? Math.max(0, sleeveY - sleeveH(sys) / 2 - 0.4) : 0;
@@ -674,8 +686,9 @@ function analyze() {
       g.towers.forEach((t, ti) => {
         const beamKg = sup['tower' + ti]?.kg || 0, tr0 = {};
         let kg;
-        if (st.kind === 'grid') { const lift = beamKg + sys.kSleeve * df; kg = lift + (g.P.wkg * (t.top - 1.03) + sys.kTop) * df; g.hoists.push({ i: ti, kg: lift, pos: { x: t.x, z: t.z, y: t.top - 0.5 }, inTower: true }); }
-        else kg = beamKg + (sys.kCube + g.P.wkg * (t.top - 0.03 - g.P.d)) * df;
+        if (st.kind === 'grid') { const lift = beamKg + sys.kSleeve * df; kg = lift + (g.P.wkg * t.sec + (duckOn(st) ? lib.kDuck || 0 : 0)) * df; const ox = t.x - st.x, oz = t.z - st.z, ol = Math.hypot(ox, oz) || 1, off = Math.max(g.P.d, g.P.w) / 2 + 0.22;
+          g.hoists.push({ i: ti, kg: lift, pos: { x: t.x + ox / ol * off, z: t.z + oz / ol * off, y: t.trussTop + (lib.duckH ?? 0.15) - 0.32 }, inTower: true, yaw: -Math.atan2(oz, ox) }); }
+        else kg = beamKg + (sys.kCube + g.P.wkg * t.sec) * df;
         const Pcr = Math.PI ** 2 * g.P.EI / ((st.kind === 'goal' ? 2.0 : 1.5) * Math.max(1, t.top)) ** 2 / G;
         const cap = Math.min(g.P.Ncap, Pcr / 2);
         if (st.kind === 'grid' && sys.sleeveWLL > 0) { const lk = g.hoists[g.hoists.length - 1].kg; tr0.sleeveKg = lk; tr0.sleeveUtil = lk / sys.sleeveWLL; }
@@ -732,7 +745,7 @@ function addableAt(g, br, x) {
 }
 
 /* ---------- Danh sách item vật lý (dùng chung cho 3D, bung item, bóc item, SketchUp) ---------- */
-const CAT_ORDER = ['truss', 'cube', 'sleeve', 'top', 'base', 'outr', 'clamp', 'hoist', 'eq', 'ledcab'];
+const CAT_ORDER = ['truss', 'cube', 'sleeve', 'duck', 'top', 'base', 'outr', 'clamp', 'hoist', 'eq', 'ledcab'];
 const RISER_CONN = { clamp8: 'Cùm số 8 (cùm đôi Ø48–51)', horseshoe: 'Cùm móng ngựa (U-bolt)' };
 const outrLen = r => Math.round(Math.hypot(r, r) * 10) / 10;
 function itemName(key) {
@@ -742,6 +755,7 @@ function itemName(key) {
   if (cat === 'cube') return `Cube ${sn}`;
   if (cat === 'sleeve') return `Lồng (sleeve block) ${sn}`;
   if (cat === 'top') return `Đầu tháp (top section) ${sn}`;
+  if (cat === 'duck') return `Mỏ vịt treo pa lăng ${sn}`;
   if (cat === 'base') return `Đế tháp ${sn}`;
   if (cat === 'outr') return `Choãi xéo ${fmtL(outrLen(+a))} m (vươn ${fmtL(+a)} m)`;
   if (cat === 'clamp') return RISER_CONN[a] || a;
@@ -753,7 +767,7 @@ function itemName(key) {
 function itemKg(key) {
   const [cat, a, b] = key.split('|'), lib = LIB(), sys = lib.systems[a];
   if (cat === 'truss') { const P = props(sys, lib.materials[sys.mat]); return P.wkg * +b; }
-  if (cat === 'cube') return sys.kCube; if (cat === 'sleeve') return sys.kSleeve; if (cat === 'top') return sys.kTop; if (cat === 'base') return sys.kBase;
+  if (cat === 'cube') return sys.kCube; if (cat === 'sleeve') return sys.kSleeve; if (cat === 'top') return sys.kTop; if (cat === 'duck') return lib.kDuck || 0; if (cat === 'base') return sys.kBase;
   if (cat === 'outr') return lib.outrKgM * outrLen(+a);
   if (cat === 'hoist') return lib.hoists.find(h => h.wll == a)?.kg || 0;
   if (cat === 'eq') return lib.equip[a]?.kg || 0;
@@ -806,18 +820,24 @@ function buildParts(g) {
   });
   g.towers.forEach((t, ti) => {
     const tr = g.towerRes[ti], u = tr ? tr.util : NaN;
-    add(`base|${sk}`, new THREE.Vector3(t.x, 0, t.z), qYaw(g.yaw));
+    if (st.base !== false) add(`base|${sk}`, new THREE.Vector3(t.x, 0, t.z), qYaw(g.yaw));
     if (tr) for (let k = 0; k < 4; k++) add(`outr|${tr.reach}|${sk}`, new THREE.Vector3(t.x, 0, t.z), qYaw(g.yaw + Math.PI / 4 + k * Math.PI / 2));
-    let y = 0.03;
+    let y = t.y0;
     t.pieces.forEach(p => { add(`truss|${sk}|${p}`, new THREE.Vector3(t.x, y, t.z), qVert(g.yaw), { util: u, tower: true }); y += p; });
     if (st.kind === 'grid') {
-      add(`top|${sk}`, new THREE.Vector3(t.x, y, t.z), qVert(g.yaw), { util: u });
+      if (duckOn(st)) { const h = g.hoists[ti]; add(`duck|${sk}`, new THREE.Vector3(t.x, y, t.z), qYaw(h ? h.yaw : g.yaw)); }
       add(`sleeve|${sk}`, new THREE.Vector3(t.x, g.sleeveY, t.z), qYaw(g.yaw), { drop });
     }
   });
   g.hoists.forEach(h => {
-    const d = st.kind === 'flown' ? g.beams[0].P.d : g.P.d, y = h.inTower ? h.pos.y : h.pos.y + d / 2 + 0.45;
-    add(`hoist|${g.wll}`, new THREE.Vector3(h.pos.x, y, h.pos.z), qYaw(g.yaw), { util: h.util, chain: !h.inTower, hookY: h.pos.y + d / 2 });
+    if (h.inTower) {
+      if (!duckOn(st)) return;
+      const sTop = g.sleeveY + sleeveH(g.sys) / 2;
+      add(`hoist|${g.wll}`, new THREE.Vector3(h.pos.x, h.pos.y, h.pos.z), qYaw(h.yaw), { util: h.util, chain: 'down', hookY: h.pos.y - 0.36, chainBot: sTop, drop: 0, chainDrop: g.drop });
+      return;
+    }
+    const d = st.kind === 'flown' ? g.beams[0].P.d : g.P.d, y = h.pos.y + d / 2 + 0.45;
+    add(`hoist|${g.wll}`, new THREE.Vector3(h.pos.x, y, h.pos.z), qYaw(g.yaw), { util: h.util, chain: 'up', hookY: h.pos.y + d / 2 });
   });
   return parts;
 }
@@ -829,8 +849,8 @@ function buildBOM() {
     if (!qty) return; const k = grp + '|' + name + '|' + spec;
     const o = m.get(k) || { grp, name, spec, qty: 0, kg: 0, key }; o.qty += qty; o.kg += kgEach * qty; m.set(k, o);
   };
-  const G2 = '2. Cube, lồng, đầu tháp, đế, choãi';
-  const GR = { truss: '1. Truss thẳng', cube: G2, sleeve: G2, top: G2, base: G2, outr: G2, clamp: '3. Phụ kiện nối', hoist: '4. Treo, nâng & an toàn', eq: '6. Thiết bị trên khung', ledcab: '6. Thiết bị trên khung' };
+  const G2 = '2. Cube, lồng, mỏ vịt, đế, choãi';
+  const GR = { truss: '1. Truss thẳng', cube: G2, sleeve: G2, top: G2, duck: G2, base: G2, outr: G2, clamp: '3. Phụ kiện nối', hoist: '4. Treo, nâng & an toàn', eq: '6. Thiết bị trên khung', ledcab: '6. Thiết bị trên khung' };
   const G3 = '3. Phụ kiện nối', G4 = '4. Treo, nâng & an toàn', G5 = '5. Kẹp thiết bị', G6 = '6. Thiết bị trên khung';
   for (const g of RES) {
     const st = g.st;
@@ -897,6 +917,7 @@ function warnings() {
       if (h.kg < 0) out.push({ lv: 'warn', t: `${nm}: ${lb} bị nhấc (phản lực âm ${fmt(h.kg)} kg). Dời vị trí hoặc bớt motor.` });
       else if (h.util > 1) out.push({ lv: 'crit', t: `${nm}: ${lb} chịu ${fmt(h.kg)} kg, vượt WLL ${fmt(g.wll)} kg. Đề xuất ${fmt(h.sug.wll)} kg.` });
     });
+    if (st.kind === 'grid' && !duckOn(st)) out.push({ lv: 'warn', t: `${nm}: tắt mỏ vịt thì không có điểm treo pa lăng trên tháp. Cần điểm treo khác (trần, xà) để kéo lồng.` });
     if (st.kind === 'grid' && !(g.sys.sleeveWLL > 0)) out.push({ lv: 'info', t: `${nm}: chưa kiểm lồng vì chưa có tải cho phép của lồng ${g.sys.model}. Nhập số theo catalogue hãng ở Thư viện › Lồng chịu.` });
     g.towerRes.forEach(t => {
       if (t.sleeveUtil > 1) out.push({ lv: 'crit', t: `${nm}: lồng #${t.ti + 1} chịu ${fmt(t.sleeveKg)} kg, vượt ${fmt(g.sys.sleeveWLL)} kg của hãng.` });
@@ -985,6 +1006,11 @@ function sleeveGeo(sys) {
   [[a * 0.6, 0], [-a * 0.6, 0]].forEach(([x]) => list.push(boxAt(0.04, 0.09, 0.012, x, y + 0.045, 0)));
   return merge(list);
 }
+function duckGeo(sys) {
+  const d = Math.max(sys.depth, sys.width || 0) / 1000, h = LIB().duckH || 0.15, arm = d / 2 + 0.25, V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  const eye = new THREE.TorusGeometry(0.035, 0.01, 6, 12); eye.translate(arm - 0.03, 0.01, 0);
+  return merge([boxAt(d + 0.04, 0.02, d + 0.04, 0, 0.01, 0), boxAt(arm, 0.04, 0.08, arm / 2, h - 0.02, 0), cyl(V3(0, 0.02, 0), V3(0, h - 0.04, 0), 0.03, 8), cyl(V3(d / 4, 0.02, 0), V3(arm * 0.7, h - 0.04, 0), 0.015, 6), eye]);
+}
 function clampGeo(type) {
   const list = [], V3 = (x, y, z) => new THREE.Vector3(x, y, z);
   if (type === 'horseshoe') {
@@ -1011,6 +1037,7 @@ function geoFor(key) {
   else if (cat === 'cube') g = cubeGeo(sys);
   else if (cat === 'sleeve') g = sleeveGeo(sys);
   else if (cat === 'clamp') g = clampGeo(a);
+  else if (cat === 'duck') g = duckGeo(sys);
   else if (cat === 'top') { const d = sys.depth / 1000; g = merge([trussGeo(sys, 1.0, 'sq'), boxAt(0.04, d + 0.06, d + 0.06, 1.0)]); }
   else if (cat === 'base') { const d = Math.max(sys.depth, sys.width || 0) / 1000, w = d + 0.35; g = boxAt(w, 0.03, w, 0, 0.015, 0); }
   else if (cat === 'outr') g = outrGeo(+a, lib.systems[b] || Object.values(lib.systems)[0]);
@@ -1024,6 +1051,7 @@ function catColor(p) {
   const sel = p.sid === state.sel.sid;
   if (p.cat === 'truss' || p.cat === 'top' || p.cat === 'cube') return VIS.util && p.cat !== 'cube' ? utilColor(p.util) : col(sel ? '--accent' : '--truss');
   if (p.cat === 'clamp') return col('--truss');
+  if (p.cat === 'duck') return col('--gear');
   if (p.cat === 'hoist') return Number.isFinite(p.util) && p.util > 1 ? col('--crit') : col('--gear-2');
   if (p.cat === 'ledcab') return new THREE.Color(0x07090b);
   return col('--gear');
@@ -1218,6 +1246,7 @@ function itemSize(key) {
   const [cat, a, b] = key.split('|'), sys = LIB().systems[cat === 'outr' ? b : a], d = sys ? sys.depth / 1000 : 0.3;
   if (cat === 'truss') return { w: +b, d: Math.max(d, (sys?.width || 0) / 1000), h: d, start: true };
   if (cat === 'top') return { w: 1.05, d: d + 0.06, h: d + 0.06, start: true };
+  if (cat === 'duck') return { w: d / 2 + 0.35, d: d + 0.06, h: LIB().duckH || 0.15, floor: true };
   if (cat === 'outr') return { w: outrLen(+a) + 0.15, d: 0.18, h: 0.1, start: true, floor: true, outr: +a, sd: d };
   if (cat === 'clamp') return { w: 0.1, d: 0.1, h: 0.08 };
   if (cat === 'cube') return { w: d, d, h: d };
@@ -1284,7 +1313,9 @@ function applyTransforms() {
   });
   chainObjs.forEach(ln => {
     const p = ln.userData.part, a = ln.geometry.attributes.position;
-    a.setXYZ(0, p.pos.x, p.hookY, p.pos.z); a.setXYZ(1, p.pos.x, state.venue.H, p.pos.z); a.needsUpdate = true;
+    if (p.chain === 'down') { a.setXYZ(0, p.pos.x, p.hookY, p.pos.z); a.setXYZ(1, p.pos.x, p.chainBot - p.chainDrop * (1 - ui.lift), p.pos.z); }
+    else { a.setXYZ(0, p.pos.x, p.hookY, p.pos.z); a.setXYZ(1, p.pos.x, state.venue.H, p.pos.z); }
+    a.needsUpdate = true;
     ln.visible = e < 0.02 && VIS.rig;
   });
   world.children.forEach(o => { if (o.userData.assembled) o.visible = e < 0.5; });
@@ -1524,9 +1555,10 @@ function khungHTML() {
           <div class="f wide"><label for="i_c${i}">Cách nối</label><select id="i_c${i}" data-k="structs.${i}.conn" data-rr="1">${opt(lib.conns, st.conn)}</select></div>
           ${num(`structs.${i}.L`, st.L, lbL, 'm', 0.5)}
           ${st.kind === 'grid' || st.kind === 'box' ? num(`structs.${i}.W`, st.W, lbW, 'm', 0.5) : ''}
-          ${['grid', 'goal'].includes(st.kind) ? `<div class="f"><label for="i_th${i}">Truss đứng của tháp <span class="unit">(m, chưa gồm đế${st.kind === 'grid' ? ' + đầu tháp 1 m' : ' + cube'}; 0 = tự tính)</span></label><input id="i_th${i}" type="number" step="0.5" min="0" value="${st.towerH || 0}" data-k="structs.${i}.towerH"></div>` : ''}
+          ${['grid', 'goal'].includes(st.kind) ? `<div class="f"><label for="i_th${i}">Truss đứng của tháp <span class="unit">(m, chưa gồm đế${st.kind === 'grid' ? ', mỏ vịt' : ', cube'}; 0 = tự tính)</span></label><input id="i_th${i}" type="number" step="0.5" min="0" value="${st.towerH || 0}" data-k="structs.${i}.towerH"></div>` : ''}
           ${st.kind === 'goal' && st.towerH > 0 ? `<div class="f"><label>Cao đỉnh khung (theo tháp)</label><input value="${fmt(g?.Htop, 2)} m" disabled></div>` : num(`structs.${i}.H`, st.H, st.kind === 'flown' || st.kind === 'box' ? 'Cao trim (đáy truss)' : st.kind === 'grid' ? 'Cao đỉnh grid (kéo lồng lên)' : 'Cao đỉnh khung', 'm', 0.1)}
-          ${st.kind === 'grid' && g ? `<div class="f wide hint">Tháp: ${g.towers[0].pieces.map(p => fmtL(p)).join(' + ')} m truss đứng + đế + đầu tháp 1 m = đỉnh ${fmt(g.towers[0].top, 2)} m. Lồng lên tối đa ${fmt(g.towers[0].sleeveMax, 2)} m (tâm lồng), đang ở ${fmt(g.sleeveY, 2)} m.</div>` : ''}
+          ${['grid', 'goal'].includes(st.kind) ? `<div class="f wide"><div class="row"><label class="check"><input type="checkbox" data-k="structs.${i}.base" data-rr="1" ${st.base !== false ? 'checked' : ''}> Có đế (${fmt((lib.baseH ?? 0.03) * 100)} cm)</label>${st.kind === 'grid' ? `<label class="check"><input type="checkbox" data-k="structs.${i}.duck" data-rr="1" ${st.duck !== false ? 'checked' : ''}> Mỏ vịt treo pa lăng (${fmt((lib.duckH ?? 0.15) * 100)} cm)</label>` : ''}</div></div>` : ''}
+          ${st.kind === 'grid' && g ? `<div class="f wide hint">Tháp = ${st.base !== false ? `đế ${fmt(g.towers[0].y0 * 100)} cm + ` : ''}truss đứng ${g.towers[0].pieces.map(p => fmtL(p)).join(' + ')} m${duckOn(st) ? ` + mỏ vịt ${fmt((lib.duckH ?? 0.15) * 100)} cm` : ''} = đỉnh ${fmt(g.towers[0].top, 2)} m. ${duckOn(st) ? `Pa lăng thòng dưới mỏ vịt ~${fmt(lib.hoistDrop ?? 0.7, 2)} m nên ` : ''}lồng lên tối đa ${fmt(g.towers[0].sleeveMax, 2)} m (tâm lồng), đang ở ${fmt(g.sleeveY, 2)} m.</div>` : ''}
           ${num(`structs.${i}.x`, st.x, 'Tâm x', 'm', 0.5)}${num(`structs.${i}.z`, st.z, 'Tâm z', 'm', 0.5)}
           ${num(`structs.${i}.rot`, st.rot, 'Xoay', '°', 15)}
           ${st.kind === 'flown' ? `${num(`structs.${i}.hoists`, st.hoists, 'Số pa lăng', '', 1)}${num(`structs.${i}.inset`, st.inset, 'Cách đầu thanh', 'm', 0.1)}` : ''}
@@ -1654,6 +1686,8 @@ function libHTML() {
   <div class="fields">
     <div class="f"><label for="i_outr">Chân choãi (m)</label><input id="i_outr" value="${lib.outr.join(', ')}" data-special="outr"></div>
     ${num('lib.outrKgM', lib.outrKgM, 'Chân choãi', 'kg/m', 0.5)}
+    ${num('lib.baseH', lib.baseH ?? 0.03, 'Dày đế', 'm', 0.01)}${num('lib.duckH', lib.duckH ?? 0.15, 'Mỏ vịt cao', 'm', 0.01)}
+    ${num('lib.kDuck', lib.kDuck ?? 8, 'Mỏ vịt nặng', 'kg ước tính', 0.5)}${num('lib.hoistDrop', lib.hoistDrop ?? 0.7, 'Pa lăng thòng dưới mỏ vịt', 'm', 0.05)}
   </div>
   <h3>Pa lăng</h3>
   <div class="tblwrap"><table class="lib"><thead><tr><th class="n">WLL</th><th class="n">Thân máy kg</th></tr></thead><tbody>${ho}</tbody></table></div>
@@ -1955,7 +1989,7 @@ function renderDims() {
         ['Phủ bì khung (X × Z)', `${r2(D.w)} × ${r2(D.d)} m`],
         ...(st.kind === 'grid' ? [['Tâm tháp ↔ tâm tháp', `${r2(st.L)} × ${r2(st.W)} m`]] : [['Nhịp', `${r2(st.L)} m`]]),
         ['Đỉnh khung / grid', `${r2(D.frameTop)} m`],
-        ...(D.towerTop !== null ? [['Đỉnh tháp (đế + truss đứng + đầu tháp)', `${r2(D.towerTop)} m`]] : []),
+        ...(D.towerTop !== null ? [['Đỉnh tháp (đế + truss đứng + mỏ vịt)', `${r2(D.towerTop)} m`]] : []),
         ['Gầm truss thấp nhất', `${r2(D.gam)} m`],
         ...(Number.isFinite(D.low) ? [['Đáy thiết bị thấp nhất', `${r2(D.low)} m`]] : []),
         ['Còn tới trần', `${r2(D.clear)} m`],
@@ -2000,7 +2034,7 @@ function renderChecks(W) {
       <li>Mỗi thanh tính như dầm liên tục trên các gối (pa lăng, cube treo, tháp), phần tử hữu hạn bước 5 cm. Các cạnh khung tính riêng, bỏ qua làm việc không gian.</li>
       <li>Khả năng mô men = lực dọc ống chủ × cánh tay đòn, ống chủ chịu nén giảm 15%. Khả năng cắt = thanh xiên 45° với hệ số ổn định 0,6.</li>
       <li>Nhôm 6082-T6: f = fy × 0,5 (vùng hàn) / 1,5. Thép: f = fy / 1,5. Tự trọng = ống chủ × 1,6.</li>
-      <li>Ground support: lồng rộng hơn truss 20 cm, đầu tháp 1 m, khi để tự tính thì truss đứng dài hơn đỉnh lồng ≥ 30 cm; khi nhập cố định thì kiểm lồng còn chạy được tới cao độ cần không. Grid khi hạ nằm ở ≈ 1,2 m để lắp.</li>
+      <li>Ground support: lồng rộng hơn truss 20 cm; pa lăng treo dưới mỏ vịt (mặc định cao 15 cm, pa lăng thòng 0,7 m, giả định, sửa ở Thư viện); khi để tự tính thì truss đứng dài hơn đỉnh lồng ≥ 30 cm; khi nhập cố định thì kiểm lồng còn chạy được tới cao độ cần không. Grid khi hạ nằm ở ≈ 1,2 m để lắp.</li>
       <li>Tháp kiểm nén + ổn định Euler (K = 2 goalpost, 1,5 ground support, an toàn 2). Chưa kiểm sàn, lệch tâm.</li>
       <li>Tiêu chuẩn tham chiếu khi tính chính thức: EN 17115, ANSI E1.2, pa lăng D8 / D8+ / C1.</li>
     </ul>`;
