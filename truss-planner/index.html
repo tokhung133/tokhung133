@@ -1119,8 +1119,9 @@ function drawDims(g, mk) {
   const xl = D.x1 + 0.6; add([xl, y0, D.z0], [xl, y0, D.z1]); add([xl - 0.15, y0, D.z0], [xl + 0.15, y0, D.z0]); add([xl - 0.15, y0, D.z1], [xl + 0.15, y0, D.z1]);
   lbl(`${fmt(D.d, 2)} m`, xl, 0.3, (D.z0 + D.z1) / 2);
   const hx = D.x0 - 0.4, hz = D.z0 - 0.4;
-  add([hx, 0, hz], [hx, D.top, hz]); add([hx - 0.15, D.top, hz], [hx + 0.15, D.top, hz]); add([hx - 0.15, D.gam, hz], [hx + 0.15, D.gam, hz]);
-  lbl(`đỉnh ${fmt(D.top, 2)} m`, hx - 0.2, D.top, hz); lbl(`gầm ${fmt(D.gam, 2)} m`, hx - 0.2, D.gam - 0.35, hz);
+  add([hx, 0, hz], [hx, D.top, hz]); add([hx - 0.15, D.frameTop, hz], [hx + 0.15, D.frameTop, hz]); add([hx - 0.15, D.gam, hz], [hx + 0.15, D.gam, hz]);
+  lbl(`đỉnh khung ${fmt(D.frameTop, 2)} m`, hx - 0.2, D.frameTop + 0.3, hz); lbl(`gầm ${fmt(D.gam, 2)} m`, hx - 0.2, D.gam - 0.35, hz);
+  if (D.towerTop !== null && Math.abs(D.towerTop - D.frameTop) > 0.05) { add([hx - 0.15, D.towerTop, hz], [hx + 0.15, D.towerTop, hz]); lbl(`đỉnh tháp ${fmt(D.towerTop, 2)} m`, hx - 0.2, D.towerTop + (D.towerTop > D.frameTop ? 0.3 : -0.35), hz); }
   if (Number.isFinite(D.low)) { add([hx - 0.15, D.low, hz], [hx + 0.15, D.low, hz]); lbl(`đáy thiết bị ${fmt(D.low, 2)} m`, hx - 0.2, D.low - 0.35, hz); }
   world.add(mk(segs, c, 1));
   if (D.foot) {
@@ -1523,7 +1524,7 @@ function khungHTML() {
           <div class="f wide"><label for="i_c${i}">Cách nối</label><select id="i_c${i}" data-k="structs.${i}.conn" data-rr="1">${opt(lib.conns, st.conn)}</select></div>
           ${num(`structs.${i}.L`, st.L, lbL, 'm', 0.5)}
           ${st.kind === 'grid' || st.kind === 'box' ? num(`structs.${i}.W`, st.W, lbW, 'm', 0.5) : ''}
-          ${['grid', 'goal'].includes(st.kind) ? `<div class="f"><label for="i_th${i}">Chiều cao truss đứng (tháp) <span class="unit">(m, 0 = tự tính)</span></label><input id="i_th${i}" type="number" step="0.5" min="0" value="${st.towerH || 0}" data-k="structs.${i}.towerH"></div>` : ''}
+          ${['grid', 'goal'].includes(st.kind) ? `<div class="f"><label for="i_th${i}">Truss đứng của tháp <span class="unit">(m, chưa gồm đế${st.kind === 'grid' ? ' + đầu tháp 1 m' : ' + cube'}; 0 = tự tính)</span></label><input id="i_th${i}" type="number" step="0.5" min="0" value="${st.towerH || 0}" data-k="structs.${i}.towerH"></div>` : ''}
           ${st.kind === 'goal' && st.towerH > 0 ? `<div class="f"><label>Cao đỉnh khung (theo tháp)</label><input value="${fmt(g?.Htop, 2)} m" disabled></div>` : num(`structs.${i}.H`, st.H, st.kind === 'flown' || st.kind === 'box' ? 'Cao trim (đáy truss)' : st.kind === 'grid' ? 'Cao đỉnh grid (kéo lồng lên)' : 'Cao đỉnh khung', 'm', 0.1)}
           ${st.kind === 'grid' && g ? `<div class="f wide hint">Tháp: ${g.towers[0].pieces.map(p => fmtL(p)).join(' + ')} m truss đứng + đế + đầu tháp 1 m = đỉnh ${fmt(g.towers[0].top, 2)} m. Lồng lên tối đa ${fmt(g.towers[0].sleeveMax, 2)} m (tâm lồng), đang ở ${fmt(g.sleeveY, 2)} m.</div>` : ''}
           ${num(`structs.${i}.x`, st.x, 'Tâm x', 'm', 0.5)}${num(`structs.${i}.z`, st.z, 'Tâm z', 'm', 0.5)}
@@ -1939,7 +1940,8 @@ function dimsOf(g) {
     a0 = Math.min(a0, x0); a1 = Math.max(a1, x1); b0 = Math.min(b0, z0); b1 = Math.max(b1, z1);
     f = { x0: a0, x1: a1, z0: b0, z1: b1, w: a1 - a0, d: b1 - b0, perTower: g.towerRes.map(tr => (tr.reach * Math.SQRT2) ** 2) };
   }
-  return { x0, x1, z0, z1, w: x1 - x0, d: z1 - z0, top, gam, low, tops, bots, foot: f, clear: V.H - top };
+  const frameTop = Math.max(...tops), towerTop = g.towers.length ? Math.max(...g.towers.map(t => t.top)) : null;
+  return { x0, x1, z0, z1, w: x1 - x0, d: z1 - z0, top, frameTop, towerTop, gam, low, tops, bots, foot: f, clear: V.H - top };
 }
 function renderDims() {
   const g = curG(), el = $('#rp-dim');
@@ -1952,7 +1954,8 @@ function renderDims() {
       ${rows([
         ['Phủ bì khung (X × Z)', `${r2(D.w)} × ${r2(D.d)} m`],
         ...(st.kind === 'grid' ? [['Tâm tháp ↔ tâm tháp', `${r2(st.L)} × ${r2(st.W)} m`]] : [['Nhịp', `${r2(st.L)} m`]]),
-        ['Đỉnh cao nhất (so với sàn)', `${r2(D.top)} m`],
+        ['Đỉnh khung / grid', `${r2(D.frameTop)} m`],
+        ...(D.towerTop !== null ? [['Đỉnh tháp (đế + truss đứng + đầu tháp)', `${r2(D.towerTop)} m`]] : []),
         ['Gầm truss thấp nhất', `${r2(D.gam)} m`],
         ...(Number.isFinite(D.low) ? [['Đáy thiết bị thấp nhất', `${r2(D.low)} m`]] : []),
         ['Còn tới trần', `${r2(D.clear)} m`],
