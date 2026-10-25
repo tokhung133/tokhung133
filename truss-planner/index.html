@@ -74,6 +74,7 @@ header.top > * { pointer-events: auto; }
 .drawer.l { left: calc(var(--gx) + 96px); }
 .drawer.r { right: calc(var(--gr) + 104px); width: 390px; }
 .drawer.l.wide { width: 560px; }
+.drawer.l.full { left: var(--gx); right: var(--gr); width: auto; max-width: none; top: 56px; bottom: 64px; z-index: 8; }
 .drawer.l.wide td:first-child { min-width: 140px; }
 .dh { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .dh h2 { margin: 0; flex: 1; font-family: var(--f-display); font-weight: 600; font-size: 16px; letter-spacing: .04em; text-transform: uppercase; }
@@ -205,7 +206,7 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
     <button class="btn" data-ltab="lib" aria-selected="false">Thư viện</button>
   </nav>
   <aside class="drawer l" id="left" hidden>
-    <div class="dh"><h2 id="lTitle">Khung</h2><button class="btn sm" data-close="l" aria-label="Đóng ngăn">Đóng</button></div>
+    <div class="dh"><h2 id="lTitle">Khung</h2><button class="btn sm" id="btnFull" aria-pressed="false">Toàn màn hình</button><button class="btn sm" data-close="l" aria-label="Đóng ngăn">Đóng</button></div>
     <div class="scroll" id="leftBody"></div>
   </aside>
 
@@ -1563,6 +1564,8 @@ function renderLeft() {
   const t = state.ui.ltab, open = !!state.ui.lOpen;
   $('#left').hidden = !open; $('#lTitle').textContent = LT[t] || '';
   $('#left').classList.toggle('wide', t === 'tb' || t === 'lib');
+  $('#left').classList.toggle('full', !!ui.full);
+  $('#btnFull').setAttribute('aria-pressed', String(!!ui.full)); $('#btnFull').textContent = ui.full ? 'Thu nhỏ' : 'Toàn màn hình';
   document.querySelectorAll('#ltabs [data-ltab]').forEach(b => b.setAttribute('aria-selected', String(open && b.dataset.ltab === t)));
   if (!open) return;
   left.innerHTML = t === 'venue' ? venueHTML() : t === 'khung' ? khungHTML() : t === 'tb' ? tbHTML() : libHTML();
@@ -1654,14 +1657,7 @@ function tbHTML() {
   const clOf = (e, it) => it.kind === 'area' ? Math.ceil((e.w || 1) / 0.5) * (e.qty || 1) : it.kind === 'line' ? 0 : (it.clamps || 0) * Math.max(0, e.qty || 1);
   const sum = {}; let tKg = 0, tCl = 0, tQ = 0;
   st.eq.forEach(e => { const it = lib.equip[e.lib]; if (!it) return; const o = sum[e.lib] ||= { q: 0, kg: 0, cl: 0 }; o.q += qtyOf(e, it); o.kg += kgOf(e, it); o.cl += clOf(e, it); tKg += kgOf(e, it); tCl += clOf(e, it); if (it.kind === 'point') tQ += qtyOf(e, it); });
-  const pos = e => { const bm = g.beams[e.beam || 0]; if (!bm) return '—'; const x = clamp(e.x, 0, bm.L); return `${fmt(bm.o.x + bm.a.x * x, 1)} · ${fmt(bm.o.z + bm.a.z * x, 1)} · ${fmt(bm.yc - bm.P.d / 2, 1)}`; };
-  return `
-  <h3>${esc(st.name)}</h3>
-  <div class="totals"><div><span class="lbl">Thiết bị</span><span class="v">${fmt(tQ)}</span></div><div><span class="lbl">Tổng kg</span><span class="v">${fmt(tKg)}</span></div><div><span class="lbl">Cùm cần</span><span class="v">${fmt(tCl)}</span></div></div>
-  <span class="lbl">Đang treo (${st.eq.length} vị trí)</span>
-  <div class="tblwrap"><table class="lib">
-    <thead><tr><th>Thiết bị</th>${g.beams.length > 1 ? '<th>Mặt</th>' : ''}<th class="n">x trên thanh</th><th class="n">X · Z · Y</th><th class="n">SL / kích thước</th><th class="n">kg</th><th class="n">Cùm</th><th></th></tr></thead>
-    <tbody>${st.eq.map((e, ei) => {
+  const eqRow = (e, ei) => {
       const it = lib.equip[e.lib] || { name: '?', kind: 'point', kg: 0 };
       const sz = it.kind === 'area' ? `<input type="number" step="0.5" value="${e.w}" data-k="structs.${i}.eq.${ei}.w" aria-label="rộng" style="width:44px">×<input type="number" step="0.5" value="${e.h}" data-k="structs.${i}.eq.${ei}.h" aria-label="cao" style="width:44px">`
         : it.kind === 'line' ? `<input type="number" step="0.5" value="${e.len}" data-k="structs.${i}.eq.${ei}.len" aria-label="dài" style="width:52px"> m`
@@ -1669,15 +1665,31 @@ function tbHTML() {
       return `<tr><td>${esc(it.name)}</td>${g.beams.length > 1 ? `<td><select data-k="structs.${i}.eq.${ei}.beam" data-num="1" aria-label="mặt">${g.beams.map((b, bi) => `<option value="${bi}" ${bi == (e.beam || 0) ? 'selected' : ''}>${b.label}</option>`).join('')}</select></td>` : ''}
         <td class="n"><input type="number" step="0.1" value="${e.x}" data-k="structs.${i}.eq.${ei}.x" aria-label="vị trí"></td><td class="n">${pos(e)}</td><td class="n">${sz}</td><td class="n">${fmt(kgOf(e, it))}</td><td class="n">${fmt(clOf(e, it))}</td>
         <td><button class="btn sm danger" data-act="eq-del" data-ei="${ei}" aria-label="Xoá">×</button></td></tr>`;
-    }).join('') || `<tr><td colspan="8" class="hint">Chưa treo thiết bị nào.</td></tr>`}</tbody></table></div>
+  };
+  const pos = e => { const bm = g.beams[e.beam || 0]; if (!bm) return '—'; const x = clamp(e.x, 0, bm.L); return `${fmt(bm.o.x + bm.a.x * x, 1)} · ${fmt(bm.o.z + bm.a.z * x, 1)} · ${fmt(bm.yc - bm.P.d / 2, 1)}`; };
+  return `
+  <h3>${esc(st.name)}</h3>
+  <div class="totals"><div><span class="lbl">Thiết bị</span><span class="v">${fmt(tQ)}</span></div><div><span class="lbl">Tổng kg</span><span class="v">${fmt(tKg)}</span></div><div><span class="lbl">Cùm cần</span><span class="v">${fmt(tCl)}</span></div></div>
+  <span class="lbl">Đang treo (${st.eq.length} vị trí)</span>
+  <div class="tblwrap"><table class="lib">
+    <thead><tr><th>Thiết bị</th>${g.beams.length > 1 ? '<th>Mặt</th>' : ''}<th class="n">x trên thanh</th><th class="n">X · Z · Y</th><th class="n">SL / kích thước</th><th class="n">kg</th><th class="n">Cùm</th><th></th></tr></thead>
+    <tbody>${(() => {
+      const groups = new Map();
+      st.eq.forEach((e, ei) => { const k = e.lib + '|' + (e.beam || 0); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(ei); });
+      return [...groups.entries()].map(([k, idx]) => {
+        const [lk, bi] = k.split('|'), it = lib.equip[lk] || { name: '?', kind: 'point', kg: 0 };
+        const q = idx.reduce((a, ei) => a + qtyOf(st.eq[ei], it), 0), kg = idx.reduce((a, ei) => a + kgOf(st.eq[ei], it), 0);
+        return `<tr class="gh"><td colspan="7">${esc(it.name)}${g.beams.length > 1 ? ` · ${g.beams[+bi]?.label || ''}` : ''} <span class="hint">— ${fmt(q, it.kind === 'line' ? 1 : 0)}${it.kind === 'area' ? ' tấm' : it.kind === 'line' ? ' m' : ' cái'} · ${fmt(kg)} kg</span></td><td><button class="btn sm danger" data-act="eq-delgrp" data-lib="${esc(lk)}" data-beam="${bi}">Xoá cụm</button></td></tr>` + idx.map(ei => eqRow(st.eq[ei], ei)).join('');
+      }).join('');
+    })() || `<tr><td colspan="8" class="hint">Chưa treo thiết bị nào.</td></tr>`}</tbody></table></div>
   <span class="lbl">Tổng theo loại · cách treo · cùm</span>
   <div class="tblwrap"><table class="lib">
-    <thead><tr><th>Loại</th><th class="n">SL</th><th class="n">kg/cái</th><th class="n">Tổng kg</th><th>Cách treo</th><th class="n">Cùm/cái</th><th class="n">Tổng cùm</th></tr></thead>
+    <thead><tr><th>Loại</th><th class="n">SL</th><th class="n">kg/cái</th><th class="n">Tổng kg</th><th>Cách treo</th><th class="n">Cùm/cái</th><th class="n">Tổng cùm</th><th></th></tr></thead>
     <tbody>${Object.entries(sum).map(([k, o]) => { const it = lib.equip[k]; return `<tr><td>${esc(it.name)}${!(it.kg > 0) ? `<br><span class="hint" style="color:${css('--crit')}">chưa có kg</span>` : ''}</td><td class="n">${fmt(o.q, it.kind === 'line' ? 1 : 0)}${it.kind === 'area' ? ' tấm' : it.kind === 'line' ? ' m' : ''}</td>
       <td class="n"><input type="number" step="0.5" value="${it.kg}" data-k="lib.equip.${k}.kg" aria-label="kg" style="width:52px"> <span class="unit">${unit(it)}</span></td><td class="n">${fmt(o.kg)}</td>
       <td><input class="w" value="${esc(it.hang || '')}" data-k="lib.equip.${k}.hang" data-text="1" aria-label="cách treo" style="width:130px"></td>
-      <td class="n">${it.kind === 'point' ? `<input type="number" step="1" min="0" value="${it.clamps || 0}" data-k="lib.equip.${k}.clamps" aria-label="cùm mỗi cái" style="width:44px">` : it.kind === 'area' ? '1/thanh' : '—'}</td><td class="n">${fmt(o.cl)}</td></tr>`; }).join('')}
-    <tr><td><b>Tổng</b></td><td class="n"><b>${fmt(tQ)}</b></td><td></td><td class="n"><b>${fmt(tKg)}</b></td><td></td><td></td><td class="n"><b>${fmt(tCl)}</b></td></tr></tbody></table></div>
+      <td class="n">${it.kind === 'point' ? `<input type="number" step="1" min="0" value="${it.clamps || 0}" data-k="lib.equip.${k}.clamps" aria-label="cùm mỗi cái" style="width:44px">` : it.kind === 'area' ? '1/thanh' : '—'}</td><td class="n">${fmt(o.cl)}</td><td><button class="btn sm danger" data-act="eq-delgrp" data-lib="${esc(k)}">Xoá cả loại</button></td></tr>`; }).join('')}
+    <tr><td><b>Tổng</b></td><td class="n"><b>${fmt(tQ)}</b></td><td></td><td class="n"><b>${fmt(tKg)}</b></td><td></td><td></td><td class="n"><b>${fmt(tCl)}</b></td><td>${st.eq.length ? '<button class="btn sm danger" data-act="eq-delgrp" data-lib="*">Xoá tất cả</button>' : ''}</td></tr></tbody></table></div>
   <div class="hint">Cùm/cái là số cùm phải mang thêm cho mỗi thiết bị (beam đã kèm cùm thì để 0; katana, pixel bar thường 2). Sửa ở đây áp dụng cho cả thư viện.</div>
   <details class="more" open><summary>Thêm thiết bị</summary><div class="card" style="margin-top:8px"><div class="card-b" style="padding-top:10px">
     <div class="fields">
@@ -1844,6 +1856,15 @@ left.addEventListener('click', e => {
     else for (let k = 0; k < n; k++) st.eq.push({ id: uid(), lib, beam, x: Math.round((n === 1 ? a : a + k * (bb - a) / (n - 1)) * 100) / 100, qty });
     state.sel.bi = beam; schedule(true); toast('Đã thêm thiết bị'); return;
   }
+  if (act === 'eq-delgrp') {
+    const st = state.structs.find(s => s.id === state.sel.sid); if (!st) return;
+    const lk = b.dataset.lib, bi = b.dataset.beam, before = clone(st.eq);
+    const hit = e => (lk === '*' || e.lib === lk) && (bi === undefined || String(e.beam || 0) === bi);
+    const n = st.eq.filter(hit).length; if (!n) return;
+    st.eq = st.eq.filter(e => !hit(e)); schedule(true);
+    toastUndo(`Đã xoá ${n} vị trí`, () => { const s2 = state.structs.find(s => s.id === st.id); if (s2) { s2.eq = before; schedule(true); } });
+    return;
+  }
   if (act === 'eq-del') { const st = state.structs.find(s => s.id === state.sel.sid); st.eq.splice(+b.dataset.ei, 1); schedule(true); return; }
   if (act === 'sys-dup') {
     const src = state.lib.systems[b.dataset.k], id = 'az_' + uid();
@@ -1864,8 +1885,9 @@ document.querySelectorAll('#ltabs [data-ltab]').forEach(b => b.addEventListener(
   const same = state.ui.lOpen && state.ui.ltab === b.dataset.ltab;
   state.ui.ltab = b.dataset.ltab; state.ui.lOpen = !same; renderLeft(); saveState();
 }));
+$('#btnFull').addEventListener('click', () => { ui.full = !ui.full; renderLeft(); });
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => {
-  if (b.dataset.close === 'l') { state.ui.lOpen = false; renderLeft(); } else { state.ui.rOpen = false; setRTab(state.ui.rtab, false); }
+  if (b.dataset.close === 'l') { state.ui.lOpen = false; ui.full = false; renderLeft(); } else { state.ui.rOpen = false; setRTab(state.ui.rtab, false); }
   saveState();
 }));
 
@@ -2095,6 +2117,13 @@ function renderChecks(W) {
 }
 
 /* ---------- chung ---------- */
+function toastUndo(t, undo) {
+  document.querySelectorAll('.toast').forEach(x => x.remove());
+  const d = document.createElement('div'); d.className = 'toast'; d.style.display = 'flex'; d.style.gap = '12px'; d.style.alignItems = 'center';
+  const sp = document.createElement('span'); sp.textContent = t; const bt = document.createElement('button'); bt.textContent = 'Hoàn tác'; bt.className = 'btn sm';
+  bt.style.color = 'inherit'; bt.style.background = 'transparent'; bt.style.borderColor = 'currentColor';
+  bt.onclick = () => { undo(); d.remove(); }; d.append(sp, bt); document.body.appendChild(d); setTimeout(() => d.remove(), 6000);
+}
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
 function openModal(title, html) { $('#mTitle').textContent = title; $('#mBody').innerHTML = html; $('#modal').hidden = false; }
 function copyText(text, msg) {
