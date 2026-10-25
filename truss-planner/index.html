@@ -4,86 +4,94 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: bàn dựng 3 cột — thông số bên trái, sân khấu 3D ở giữa, tải trọng/bóc item bên phải; dưới 1100px xếp dọc */
+/* Layout: 3D tràn màn hình; thanh công cụ mỏng hai bên mở ngăn kéo khi cần; dock góc dưới cho góc nhìn. Một tông tối, điểm nhấn duy nhất là màu truss */
 :root {
-  --bg: #E6EBEE;
-  --panel: #F6F8F9;
-  --panel-2: #EDF1F3;
-  --ink: #162027;
-  --muted: #5A6872;
-  --line: #CBD4DA;
-  --accent: #0D6A83;
-  --accent-ink: #FFFFFF;
-  --steel: #7D8B94;
-  --alu: #A9B4BB;
-  --dark: #34404A;
-  --stage: #B9C3C9;
-  --floor: #DCE2E6;
-  --ok: #2E8B4F;
-  --warn: #C38407;
-  --crit: #C4392A;
-  --ok-bg: #DCEFE2;
-  --warn-bg: #F6EBCF;
-  --crit-bg: #F6DCD8;
+  --bg: #0C0E10;
+  --panel: #14171A;
+  --panel-2: #1B1F23;
+  --ink: #E4E8EB;
+  --muted: #8A949C;
+  --line: #262C31;
+  --truss: #C9D3DA;
+  --accent: #7FD4F0;
+  --accent-ink: #071216;
+  --gear: #3B434A;
+  --gear-2: #2A3036;
+  --steel: #59636B;
+  --alu: #C9D3DA;
+  --dark: #2C333A;
+  --stage: #1E2328;
+  --floor: #0C0E10;
+  --ok: #4CB774;
+  --warn: #E2AB2E;
+  --crit: #EE6A57;
+  --ok-bg: #15281D;
+  --warn-bg: #2E250F;
+  --crit-bg: #331815;
   --f-display: "Barlow Semi Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
   --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --r: 6px;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0E1316; --panel: #151C20; --panel-2: #1B242A; --ink: #E2E9ED; --muted: #8D9BA4;
-    --line: #27333B; --accent: #4CB2CE; --accent-ink: #0B1215; --steel: #8A99A3; --alu: #9AA7AF; --dark: #4A5863; --stage: #2E3940; --floor: #1A2227;
-    --ok: #4CB774; --warn: #E2AB2E; --crit: #EE6A57; --ok-bg: #173123; --warn-bg: #352A0E; --crit-bg: #3A1A16;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0E1316; --panel: #151C20; --panel-2: #1B242A; --ink: #E2E9ED; --muted: #8D9BA4;
-  --line: #27333B; --accent: #4CB2CE; --accent-ink: #0B1215; --steel: #8A99A3; --alu: #9AA7AF; --dark: #4A5863; --stage: #2E3940; --floor: #1A2227;
-  --ok: #4CB774; --warn: #E2AB2E; --crit: #EE6A57; --ok-bg: #173123; --warn-bg: #352A0E; --crit-bg: #3A1A16;
+  --gx: max(16px, env(safe-area-inset-left, 0px));
+  --gr: max(16px, env(safe-area-inset-right, 0px));
   color-scheme: dark;
 }
 html, body { height: 100%; }
-body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 13px; line-height: 1.45; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 13px; line-height: 1.45; overflow: hidden; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 button, input, select, textarea { font: inherit; color: inherit; }
-.num, .mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
 
-.app {
-  height: 100%;
-  display: grid;
-  grid-template-columns: 330px minmax(0, 1fr) 390px;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 10px;
-  padding-block: 10px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-}
-header.top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
-.brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; flex-wrap: wrap; }
-.brand h1 { margin: 0; font-family: var(--f-display); font-weight: 700; font-size: 24px; letter-spacing: .01em; text-wrap: balance; }
-.brand span { color: var(--muted); font-size: 12px; }
-.top .spacer { flex: 1; }
-.disclaimer { font-size: 11.5px; color: var(--muted); max-width: 520px; }
-.btn { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 10px; cursor: pointer; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
-.btn:hover { border-color: var(--accent); }
-.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.app { position: relative; height: 100%; padding-left: var(--gx); padding-right: var(--gr); }
+.viewport { position: absolute; inset: 0; background: var(--floor); }
+.viewport canvas { display: block; width: 100%; height: 100%; }
+.glfail { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: var(--muted); }
+
+header.top { position: absolute; top: 12px; left: var(--gx); right: var(--gr); display: flex; align-items: center; gap: 10px; pointer-events: none; z-index: 5; }
+header.top > * { pointer-events: auto; }
+.brand { font-family: var(--f-display); font-weight: 600; font-size: 17px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink); }
+.brand small { font-family: var(--f-body); text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 8px; }
+.top .spacer { flex: 1; pointer-events: none; }
+
+.btn { border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 92%, transparent); border-radius: var(--r); padding: 6px 11px; cursor: pointer; font-size: 12.5px; font-weight: 500; white-space: nowrap; color: var(--ink); }
+.btn:hover { border-color: var(--steel); }
+.btn.primary { border-color: var(--ink); }
 .btn.danger { color: var(--crit); }
 .btn.sm { padding: 3px 8px; font-size: 12px; }
-.btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.btn[aria-pressed="true"], .btn[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
 .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); min-height: 0; display: flex; flex-direction: column; min-width: 0; }
-.tabs { display: flex; border-bottom: 1px solid var(--line); flex-shrink: 0; }
-.tabs button { flex: 1; border: 0; background: none; padding: 9px 4px 8px; cursor: pointer; font-family: var(--f-display); font-weight: 600; font-size: 14px; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
-.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.rail { position: absolute; top: 56px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+.rail.l { left: var(--gx); }
+.rail.r { right: var(--gr); align-items: flex-end; }
+.rail .btn { min-width: 84px; text-align: left; position: relative; }
+.rail.r .btn { text-align: right; }
+.badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 99px; font-family: var(--f-mono); font-size: 11px; text-align: center; background: var(--warn-bg); color: var(--warn); }
+.badge.crit { background: var(--crit-bg); color: var(--crit); }
+
+.drawer { position: absolute; top: 56px; bottom: 64px; width: 360px; max-width: calc(100% - 2 * 16px); background: color-mix(in srgb, var(--panel) 96%, transparent); border: 1px solid var(--line); border-radius: var(--r); display: flex; flex-direction: column; z-index: 6; min-height: 0; }
+.drawer.l { left: calc(var(--gx) + 96px); }
+.drawer.r { right: calc(var(--gr) + 104px); width: 390px; }
+.dh { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.dh h2 { margin: 0; flex: 1; font-family: var(--f-display); font-weight: 600; font-size: 16px; letter-spacing: .04em; text-transform: uppercase; }
 .scroll { overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1; }
 
-h3 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 15px; letter-spacing: .02em; }
+.dock { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; align-items: center; z-index: 5; max-width: calc(100% - 32px); }
+.liftbox { display: flex; align-items: center; gap: 6px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: var(--r); padding: 3px 9px; font-size: 12px; }
+.liftbox input { width: 100px; accent-color: var(--accent); }
+.pop { position: absolute; bottom: calc(100% + 8px); right: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; min-width: 210px; }
+.dockwrap { position: relative; }
+
+.legend { position: absolute; left: var(--gx); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 9px; font-size: 11px; display: flex; flex-direction: column; gap: 4px; z-index: 4; }
+.legend .bar { width: 150px; height: 6px; border-radius: 2px; background: linear-gradient(90deg, var(--ok) 0%, var(--ok) 45%, var(--warn) 75%, var(--crit) 100%); }
+.legend .ticks { display: flex; justify-content: space-between; font-family: var(--f-mono); color: var(--muted); }
+.vhint { position: absolute; right: var(--gr); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); font-size: 11px; color: var(--muted); z-index: 4; max-width: 260px; text-align: right; }
+
+h3 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 14px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
 .hint { font-size: 11.5px; color: var(--muted); }
+details.more > summary { cursor: pointer; font-size: 12px; color: var(--muted); }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
 .fields .wide { grid-column: 1 / -1; }
 .f { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -91,12 +99,14 @@ h3 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 15px
 .f input, .f select, .f textarea { width: 100%; min-width: 0; border: 1px solid var(--line); background: var(--panel-2); border-radius: 4px; padding: 5px 7px; font-size: 12.5px; }
 .f input[type="number"] { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
 .f .unit { font-size: 10.5px; color: var(--muted); }
-.check { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.check { display: flex; align-items: center; gap: 7px; font-size: 12.5px; cursor: pointer; }
+.check input { accent-color: var(--accent); }
 
-.card { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
-.card.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.card { border: 1px solid var(--line); border-radius: var(--r); }
+.card.sel { border-color: var(--steel); }
 .card-h { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; }
 .card-h .name { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card.sel .card-h .name { color: var(--accent); }
 .card-b { padding: 4px 10px 10px; display: flex; flex-direction: column; gap: 10px; }
 .kind { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -107,27 +117,13 @@ h3 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 15px
 .pill.crit { background: var(--crit-bg); color: var(--crit); }
 .pill.na { background: var(--panel-2); color: var(--muted); }
 
-.viewport { position: relative; border-radius: var(--r); overflow: hidden; border: 1px solid var(--line); background: var(--floor); min-height: 320px; }
-.viewport canvas { display: block; width: 100%; height: 100%; }
-.vbar { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 4px; flex-wrap: wrap; align-items: center; pointer-events: none; }
-.vbar > * { pointer-events: auto; }
-.vbar .btn { background: color-mix(in srgb, var(--panel) 90%, transparent); }
-.vbar .sep { width: 8px; }
-.liftbox { display: flex; align-items: center; gap: 6px; background: color-mix(in srgb, var(--panel) 90%, transparent); border: 1px solid var(--line); border-radius: var(--r); padding: 2px 8px; font-size: 12px; }
-.liftbox input { width: 110px; accent-color: var(--accent); }
-.legend { position: absolute; left: 10px; bottom: 10px; background: color-mix(in srgb, var(--panel) 90%, transparent); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 9px; font-size: 11px; display: flex; flex-direction: column; gap: 4px; }
-.legend .bar { width: 160px; height: 8px; border-radius: 2px; background: linear-gradient(90deg, var(--ok) 0%, var(--ok) 45%, var(--warn) 75%, var(--crit) 100%); }
-.legend .ticks { display: flex; justify-content: space-between; font-family: var(--f-mono); color: var(--muted); }
-.vhint { position: absolute; right: 10px; bottom: 10px; font-size: 11px; color: var(--muted); background: color-mix(in srgb, var(--panel) 85%, transparent); padding: 3px 7px; border-radius: 4px; max-width: 50%; }
-.glfail { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: var(--muted); }
-
-.beamrow { display: grid; grid-template-columns: minmax(0, 1fr) 100px 52px; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 4px; cursor: pointer; }
+.beamrow { display: grid; grid-template-columns: minmax(0, 1fr) 90px 52px; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 4px; cursor: pointer; }
 .beamrow:hover { background: var(--panel-2); }
-.beamrow.sel { background: var(--panel-2); box-shadow: inset 2px 0 0 var(--accent); }
+.beamrow.sel { background: var(--panel-2); }
 .beamrow .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ubar { height: 6px; background: var(--panel-2); border-radius: 3px; position: relative; overflow: hidden; border: 1px solid var(--line); }
+.ubar { height: 5px; background: var(--panel-2); border-radius: 3px; position: relative; overflow: hidden; }
 .ubar i { position: absolute; left: 0; top: 0; bottom: 0; }
-.ubar b { position: absolute; top: -1px; bottom: -1px; width: 1px; background: var(--ink); opacity: .5; }
+.ubar b { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--muted); }
 .grp-t { font-size: 12px; font-weight: 600; margin-top: 4px; display: flex; gap: 8px; align-items: center; }
 .sugg { font-size: 12px; padding: 4px 6px 6px; color: var(--muted); }
 .sugg b { color: var(--ink); font-weight: 600; }
@@ -146,11 +142,12 @@ table { border-collapse: collapse; width: 100%; font-size: 12px; }
 th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
 td.n, th.n { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-tr.gh td { background: var(--panel-2); font-weight: 600; font-family: var(--f-display); font-size: 13px; letter-spacing: .02em; }
-.lib input, .lib select { width: 64px; border: 1px solid var(--line); background: var(--panel-2); border-radius: 3px; padding: 2px 4px; font-family: var(--f-mono); font-size: 11.5px; }
+tr.gh td { background: var(--panel-2); font-weight: 600; font-family: var(--f-display); font-size: 13px; letter-spacing: .03em; }
+.lib input, .lib select { width: 60px; border: 1px solid var(--line); background: var(--panel-2); border-radius: 3px; padding: 2px 4px; font-family: var(--f-mono); font-size: 11.5px; }
 .lib input.w { width: 150px; font-family: var(--f-body); }
 .lib select { width: auto; font-family: var(--f-body); }
-.src { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.src { font-size: 10px; letter-spacing: .03em; color: var(--muted); }
+.src a { color: var(--muted); }
 
 .warn-item { display: flex; gap: 8px; padding: 7px 9px; border-radius: 4px; border-left: 3px solid; }
 .warn-item.crit { background: var(--crit-bg); border-color: var(--crit); }
@@ -161,19 +158,21 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
 .totals div { background: var(--panel-2); border-radius: 4px; padding: 7px 9px; display: flex; flex-direction: column; min-width: 0; }
 .totals .v { font-family: var(--f-mono); font-size: 15px; font-variant-numeric: tabular-nums; }
 
-.modal { position: fixed; inset: 0; background: color-mix(in srgb, var(--ink) 40%, transparent); display: grid; place-items: center; padding: 20px max(16px, env(safe-area-inset-right, 0px)) 20px max(16px, env(safe-area-inset-left, 0px)); z-index: 20; }
+.modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: grid; place-items: center; padding: 20px var(--gr) 20px var(--gx); z-index: 20; }
 .modal .box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); width: min(680px, 100%); max-height: 90vh; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .modal textarea { width: 100%; height: 220px; font-family: var(--f-mono); font-size: 11.5px; border: 1px solid var(--line); background: var(--panel-2); border-radius: 4px; padding: 8px; }
 #mBody { display: flex; flex-direction: column; gap: 10px; }
-.toast { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 7px 14px; border-radius: 99px; font-size: 12.5px; z-index: 30; max-width: calc(100% - 32px); }
+.toast { position: fixed; top: calc(16px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 7px 14px; border-radius: 99px; font-size: 12.5px; z-index: 30; max-width: calc(100% - 32px); }
 
-@media (max-width: 1100px) {
-  html, body { height: auto; }
-  .app { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
-  .viewport { height: 64vh; order: -1; }
-  header.top { order: -2; }
-  .scroll { overflow: visible; }
+@media (max-width: 900px) {
+  .brand small { display: none; }
+  .rail { top: 52px; flex-direction: row; flex-wrap: wrap; }
+  .rail.l { left: var(--gx); right: auto; }
+  .rail.r { top: 88px; left: var(--gx); right: auto; align-items: center; }
+  .rail .btn { min-width: 0; }
+  .drawer.l, .drawer.r { left: var(--gx); right: var(--gr); width: auto; max-width: none; top: auto; bottom: 64px; height: 58%; }
   .vhint { display: none; }
+  .legend { bottom: 64px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -187,51 +186,33 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
 </script>
 
 <div class="app">
+  <main class="viewport" id="vp"></main>
+
   <header class="top">
-    <div class="brand"><h1>Truss Rigging Planner</h1><span>dựng khung · tải trọng · bung item · xuất SketchUp</span></div>
-    <div class="disclaimer">Ước tính sơ bộ để lên phương án và bóc hàng. Khả năng chịu tải suy ra từ hình học ống và vật liệu; khối lượng phụ kiện là số ước tính. Không thay thế bảng tải nhà sản xuất và tính toán của kỹ sư kết cấu / rigger có chứng chỉ.</div>
+    <div class="brand">Truss Rigging Planner<small>bàn dựng khung</small></div>
     <div class="spacer"></div>
-    <div class="row">
-      <button class="btn" id="btnSample">Nạp ví dụ</button>
-      <button class="btn" id="btnExport">Dự án (JSON)</button>
-      <button class="btn primary" id="btnSkp">Xuất SketchUp</button>
-    </div>
+    <button class="btn" id="btnExport">Dự án</button>
+    <button class="btn primary" id="btnSkp">Xuất SketchUp</button>
   </header>
 
-  <aside class="panel" id="left">
-    <div class="tabs" role="tablist" id="ltabs">
-      <button role="tab" data-ltab="venue">Venue</button>
-      <button role="tab" data-ltab="khung">Khung</button>
-      <button role="tab" data-ltab="tb">Thiết bị</button>
-      <button role="tab" data-ltab="lib">Thư viện</button>
-    </div>
+  <nav class="rail l" id="ltabs" aria-label="Thiết lập">
+    <button class="btn" data-ltab="khung" aria-selected="false">Khung</button>
+    <button class="btn" data-ltab="tb" aria-selected="false">Thiết bị</button>
+    <button class="btn" data-ltab="venue" aria-selected="false">Venue</button>
+    <button class="btn" data-ltab="lib" aria-selected="false">Thư viện</button>
+  </nav>
+  <aside class="drawer l" id="left" hidden>
+    <div class="dh"><h2 id="lTitle">Khung</h2><button class="btn sm" data-close="l" aria-label="Đóng ngăn">Đóng</button></div>
     <div class="scroll" id="leftBody"></div>
   </aside>
 
-  <main class="viewport" id="vp">
-    <div class="vbar" id="vbar">
-      <button class="btn sm" data-view="persp" aria-pressed="true">3D</button>
-      <button class="btn sm" data-view="top" aria-pressed="false">Mặt bằng</button>
-      <button class="btn sm" data-view="front" aria-pressed="false">Mặt đứng</button>
-      <button class="btn sm" data-view="side" aria-pressed="false">Mặt bên</button>
-      <span class="sep"></span>
-      <button class="btn sm" id="btnExplode" aria-pressed="false">Bung item</button>
-      <label class="liftbox" id="liftBox" hidden>Nâng grid <input type="range" id="liftSlider" min="0" max="1" step="0.01" value="1"><span id="liftVal" class="mono"></span></label>
-    </div>
-    <div class="legend" id="legend">
-      <span class="lbl">Tận dụng khả năng chịu tải</span>
-      <div class="bar"></div>
-      <div class="ticks"><span>0%</span><span>75%</span><span>100%+</span></div>
-    </div>
-    <div class="vhint" id="vhint">Bấm vào truss để đọc tải tại điểm · kéo để xoay · lăn để zoom</div>
-  </main>
-
-  <aside class="panel" id="right">
-    <div class="tabs" role="tablist" id="rtabs">
-      <button role="tab" data-rtab="tai">Tải trọng</button>
-      <button role="tab" data-rtab="bom">Bóc item</button>
-      <button role="tab" data-rtab="chk">Kiểm tra</button>
-    </div>
+  <nav class="rail r" id="rtabs" aria-label="Kết quả">
+    <button class="btn" data-rtab="tai" aria-selected="false">Tải trọng</button>
+    <button class="btn" data-rtab="bom" aria-selected="false">Bóc item</button>
+    <button class="btn" data-rtab="chk" aria-selected="false">Kiểm tra<span class="badge" id="chkBadge" hidden></span></button>
+  </nav>
+  <aside class="drawer r" id="right" hidden>
+    <div class="dh"><h2 id="rTitle">Tải trọng</h2><button class="btn sm" data-close="r" aria-label="Đóng ngăn">Đóng</button></div>
     <div class="scroll" id="rp-tai">
       <div id="sumList"></div>
       <div class="chartcard">
@@ -245,6 +226,25 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
     <div class="scroll" id="rp-bom" hidden></div>
     <div class="scroll" id="rp-chk" hidden></div>
   </aside>
+
+  <div class="dock" id="vbar">
+    <button class="btn sm" data-view="persp" aria-pressed="true">3D</button>
+    <button class="btn sm" data-view="top" aria-pressed="false">Mặt bằng</button>
+    <button class="btn sm" data-view="front" aria-pressed="false">Mặt đứng</button>
+    <button class="btn sm" data-view="side" aria-pressed="false">Mặt bên</button>
+    <button class="btn sm" id="btnExplode" aria-pressed="false">Bung item</button>
+    <label class="liftbox" id="liftBox" hidden>Nâng grid <input type="range" id="liftSlider" min="0" max="1" step="0.01" value="1"><span id="liftVal" class="mono"></span></label>
+    <div class="dockwrap">
+      <button class="btn sm" id="btnVis" aria-expanded="false">Hiển thị</button>
+      <div class="pop" id="visPop" hidden></div>
+    </div>
+  </div>
+  <div class="legend" id="legend" hidden>
+    <span class="lbl">Tận dụng khả năng chịu tải</span>
+    <div class="bar"></div>
+    <div class="ticks"><span>0%</span><span>75%</span><span>100%+</span></div>
+  </div>
+  <div class="vhint" id="vhint">Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom</div>
 </div>
 
 <div class="modal" id="modal" hidden>
@@ -338,6 +338,11 @@ function saveState() { try { localStorage.setItem(STORE_KEY, JSON.stringify(stat
 let state = loadState() || sampleProject();
 const LIB = () => state.lib;
 const ui = { explode: false, lift: 1 };
+const VIS_DEF = { eq: true, rig: true, outr: true, util: false, labels: false, stage: true, grid: true, dims: false, man: false };
+const VIS_LBL = { eq: 'Thiết bị trên khung', rig: 'Pa lăng & xích', outr: 'Đế & chân choãi', util: 'Tô màu theo tải', labels: 'Tên khung', stage: 'Sân khấu', grid: 'Lưới sàn 1 m', dims: 'Kích thước venue', man: 'Người cao 1,75 m' };
+let VIS = { ...VIS_DEF };
+try { Object.assign(VIS, JSON.parse(localStorage.getItem('truss-planner-vis') || '{}')); } catch (e) {}
+const saveVis = () => { try { localStorage.setItem('truss-planner-vis', JSON.stringify(VIS)); } catch (e) {} };
 
 /* ---------- Cơ học: thuộc tính tiết diện ---------- */
 function props(sys, mat) {
@@ -821,14 +826,13 @@ function geoFor(key) {
   GEO.set(key, g); return g;
 }
 function catColor(p) {
-  if (p.cat === 'truss' || p.cat === 'top') return utilColor(p.util);
-  if (p.cat === 'cube') return col('--steel');
-  if (p.cat === 'sleeve' || p.cat === 'base' || p.cat === 'outr') return col('--dark');
-  if (p.cat === 'hoist') return Number.isFinite(p.util) && p.util > 1 ? col('--crit') : new THREE.Color(0x22272c);
-  if (p.cat === 'ledcab') return new THREE.Color(0x0b0f14);
-  if (p.cat === 'eq') return p.fx === 'audio' ? new THREE.Color(0x1d2328) : col('--accent');
-  return col('--steel');
+  const sel = p.sid === state.sel.sid;
+  if (p.cat === 'truss' || p.cat === 'top' || p.cat === 'cube') return VIS.util && p.cat !== 'cube' ? utilColor(p.util) : col(sel ? '--accent' : '--truss');
+  if (p.cat === 'hoist') return Number.isFinite(p.util) && p.util > 1 ? col('--crit') : col('--gear-2');
+  if (p.cat === 'ledcab') return new THREE.Color(0x07090b);
+  return col('--gear');
 }
+const CAT_VIS = { eq: 'eq', ledcab: 'eq', hoist: 'rig', base: 'outr', outr: 'outr' };
 
 /* ---------- 3D ---------- */
 const vp = $('#vp');
@@ -900,32 +904,35 @@ function rebuildScene() {
   disposeGroup(world); disposeGroup(explodeGrp); partsGrp.clear();
   MATS.forEach(m => m.dispose()); MATS.clear();
   picks = []; partObjs = []; chainObjs = [];
-  scene.background = col('--floor');
+  scene.background = col('--bg');
   const V = state.venue;
   const lineMat = (c, op = 0.9) => new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: op });
   const mk = (arr, c, op) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); return new THREE.LineSegments(g, lineMat(c, op)); };
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(V.W, V.D), new THREE.MeshLambertMaterial({ color: col('--panel-2') }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(V.W, V.D), new THREE.MeshLambertMaterial({ color: col('--panel') }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(V.W / 2, -0.002, V.D / 2); world.add(floor);
   const gp = [], gp5 = [];
   for (let x = 0; x <= V.W + 1e-6; x += 1) (Math.round(x) % 5 ? gp : gp5).push(x, 0, 0, x, 0, V.D);
   for (let z = 0; z <= V.D + 1e-6; z += 1) (Math.round(z) % 5 ? gp : gp5).push(0, 0, z, V.W, 0, z);
-  world.add(mk(gp, col('--line'), 0.8), mk(gp5, col('--steel'), 0.8));
-  const room = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(V.W, V.H, V.D)), lineMat(col('--steel')));
+  if (VIS.grid) world.add(mk(gp, col('--line'), 0.7), mk(gp5, col('--gear'), 0.7));
+  const room = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(V.W, V.H, V.D)), lineMat(col('--gear'), 0.8));
   room.position.set(V.W / 2, V.H / 2, V.D / 2); world.add(room);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(V.W, V.D), new THREE.MeshBasicMaterial({ color: V.ceiling ? col('--accent') : col('--crit'), transparent: true, opacity: 0.05, side: THREE.DoubleSide, depthWrite: false }));
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(V.W, V.D), new THREE.MeshBasicMaterial({ color: V.ceiling ? col('--accent') : col('--crit'), transparent: true, opacity: 0.025, side: THREE.DoubleSide, depthWrite: false }));
   ceil.rotation.x = -Math.PI / 2; ceil.position.set(V.W / 2, V.H, V.D / 2); world.add(ceil);
-  const lw = label(`${fmt(V.W, 1)} m`); lw.position.set(V.W / 2, 0.3, V.D + 0.6); world.add(lw);
-  const ld = label(`${fmt(V.D, 1)} m`); ld.position.set(-0.8, 0.3, V.D / 2); world.add(ld);
-  const lh = label(`trần ${fmt(V.H, 1)} m`); lh.position.set(-0.8, V.H, V.D); world.add(lh);
+  if (VIS.dims) {
+    const lw = label(`${fmt(V.W, 1)} m`); lw.position.set(V.W / 2, 0.3, V.D + 0.6); world.add(lw);
+    const ld = label(`${fmt(V.D, 1)} m`); ld.position.set(-0.8, 0.3, V.D / 2); world.add(ld);
+    const lh = label(`trần ${fmt(V.H, 1)} m`); lh.position.set(-0.8, V.H, V.D); world.add(lh);
+  }
   const sg = V.stage;
-  if (sg && sg.w > 0 && sg.d > 0) {
+  if (VIS.stage && sg && sg.w > 0 && sg.d > 0) {
     const stg = new THREE.Mesh(new THREE.BoxGeometry(sg.w, Math.max(0.02, sg.h), sg.d), new THREE.MeshLambertMaterial({ color: col('--stage') }));
     stg.position.set(sg.x, sg.h / 2, sg.z); world.add(stg);
-    const sl = label('Sân khấu', { scale: 0.45 }); sl.position.set(sg.x, sg.h + 0.3, sg.z - sg.d / 2 + 0.4); world.add(sl);
   }
+  if (VIS.man) {
   const man = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.75, 12), new THREE.MeshLambertMaterial({ color: col('--muted') }));
   man.position.set(V.W / 2 + 2, 0.875, 1.5); world.add(man);
   const ml = label('1,75 m', { scale: 0.4 }); ml.position.set(V.W / 2 + 2, 2.1, 1.5); world.add(ml);
+  }
   const allParts = [];
   for (const g of RES) {
     const P = g.P, selS = g.st.id === state.sel.sid;
@@ -933,13 +940,14 @@ function rebuildScene() {
       const mesh = new THREE.Mesh(geoFor(p.key), matFor(catColor(p)));
       mesh.userData.part = p;
       partsGrp.add(mesh); partObjs.push(mesh); allParts.push(p);
-      if (p.chain) { const ln = mk([0, 0, 0, 0, 1, 0], V.ceiling ? col('--ink') : col('--crit'), 0.7); ln.userData.part = p; world.add(ln); chainObjs.push(ln); }
+      if (p.chain) { const ln = mk([0, 0, 0, 0, 1, 0], V.ceiling ? col('--gear') : col('--crit'), 0.9); ln.userData.part = p; world.add(ln); chainObjs.push(ln); }
     });
     g.beams.forEach((bm, bi) => {
       const pk = new THREE.Mesh(new THREE.BoxGeometry(bm.L, P.d * 1.6 + 0.2, P.d * 1.6 + 0.2), new THREE.MeshBasicMaterial({ visible: false }));
       pk.userData = { sid: g.st.id, bi, base: new THREE.Vector3(bm.o.x + bm.a.x * bm.L / 2, bm.yc, bm.o.z + bm.a.z * bm.L / 2), drop: g.st.kind === 'grid' ? Math.max(0, g.st.H - P.d - 1.2) : 0 };
       pk.rotation.y = -Math.atan2(bm.a.z, bm.a.x); world.add(pk); picks.push(pk);
     });
+    if (!VIS.labels) continue;
     const topY = Math.max(...g.beams.map(b => b.yc), ...g.towers.map(t => t.top)) + P.d / 2 + (g.st.kind === 'flown' || g.st.kind === 'box' ? 1.2 : 0.5);
     const lb = label(g.st.name, { scale: selS ? 0.6 : 0.48, fg: selS ? css('--accent-ink') : css('--ink'), bg: selS ? css('--accent') : css('--panel') });
     lb.position.set(g.st.x, topY, g.st.z); lb.userData.assembled = true; world.add(lb);
@@ -1007,17 +1015,18 @@ function applyTransforms() {
     const ax = p.pos.x, ay = p.pos.y - p.drop * (1 - lift), az = p.pos.z;
     if (p.ex && e > 0) { m.position.set(ax + (p.ex.x - ax) * e, ay + (p.ex.y - ay) * e, az + (p.ex.z - az) * e); _q.slerpQuaternions(p.quat, p.exq, e); m.quaternion.copy(_q); }
     else { m.position.set(ax, ay, az); m.quaternion.copy(p.quat); }
+    const vk = CAT_VIS[p.cat]; m.visible = e > 0.02 || !vk || VIS[vk];
   });
   chainObjs.forEach(ln => {
     const p = ln.userData.part, a = ln.geometry.attributes.position;
     a.setXYZ(0, p.pos.x, p.hookY, p.pos.z); a.setXYZ(1, p.pos.x, state.venue.H, p.pos.z); a.needsUpdate = true;
-    ln.visible = e < 0.02;
+    ln.visible = e < 0.02 && VIS.rig;
   });
   world.children.forEach(o => { if (o.userData.assembled) o.visible = e < 0.5; });
   picks.forEach(pk => { pk.position.copy(pk.userData.base); pk.position.y -= pk.userData.drop * (1 - lift); });
   explodeGrp.visible = e > 0.9;
   markerGrp.visible = e < 0.02;
-  $('#legend').hidden = e > 0.5;
+  $('#legend').hidden = e > 0.5 || !VIS.util;
 }
 function updateMarker() {
   if (!renderer) return;
@@ -1026,7 +1035,7 @@ function updateMarker() {
   const bm = br.bm, x = clamp(state.sel.x, 0, bm.L);
   const drop = g.st.kind === 'grid' ? Math.max(0, g.st.H - g.P.d - 1.2) * (1 - ui.lift) : 0;
   const p = new THREE.Vector3(bm.o.x + bm.a.x * x, bm.yc - drop, bm.o.z + bm.a.z * x);
-  const s = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.12, g.P.d * 0.5), 20, 14), new THREE.MeshBasicMaterial({ color: col('--accent'), transparent: true, opacity: 0.85, depthTest: false }));
+  const s = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.1, g.P.d * 0.35), 20, 14), new THREE.MeshBasicMaterial({ color: col('--accent'), transparent: true, opacity: 0.85, depthTest: false }));
   s.position.copy(p); s.renderOrder = 5; markerGrp.add(s);
   const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, new THREE.Vector3(p.x, 0, p.z)]), new THREE.LineDashedMaterial({ color: col('--accent'), dashSize: 0.2, gapSize: 0.15 }));
   ln.computeLineDistances(); markerGrp.add(ln);
@@ -1048,7 +1057,7 @@ function setExplode(on) {
   ui.explode = on; exTarget = on ? 1 : 0;
   $('#btnExplode').setAttribute('aria-pressed', String(on));
   $('#btnExplode').textContent = on ? 'Lắp lại khung' : 'Bung item';
-  $('#vhint').textContent = on ? 'Item xếp theo nhóm ở bãi tập kết trước venue · số lượng ghi trên mỗi nhóm' : 'Bấm vào truss để đọc tải tại điểm · kéo để xoay · lăn để zoom';
+  $('#vhint').textContent = on ? 'Item xếp theo nhóm ở bãi tập kết trước venue · số lượng ghi trên mỗi nhóm' : 'Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom';
   setView(on ? 'explode' : 'persp');
   if (!$('#rp-bom').hidden) renderBOM();
 }
@@ -1190,9 +1199,12 @@ function opt(map, sel) { return Object.entries(map).map(([k, v]) => `<option val
 function num(k, val, lab, unit = '', step = 0.1, extra = '') { return `<div class="f ${extra}"><label for="i_${k}">${lab}${unit ? ` <span class="unit">(${unit})</span>` : ''}</label><input id="i_${k}" type="number" step="${step}" value="${val}" data-k="${k}"></div>`; }
 function pillFor(u) { if (!Number.isFinite(u)) return '<span class="pill na">—</span>'; const c = u > 1 ? 'crit' : u > 0.75 ? 'warn' : 'ok'; return `<span class="pill ${c}">${fmt(u * 100)}%</span>`; }
 function tons(w) { return `${fmt(w / 1000, 2).replace(/,00$/, '').replace(/(,\d)0$/, '$1')} tấn`; }
+const LT = { khung: 'Khung', tb: 'Thiết bị', venue: 'Venue', lib: 'Thư viện' }, RT = { tai: 'Tải trọng', bom: 'Bóc item', chk: 'Kiểm tra' };
 function renderLeft() {
-  const t = state.ui.ltab;
-  document.querySelectorAll('#ltabs [data-ltab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ltab === t)));
+  const t = state.ui.ltab, open = !!state.ui.lOpen;
+  $('#left').hidden = !open; $('#lTitle').textContent = LT[t] || '';
+  document.querySelectorAll('#ltabs [data-ltab]').forEach(b => b.setAttribute('aria-selected', String(open && b.dataset.ltab === t)));
+  if (!open) return;
   left.innerHTML = t === 'venue' ? venueHTML() : t === 'khung' ? khungHTML() : t === 'tb' ? tbHTML() : libHTML();
 }
 function venueHTML() {
@@ -1394,7 +1406,7 @@ left.addEventListener('click', e => {
     if (delArm !== b.dataset.sid) { delArm = b.dataset.sid; b.textContent = 'Bấm lần nữa để xoá'; setTimeout(() => { if (delArm === b.dataset.sid) { delArm = null; b.textContent = 'Xoá'; } }, 3000); return; }
     state.structs = state.structs.filter(s => s.id !== b.dataset.sid); delArm = null; schedule(true); return;
   }
-  if (act === 'tb') { state.ui.ltab = 'tb'; renderLeft(); return; }
+  if (act === 'tb') { state.ui.ltab = 'tb'; state.ui.lOpen = true; renderLeft(); return; }
   if (act === 'snap') {
     const st = state.structs.find(s => s.id === b.dataset.sid), g = geom(st), d = g.P.d, stock = state.lib.stock;
     const fit = l => decompose(Math.max(0, l), stock).pieces.reduce((a, p) => a + p, 0);
@@ -1421,15 +1433,26 @@ left.addEventListener('click', e => {
     state.lib = clone(DEF_LIB); schedule(true, true); toast('Đã khôi phục thư viện'); return;
   }
 });
-document.querySelectorAll('#ltabs [data-ltab]').forEach(b => b.addEventListener('click', () => { state.ui.ltab = b.dataset.ltab; renderLeft(); saveState(); }));
+document.querySelectorAll('#ltabs [data-ltab]').forEach(b => b.addEventListener('click', () => {
+  const same = state.ui.lOpen && state.ui.ltab === b.dataset.ltab;
+  state.ui.ltab = b.dataset.ltab; state.ui.lOpen = !same; renderLeft(); saveState();
+}));
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.close === 'l') { state.ui.lOpen = false; renderLeft(); } else { state.ui.rOpen = false; setRTab(state.ui.rtab, false); }
+  saveState();
+}));
 
 /* ---------- UI phải ---------- */
-function setRTab(t) {
-  state.ui.rtab = t;
-  document.querySelectorAll('#rtabs [data-rtab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.rtab === t)));
+function setRTab(t, open = true) {
+  state.ui.rtab = t; state.ui.rOpen = open;
+  $('#right').hidden = !open; $('#rTitle').textContent = RT[t] || '';
+  document.querySelectorAll('#rtabs [data-rtab]').forEach(b => b.setAttribute('aria-selected', String(open && b.dataset.rtab === t)));
   $('#rp-tai').hidden = t !== 'tai'; $('#rp-bom').hidden = t !== 'bom'; $('#rp-chk').hidden = t !== 'chk';
 }
-document.querySelectorAll('#rtabs [data-rtab]').forEach(b => b.addEventListener('click', () => { setRTab(b.dataset.rtab); renderRight(); saveState(); }));
+document.querySelectorAll('#rtabs [data-rtab]').forEach(b => b.addEventListener('click', () => {
+  const same = state.ui.rOpen && state.ui.rtab === b.dataset.rtab;
+  setRTab(b.dataset.rtab, !same); renderRight(); saveState();
+}));
 function ubar(u) {
   const w = Number.isFinite(u) ? clamp(u / 1.25, 0, 1) * 100 : 0;
   const c = !Number.isFinite(u) ? 'var(--steel)' : u > 1 ? 'var(--crit)' : u > 0.75 ? 'var(--warn)' : 'var(--ok)';
@@ -1437,7 +1460,7 @@ function ubar(u) {
 }
 function renderRight() {
   const W = warnings(), crit = W.filter(w => w.lv === 'crit').length;
-  const tb = $('#rtabs [data-rtab="chk"]'); tb.textContent = W.length ? `Kiểm tra (${W.length})` : 'Kiểm tra'; tb.style.color = crit ? 'var(--crit)' : '';
+  const bd = $('#chkBadge'); bd.hidden = !W.length; bd.textContent = W.length; bd.classList.toggle('crit', !!crit);
   renderSummary(); renderChart(); renderBOM(); renderChecks(W);
 }
 function renderSummary() {
@@ -1600,7 +1623,8 @@ function fallbackCopy(text) { openModal('Sao chép', `<div class="hint">Trình d
 $('#btnExport').onclick = () => {
   openModal('Dự án (JSON)', `<div class="hint">Lưu dự án để mở lại, gửi Hoon dựng file SketchUp, hoặc dán JSON dự án khác vào rồi bấm Nạp.</div>
     <textarea id="jsonBox" spellcheck="false">${esc(JSON.stringify({ name: state.name, venue: state.venue, lib: state.lib, structs: state.structs }, null, 1))}</textarea>
-    <div class="row"><button class="btn primary" id="btnJsonDl">Tải file .json</button><button class="btn" id="btnCopyJson">Sao chép</button><button class="btn" id="btnLoadJson">Nạp JSON này</button></div><div class="hint" id="jsonMsg"></div>`);
+    <div class="row"><button class="btn primary" id="btnJsonDl">Tải file .json</button><button class="btn" id="btnSample">Nạp ví dụ</button><button class="btn" id="btnCopyJson">Sao chép</button><button class="btn" id="btnLoadJson">Nạp JSON này</button></div><div class="hint" id="jsonMsg"></div>`);
+  $('#btnSample').onclick = e => loadSample(e.target);
   $('#btnJsonDl').onclick = () => saveFile(`${fileBase()}.json`, $('#jsonBox').value);
   $('#btnCopyJson').onclick = () => copyText($('#jsonBox').value, 'Đã sao chép');
   $('#btnLoadJson').onclick = () => {
@@ -1610,18 +1634,23 @@ $('#btnExport').onclick = () => {
 };
 $('#btnClose').onclick = () => { $('#modal').hidden = true; };
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') $('#modal').hidden = true; });
-let sampleArm = false;
-$('#btnSample').onclick = e => {
-  if (!sampleArm) { sampleArm = true; e.target.textContent = 'Bấm lần nữa: thay dự án hiện tại'; setTimeout(() => { sampleArm = false; e.target.textContent = 'Nạp ví dụ'; }, 3000); return; }
-  sampleArm = false; e.target.textContent = 'Nạp ví dụ'; const u = state.ui; state = sampleProject(); state.ui = u; schedule(true, true); setExplode(false);
-};
+function loadSample(btn) {
+  if (btn.dataset.armed !== '1') { btn.dataset.armed = '1'; btn.textContent = 'Bấm lần nữa: thay dự án hiện tại'; return; }
+  const u = state.ui; state = sampleProject(); state.ui = u; $('#modal').hidden = true; schedule(true, true); setExplode(false);
+}
+function renderVis() {
+  $('#visPop').innerHTML = Object.keys(VIS_DEF).map(k => `<label class="check"><input type="checkbox" data-vis="${k}" ${VIS[k] ? 'checked' : ''}> ${VIS_LBL[k]}</label>`).join('');
+}
+$('#btnVis').addEventListener('click', () => { const p = $('#visPop'); p.hidden = !p.hidden; $('#btnVis').setAttribute('aria-expanded', String(!p.hidden)); $('#btnVis').setAttribute('aria-pressed', String(!p.hidden)); });
+$('#visPop').addEventListener('change', e => { const k = e.target.dataset.vis; if (!k) return; VIS[k] = e.target.checked; saveVis(); rebuildScene(); });
+document.addEventListener('click', e => { if (!e.target.closest('.dockwrap')) { $('#visPop').hidden = true; $('#btnVis').setAttribute('aria-pressed', 'false'); $('#btnVis').setAttribute('aria-expanded', 'false'); } });
 document.querySelectorAll('#vbar [data-view]').forEach(b => b.addEventListener('click', () => { if (ui.explode) setExplode(false); setView(b.dataset.view); }));
 const themeRefresh = () => { rebuildScene(); renderChart(); };
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', themeRefresh);
 new MutationObserver(themeRefresh).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
 analyze();
-renderLeft(); setRTab(state.ui.rtab || 'tai'); renderRight(); updateLiftUI();
+renderLeft(); setRTab(state.ui.rtab || 'tai', !!state.ui.rOpen); renderRight(); updateLiftUI(); renderVis();
 if (initGL()) { rebuildScene(); setView('persp'); }
 document.fonts?.ready?.then(() => rebuildScene());
 window.__tp = { state: () => state, RES: () => RES, buildDAE, buildBOM, setExplode };
