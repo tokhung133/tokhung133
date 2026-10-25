@@ -84,6 +84,12 @@ header.top > * { pointer-events: auto; }
 .dock { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; align-items: center; z-index: 7; max-width: calc(100% - 32px); }
 .liftbox { display: flex; align-items: center; gap: 6px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: var(--r); padding: 3px 9px; font-size: 12px; }
 .liftbox input { width: 100px; accent-color: var(--accent); }
+.navmenu { position: fixed; z-index: 30; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 4px; display: flex; flex-direction: column; min-width: 190px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.navmenu button { all: unset; display: flex; justify-content: space-between; gap: 14px; padding: 7px 10px; border-radius: 6px; cursor: pointer; color: var(--ink); font-size: 13px; }
+.navmenu button:hover, .navmenu button:focus-visible { background: var(--line); }
+.navmenu button[aria-checked="true"] { color: var(--accent); }
+.navmenu kbd { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
+.navmenu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
 .pop { position: absolute; bottom: calc(100% + 8px); right: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; min-width: 210px; }
 .dockwrap { position: relative; }
 
@@ -242,7 +248,6 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
     <button class="btn sm" id="btnExplode" aria-pressed="false">Bung item</button>
     <button class="btn sm" id="btnSplit" aria-pressed="false">Tách khung</button>
     <button class="btn sm" id="btnMeasure" aria-pressed="false">Đo</button>
-    <button class="btn sm" id="btnPan" aria-pressed="false" title="Kéo chuột trái để dời khung nhìn. Lúc nào cũng pan được bằng chuột phải hoặc Shift + kéo">Pan</button>
     <label class="liftbox" id="liftBox" hidden>Nâng grid <input type="range" id="liftSlider" min="0" max="1" step="0.01" value="1"><span id="liftVal" class="mono"></span></label>
     <div class="dockwrap">
       <button class="btn sm" id="btnVis" aria-expanded="false">Hiển thị</button>
@@ -254,7 +259,8 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
     <div class="bar"></div>
     <div class="ticks"><span>0%</span><span>75%</span><span>100%+</span></div>
   </div>
-  <div class="vhint" id="vhint">Bấm vào truss để đọc tải · kéo để xoay · chuột phải / Shift + kéo để pan · lăn để zoom</div>
+  <div class="navmenu" id="navMenu" role="menu" hidden></div>
+  <div class="vhint" id="vhint">Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom · bấm con lăn để chọn Pan / Zoom / Xoay</div>
 </div>
 
 <div class="modal" id="modal" hidden>
@@ -1075,13 +1081,20 @@ function initGL() {
   camera = new THREE.PerspectiveCamera(45, 1, 0.1, 600);
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.dampingFactor = 0.12;
+  controls.zoomToCursor = true; controls.mouseButtons.MIDDLE = -1; // bấm con lăn mở menu điều hướng, không zoom
   scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.7));
   const dl = new THREE.DirectionalLight(0xffffff, 1.5); dl.position.set(20, 40, -10); scene.add(dl);
   world = new THREE.Group(); partsGrp = new THREE.Group(); explodeGrp = new THREE.Group(); markerGrp = new THREE.Group(); measureGrp = new THREE.Group(); splitGrp = new THREE.Group();
   scene.add(world, partsGrp, explodeGrp, markerGrp, measureGrp, splitGrp);
   new ResizeObserver(resize).observe(vp); resize();
   let down = null;
-  renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('pointerdown', e => {
+    if (e.button === 1) { e.preventDefault(); openNavMenu(e.clientX, e.clientY); down = null; return; }
+    closeNavMenu(); down = e.button === 0 ? [e.clientX, e.clientY] : null;
+  });
+  // Chặn auto-scroll của trình duyệt khi bấm con lăn
+  renderer.domElement.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
+  renderer.domElement.addEventListener('auxclick', e => e.preventDefault());
   renderer.domElement.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || exT > 0.01) return;
     const r = renderer.domElement.getBoundingClientRect();
@@ -1240,7 +1253,7 @@ function drawMeasure() {
 }
 function measureHint() {
   const p = measure.pts, f = v => `X ${fmt(v.x, 2)} · Z ${fmt(v.z, 2)} · Y ${fmt(v.y, 2)}`;
-  $('#vhint').textContent = !measure.on ? 'Bấm vào truss để đọc tải · kéo để xoay · chuột phải / Shift + kéo để pan · lăn để zoom'
+  $('#vhint').textContent = !measure.on ? 'Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom · bấm con lăn để chọn Pan / Zoom / Xoay'
     : p.length === 0 ? 'Đo: bấm điểm thứ nhất trên khung hoặc sàn'
     : p.length === 1 ? `Điểm 1: ${f(p[0])} · bấm điểm thứ hai`
     : `${fmt(p[0].distanceTo(p[1]), 2)} m · điểm 2: ${f(p[1])} · bấm tiếp để đo lại`;
@@ -1427,7 +1440,7 @@ function setExplode(on) {
   ui.explode = on; exTarget = on ? 1 : 0;
   $('#btnExplode').setAttribute('aria-pressed', String(on));
   $('#btnExplode').textContent = on ? 'Lắp lại khung' : 'Bung item';
-  $('#vhint').textContent = on ? 'Item xếp theo nhóm ở bãi tập kết trước venue · số lượng ghi trên mỗi nhóm' : 'Bấm vào truss để đọc tải · kéo để xoay · chuột phải / Shift + kéo để pan · lăn để zoom';
+  $('#vhint').textContent = on ? 'Item xếp theo nhóm ở bãi tập kết trước venue · số lượng ghi trên mỗi nhóm' : 'Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom · bấm con lăn để chọn Pan / Zoom / Xoay';
   setView(on ? 'explode' : 'persp');
   if (!$('#rp-bom').hidden) renderBOM();
 }
@@ -1438,17 +1451,60 @@ function setSplit(on) {
   $('#btnSplit').textContent = on ? 'Ghép khung' : 'Tách khung';
   if (on && ui.explode) setExplode(false);
   if (!on) { splitSel = null; showSplitSel(); }
-  $('#vhint').textContent = on ? 'Khung đã tách · bấm vào một tháp, gối hoặc đà để xem thông số, bấm lại để ẩn' : 'Bấm vào truss để đọc tải · kéo để xoay · chuột phải / Shift + kéo để pan · lăn để zoom';
+  $('#vhint').textContent = on ? 'Khung đã tách · bấm vào một tháp, gối hoặc đà để xem thông số, bấm lại để ẩn' : 'Bấm vào truss để đọc tải · kéo để xoay · lăn để zoom · bấm con lăn để chọn Pan / Zoom / Xoay';
 }
 $('#btnSplit').addEventListener('click', () => setSplit(!spTarget));
-let panOn = false;
-function setPan(on) {
-  panOn = on; $('#btnPan').setAttribute('aria-pressed', String(on));
-  if (!controls) return;
-  controls.mouseButtons.LEFT = on ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
-  controls.touches.ONE = on ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+/* ---------- Menu điều hướng (bấm con lăn) ---------- */
+let navMode = 'rotate';
+const NAV_MODES = { rotate: ['Xoay', 'R'], pan: ['Pan (dời khung nhìn)', 'P'], zoom: ['Zoom (kéo lên / xuống)', 'Z'] };
+function setNavMode(m) {
+  navMode = m; if (!controls) return;
+  controls.mouseButtons.LEFT = m === 'pan' ? THREE.MOUSE.PAN : m === 'zoom' ? THREE.MOUSE.DOLLY : THREE.MOUSE.ROTATE;
+  controls.touches.ONE = m === 'pan' ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+  if (m !== 'rotate') toast(`Chuột trái: ${NAV_MODES[m][0].split(' (')[0]} · bấm con lăn để đổi`);
 }
-$('#btnPan').addEventListener('click', () => setPan(!panOn));
+function pointAt(cx, cy) {
+  const r = renderer.domElement.getBoundingClientRect(), rc = new THREE.Raycaster();
+  rc.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
+  const hit = rc.intersectObjects(partObjs.filter(o => o.visible), false)[0] || rc.intersectObjects(world.children, true)[0];
+  return hit ? hit.point : null;
+}
+function fitAll() {
+  const b = new THREE.Box3(); partObjs.forEach(o => { if (o.visible) b.expandByObject(o); });
+  if (b.isEmpty()) { setView(curView); return; }
+  const c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
+  const dir = camera.position.clone().sub(controls.target).normalize(), dist = r / Math.sin(camera.fov * Math.PI / 360) * 1.05;
+  controls.target.copy(c); camera.position.copy(c).addScaledVector(dir, dist); controls.update();
+}
+function openNavMenu(cx, cy) {
+  const mn = $('#navMenu');
+  mn.innerHTML = Object.entries(NAV_MODES).map(([k, [t, kb]]) => `<button role="menuitemradio" aria-checked="${navMode === k}" data-nav="${k}"><span>${navMode === k ? '● ' : ''}${t}</span><kbd>${kb}</kbd></button>`).join('')
+    + `<hr><button role="menuitem" data-nav="center"><span>Lấy tâm xoay tại đây</span><kbd>C</kbd></button>`
+    + `<button role="menuitem" data-nav="fit"><span>Vừa khung</span><kbd>F</kbd></button>`
+    + `<button role="menuitem" data-nav="reset"><span>Về góc nhìn ban đầu</span><kbd>H</kbd></button>`;
+  mn.hidden = false;
+  const w = mn.offsetWidth, h = mn.offsetHeight;
+  mn.style.left = Math.min(cx, innerWidth - w - 8) + 'px'; mn.style.top = Math.min(cy, innerHeight - h - 8) + 'px';
+  mn.dataset.x = cx; mn.dataset.y = cy;
+  mn.querySelector('button')?.focus();
+}
+function closeNavMenu() { const mn = $('#navMenu'); if (mn) mn.hidden = true; }
+function navAction(a, cx, cy) {
+  if (NAV_MODES[a]) setNavMode(a);
+  else if (a === 'center') { const p = pointAt(cx, cy); if (p) { const d = p.clone().sub(controls.target); controls.target.add(d); camera.position.add(d); controls.update(); } else toast('Không trúng vật nào để lấy tâm.'); }
+  else if (a === 'fit') fitAll();
+  else if (a === 'reset') setView(curView);
+}
+$('#navMenu').addEventListener('click', e => { const b = e.target.closest('[data-nav]'); if (!b) return; const mn = $('#navMenu'); closeNavMenu(); navAction(b.dataset.nav, +mn.dataset.x, +mn.dataset.y); });
+let lastPtr = [innerWidth / 2, innerHeight / 2];
+addEventListener('pointermove', e => { lastPtr = [e.clientX, e.clientY]; }, { passive: true });
+addEventListener('pointerdown', e => { if (!e.target.closest('#navMenu') && e.button !== 1) closeNavMenu(); });
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeNavMenu(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable]')) return;
+  const a = { r: 'rotate', p: 'pan', z: 'zoom', c: 'center', f: 'fit', h: 'reset' }[e.key.toLowerCase()];
+  if (a) { closeNavMenu(); navAction(a, lastPtr[0], lastPtr[1]); }
+});
 $('#btnMeasure').addEventListener('click', () => {
   measure.on = !measure.on; measure.pts = []; drawMeasure(); measureHint();
   $('#btnMeasure').setAttribute('aria-pressed', String(measure.on));
