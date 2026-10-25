@@ -34,6 +34,9 @@
   --r: 6px;
   --gx: max(16px, env(safe-area-inset-left, 0px));
   --gr: max(16px, env(safe-area-inset-right, 0px));
+  /* vị trí thanh công cụ: các ngăn, rail, legend né theo cỡ thanh (đo bằng JS) */
+  --tbw: 108px; --tbh: 0px;
+  --dwT: 56px; --dwB: 64px; --dwL: calc(var(--tbw) + 12px); --dwR: 0px; --lgB: 14px;
   color-scheme: dark;
 }
 :root[data-theme="light"] {
@@ -98,20 +101,51 @@ header.top > * { pointer-events: auto; }
 .tools .pop .btn { width: auto; flex: none; padding: 3px 8px; }
 .tools .pop .btn.ic { padding: 2px 7px; }
 .tools input[type=range] { width: 100%; accent-color: var(--accent); }
-.tools .pop { min-width: 240px; position: fixed; bottom: auto; right: auto; z-index: 20; max-height: calc(100% - 16px); overflow: auto; }
-.rail { position: absolute; top: 56px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+.tools .pop { min-width: 240px; position: fixed; bottom: auto; right: auto; z-index: 20; max-height: calc(100% - 16px); overflow: auto; resize: both; }
+.tools .pop select { width: auto; }
+kbd { font-family: var(--f-mono); font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+.grip { position: sticky; top: -10px; z-index: 1; background: var(--panel); text-align: center; color: var(--muted); cursor: grab; user-select: none; touch-action: none; font-size: 11px; letter-spacing: 2px; line-height: 1; padding: 4px 0 3px; margin: -10px 0 -6px; border-radius: var(--r) var(--r) 0 0; }
+.grip:hover { color: var(--accent); }
+.tools.dragging { opacity: .55; }
+.tools.dragging .grip { cursor: grabbing; }
+.dockzone { position: fixed; z-index: 40; pointer-events: none; background: color-mix(in srgb, var(--accent) 16%, transparent); border: 2px dashed var(--accent); border-radius: var(--r); }
+.rz { position: absolute; z-index: 3; touch-action: none; }
+.rz.x { top: 8px; bottom: 8px; width: 9px; cursor: ew-resize; }
+.drawer.l .rz.x { right: -5px; }
+.drawer.r .rz.x { left: -5px; }
+.rz.y { left: 8px; right: 8px; height: 9px; bottom: -5px; cursor: ns-resize; }
+.rz:hover, .rz.on { background: color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 4px; }
+.drawer.float .rz, .drawer.full .rz { display: none; }
+.keys td { vertical-align: middle; }
+.keys .btn.wait { border-color: var(--warn); color: var(--warn); }
+@media (min-width: 901px) {
+  :root[data-dock="right"] { --dwL: 0px; --dwR: calc(var(--tbw) + 12px); }
+  :root[data-dock="top"] { --dwL: 0px; --dwT: calc(56px + var(--tbh)); }
+  :root[data-dock="bottom"] { --dwL: 0px; --dwB: calc(64px + var(--tbh)); --lgB: calc(22px + var(--tbh)); }
+  :root[data-dock="right"] .tools { left: auto; right: var(--gr); }
+  :root[data-dock="top"] .tools, :root[data-dock="bottom"] .tools { width: auto; max-width: calc(100% - var(--gx) - var(--gr)); max-height: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 10px; overflow: visible; }
+  :root[data-dock="top"] .tools { top: 48px; }
+  :root[data-dock="bottom"] .tools { top: auto; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+  :root[data-dock="top"] .tg, :root[data-dock="bottom"] .tg, :root[data-dock="top"] .tcol, :root[data-dock="bottom"] .tcol { display: flex; flex-direction: row; align-items: center; gap: 3px; }
+  :root[data-dock="top"] .tools .g2b, :root[data-dock="bottom"] .tools .g2b { display: flex; }
+  :root[data-dock="top"] .tools .g2b .btn, :root[data-dock="bottom"] .tools .g2b .btn { padding: 2px 8px; }
+  :root[data-dock="top"] .tg > .lbl, :root[data-dock="bottom"] .tg > .lbl { padding: 0 3px 0 0; white-space: nowrap; }
+  :root[data-dock="top"] .tools .btn, :root[data-dock="bottom"] .tools .btn { width: auto; }
+  :root[data-dock="top"] .grip, :root[data-dock="bottom"] .grip { position: static; background: none; margin: 0; padding: 0 2px; letter-spacing: 0; writing-mode: vertical-lr; }
+}
+.rail { position: absolute; top: var(--dwT); display: flex; flex-direction: column; gap: 6px; z-index: 5; }
 .rail.l { left: var(--gx); }
-.rail.r { right: var(--gr); align-items: flex-end; }
+.rail.r { right: calc(var(--gr) + var(--dwR)); align-items: flex-end; }
 .rail .btn { min-width: 84px; text-align: left; position: relative; }
 .rail.r .btn { text-align: right; }
 .badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 99px; font-family: var(--f-mono); font-size: 11px; text-align: center; background: var(--warn-bg); color: var(--warn); }
 .badge.crit { background: var(--crit-bg); color: var(--crit); }
 
-.drawer { position: absolute; top: 56px; bottom: 64px; width: 360px; max-width: calc(100% - 2 * 16px); background: color-mix(in srgb, var(--panel) 96%, transparent); border: 1px solid var(--line); border-radius: var(--r); display: flex; flex-direction: column; z-index: 6; min-height: 0; }
-.drawer.l { left: calc(var(--gx) + 120px); }
-.drawer.r { right: calc(var(--gr) + 104px); width: 390px; }
+.drawer { position: absolute; top: var(--dwT); bottom: var(--dwB); width: 360px; max-width: calc(100% - 2 * 16px); background: color-mix(in srgb, var(--panel) 96%, transparent); border: 1px solid var(--line); border-radius: var(--r); display: flex; flex-direction: column; z-index: 6; min-height: 0; }
+.drawer.l { left: calc(var(--gx) + var(--dwL)); }
+.drawer.r { right: calc(var(--gr) + 104px + var(--dwR)); width: 390px; }
 .drawer.l.wide { width: 560px; }
-.drawer.l.full { left: var(--gx); right: var(--gr); width: auto; max-width: none; top: 56px; bottom: 64px; z-index: 8; }
+.drawer.l.full { left: var(--gx); right: var(--gr); width: auto !important; height: auto !important; max-width: none; top: var(--dwT); bottom: var(--dwB); z-index: 8; }
 .drawer.l.wide td:first-child { min-width: 140px; }
 .dh { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .dh h2 { margin: 0; flex: 1; font-family: var(--f-display); font-weight: 600; font-size: 16px; letter-spacing: .04em; text-transform: uppercase; }
@@ -130,10 +164,10 @@ header.top > * { pointer-events: auto; }
 .pop { position: absolute; bottom: calc(100% + 8px); right: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; min-width: 210px; }
 .dockwrap { position: relative; }
 
-.legend { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 9px; font-size: 11px; display: flex; flex-direction: column; gap: 4px; z-index: 4; }
+.legend { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--lgB) + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 9px; font-size: 11px; display: flex; flex-direction: column; gap: 4px; z-index: 4; }
 .legend .bar { width: 150px; height: 6px; border-radius: 2px; background: linear-gradient(90deg, var(--ok) 0%, var(--ok) 45%, var(--warn) 75%, var(--crit) 100%); }
 .legend .ticks { display: flex; justify-content: space-between; font-family: var(--f-mono); color: var(--muted); }
-.vhint { position: absolute; right: var(--gr); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); font-size: 11px; color: var(--muted); z-index: 4; max-width: 260px; text-align: right; }
+.vhint { position: absolute; right: var(--gr); bottom: calc(var(--lgB) + 4px + env(safe-area-inset-bottom, 0px)); font-size: 11px; color: var(--muted); z-index: 4; max-width: 260px; text-align: right; }
 
 h3 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 14px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
@@ -227,6 +261,8 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
   .drawer.l, .drawer.r { left: var(--gx); right: var(--gr); width: auto; max-width: none; top: auto; bottom: 64px; height: 58%; }
   .vhint { display: none; }
   .legend { bottom: 64px; }
+  .grip, .rz.x { display: none; }
+  .rz.y { top: -5px; bottom: auto; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -248,11 +284,12 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
   </header>
 
   <aside class="tools" id="tools" aria-label="Công cụ">
+    <div class="grip" id="tbGrip" title="Kéo để dời thanh công cụ (trái / trên / phải / dưới)" aria-hidden="true">⠿ ⠿</div>
     <div class="tg"><span class="lbl">Project</span>
-      <button class="btn" id="btnExport" title="Lưu / nạp file dự án .json">Save / Load</button>
-      <button class="btn" id="btnPdf" title="Xuất PDF góc nhìn đang xem">Export PDF</button>
-      <button class="btn" id="btnSkp" title="Xuất .zip cho SketchUp">Export SKP</button>
-      <div class="g2b"><button class="btn" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button class="btn" id="btnRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button></div>
+      <button class="btn" id="btnExport" data-k="save" title="Lưu / nạp file dự án .json">Save / Load</button>
+      <button class="btn" id="btnPdf" data-k="pdf" title="Xuất PDF góc nhìn đang xem">Export PDF</button>
+      <button class="btn" id="btnSkp" data-k="skp" title="Xuất .zip cho SketchUp">Export SKP</button>
+      <div class="g2b"><button class="btn" id="btnUndo" data-k="undo" title="Undo" aria-label="Undo">↶</button><button class="btn" id="btnRedo" data-k="redo" title="Redo" aria-label="Redo">↷</button></div>
     </div>
     <div class="tg"><span class="lbl">Setup</span>
       <nav id="ltabs" class="tcol">
@@ -263,37 +300,49 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
       </nav>
     </div>
     <div class="tg g2" id="vbar"><span class="lbl">View</span>
-      <button class="btn" data-view="persp" aria-pressed="true">3D</button>
-      <button class="btn" data-view="top" aria-pressed="false">Plan</button>
-      <button class="btn" data-view="front" aria-pressed="false">Front</button>
-      <button class="btn" data-view="side" aria-pressed="false">Side</button>
+      <button class="btn" data-view="persp" data-k="v_persp" aria-pressed="true">3D</button>
+      <button class="btn" data-view="top" data-k="v_top" aria-pressed="false">Plan</button>
+      <button class="btn" data-view="front" data-k="v_front" aria-pressed="false">Front</button>
+      <button class="btn" data-view="side" data-k="v_side" aria-pressed="false">Side</button>
     </div>
     <div class="tg"><span class="lbl">Mode</span>
-      <button class="btn" id="btnImplode" aria-pressed="true" title="Khung lắp hoàn chỉnh">Implode</button>
-      <button class="btn" id="btnExplode" aria-pressed="false" title="Bung item ra bãi, đếm số lượng">Explode</button>
-      <button class="btn" id="btnSplit" aria-pressed="false" title="Tách tháp, gối, đà để xem thông số">Split</button>
+      <button class="btn" id="btnImplode" data-k="implode" aria-pressed="true" title="Khung lắp hoàn chỉnh">Implode</button>
+      <button class="btn" id="btnExplode" data-k="explode" aria-pressed="false" title="Bung item ra bãi, đếm số lượng">Explode</button>
+      <button class="btn" id="btnSplit" data-k="split" aria-pressed="false" title="Tách tháp, gối, đà để xem thông số">Split</button>
     </div>
     <div class="tg"><span class="lbl">Tools</span>
-      <button class="btn" id="btnMeasure" aria-pressed="false" title="Đo khoảng cách 2 điểm">Dim</button>
+      <button class="btn" id="btnMeasure" data-k="dim" aria-pressed="false" title="Đo khoảng cách 2 điểm">Dim</button>
       <div class="dockwrap">
-        <button class="btn" id="btnVis" aria-expanded="false" title="Bật / tắt lớp hiển thị">Layers</button>
+        <button class="btn" id="btnVis" data-k="layers" aria-expanded="false" title="Bật / tắt lớp hiển thị">Layers</button>
         <div class="pop" id="visPop" hidden></div>
       </div>
-      <div class="dockwrap"><button class="btn" id="btnViews" aria-expanded="false" title="Góc nhìn đã lưu">Views</button><div class="pop" id="viewsPop" hidden></div></div>
-      <div class="dockwrap"><button class="btn" id="btnNotes" aria-expanded="false" title="Ghi chú trên 3D">Notes</button><div class="pop" id="notesPop" hidden></div></div>
+      <div class="dockwrap"><button class="btn" id="btnViews" data-k="views" aria-expanded="false" title="Góc nhìn đã lưu">Views</button><div class="pop" id="viewsPop" hidden></div></div>
+      <div class="dockwrap"><button class="btn" id="btnNotes" data-k="notes" aria-expanded="false" title="Ghi chú trên 3D">Notes</button><div class="pop" id="notesPop" hidden></div></div>
     </div>
     <div class="tg" id="liftBox" hidden><span class="lbl">Lift grid <span id="liftVal" class="mono"></span></span>
       <input type="range" id="liftSlider" min="0" max="1" step="0.01" value="1" aria-label="Lift grid">
     </div>
-    <div class="tg g2" id="optBox"><span class="lbl">Options</span>
-      <button class="btn" data-theme-set="dark" aria-pressed="true">Dark</button>
-      <button class="btn" data-theme-set="light" aria-pressed="false">Light</button>
-      <select id="unitSel" aria-label="Đơn vị chiều dài" title="Đơn vị hiển thị kích thước"><option value="m">m</option><option value="cm">cm</option><option value="mm">mm</option><option value="ft">ft</option></select>
+    <div class="tg" id="optBox"><span class="lbl">Options</span>
+      <div class="dockwrap"><button class="btn" id="btnOpt" data-k="options" aria-expanded="false" title="Theme, đơn vị, vị trí thanh, phím tắt">Options ▾</button>
+        <div class="pop" id="optPop" hidden>
+          <span class="lbl">Theme</span>
+          <div class="row"><button class="btn sm" data-theme-set="dark" aria-pressed="true">Dark</button><button class="btn sm" data-theme-set="light" aria-pressed="false">Light</button></div>
+          <span class="lbl">Units</span>
+          <select id="unitSel" aria-label="Đơn vị chiều dài" title="Đơn vị hiển thị kích thước"><option value="m">m</option><option value="cm">cm</option><option value="mm">mm</option><option value="ft">ft</option></select>
+          <span class="lbl">Toolbar</span>
+          <div class="row"><button class="btn sm" data-dock="left" aria-pressed="true">Left</button><button class="btn sm" data-dock="top" aria-pressed="false">Top</button><button class="btn sm" data-dock="right" aria-pressed="false">Right</button><button class="btn sm" data-dock="bottom" aria-pressed="false">Bottom</button></div>
+          <span class="lbl">Panels</span>
+          <div class="row"><button class="btn sm" id="btnDwReset" title="Trả ngăn trái / phải về cỡ mặc định">Reset size</button></div>
+          <span class="lbl">Shortcuts</span>
+          <div class="row"><button class="btn sm" id="btnKeys" title="Xem và đổi phím tắt">Shortcuts… <kbd>?</kbd></button></div>
+        </div>
+      </div>
     </div>
   </aside>
   <aside class="drawer l" id="left" hidden>
     <div class="dh"><h2 id="lTitle">Frames</h2><button class="btn sm ic" data-float="l" aria-pressed="false" title="Tách thành cửa sổ nổi, kéo đi được" aria-label="Tách cửa sổ">⧉</button><button class="btn sm ic" id="btnFull" aria-pressed="false" title="Toàn màn hình" aria-label="Toàn màn hình">⤢</button><button class="btn sm ic" data-close="l" title="Đóng" aria-label="Đóng ngăn">✕</button></div>
     <div class="scroll" id="leftBody"></div>
+    <div class="rz x" data-rz="x" title="Kéo chỉnh chiều rộng · nhấp đúp: mặc định"></div><div class="rz y" data-rz="y" title="Kéo chỉnh chiều cao · nhấp đúp: mặc định"></div>
   </aside>
 
   <nav class="rail r" id="rtabs" aria-label="Results">
@@ -317,6 +366,7 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
     <div class="scroll" id="rp-bom" hidden></div>
     <div class="scroll" id="rp-chk" hidden></div>
     <div class="scroll" id="rp-dim" hidden></div>
+    <div class="rz x" data-rz="x" title="Kéo chỉnh chiều rộng · nhấp đúp: mặc định"></div><div class="rz y" data-rz="y" title="Kéo chỉnh chiều cao · nhấp đúp: mặc định"></div>
   </aside>
 
   <div class="legend" id="legend" hidden>
@@ -326,6 +376,8 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
   </div>
   <div class="navmenu" id="navMenu" role="menu" hidden></div>
   <div class="itemmenu" id="itemMenu" role="dialog" aria-label="Item" hidden></div>
+  <div class="dockzone" id="dockZone" hidden></div>
+  <input type="file" id="fileOpen" accept=".json,application/json" hidden>
   <div class="vhint" id="vhint">Click truss: tải · Drag: xoay · Wheel-click: menu</div>
 </div>
 
@@ -346,8 +398,11 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = (v, d = 0) => Number.isFinite(v) ? v.toLocaleString('vi-VN', { maximumFractionDigits: d, minimumFractionDigits: d }) : '—';
 // Tuỳ chọn giao diện lưu riêng trên máy người xem: theme và đơn vị hiển thị chiều dài (ô nhập vẫn theo mét)
-const PREF_KEY = 'truss-planner-ui', PREF = { theme: 'dark', unit: 'm' };
+const PREF_KEY = 'truss-planner-ui', PREF = { theme: 'dark', unit: 'm', dock: 'left', keys: {}, dw: {} };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem(PREF_KEY) || '{}')); } catch (e) {}
+if (!['left', 'top', 'right', 'bottom'].includes(PREF.dock)) PREF.dock = 'left';
+PREF.keys = PREF.keys || {}; PREF.dw = PREF.dw || {};
+document.documentElement.dataset.dock = PREF.dock;
 const savePref = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(PREF)); } catch (e) {} };
 if (PREF.theme === 'light') document.documentElement.dataset.theme = 'light';
 const UN = () => PREF.unit;
@@ -1597,12 +1652,12 @@ function fitAll() {
 }
 function openNavMenu(cx, cy) {
   const mn = $('#navMenu');
-  mn.innerHTML = Object.entries(NAV_MODES).map(([k, [t, kb]]) => `<button role="menuitemradio" aria-checked="${navMode === k}" data-nav="${k}"><span>${navMode === k ? '● ' : ''}${t}</span><kbd>${kb}</kbd></button>`).join('')
-    + `<hr><button role="menuitem" data-nav="item"><span>Edit item…</span><kbd>E</kbd></button>`
-    + `<button role="menuitem" data-nav="note"><span>Add note here</span><kbd>N</kbd></button>`
-    + `<button role="menuitem" data-nav="center"><span>Set pivot here</span><kbd>C</kbd></button>`
-    + `<button role="menuitem" data-nav="fit"><span>Fit all</span><kbd>F</kbd></button>`
-    + `<button role="menuitem" data-nav="reset"><span>Reset view</span><kbd>H</kbd></button>`;
+  mn.innerHTML = Object.entries(NAV_MODES).map(([k, [t, kb]]) => `<button role="menuitemradio" aria-checked="${navMode === k}" data-nav="${k}"><span>${navMode === k ? '● ' : ''}${t}</span><kbd>${keyLbl(k)}</kbd></button>`).join('')
+    + `<hr><button role="menuitem" data-nav="item"><span>Edit item…</span><kbd>${keyLbl('item')}</kbd></button>`
+    + `<button role="menuitem" data-nav="note"><span>Add note here</span><kbd>${keyLbl('note')}</kbd></button>`
+    + `<button role="menuitem" data-nav="center"><span>Set pivot here</span><kbd>${keyLbl('center')}</kbd></button>`
+    + `<button role="menuitem" data-nav="fit"><span>Fit all</span><kbd>${keyLbl('fit')}</kbd></button>`
+    + `<button role="menuitem" data-nav="reset"><span>Reset view</span><kbd>${keyLbl('reset')}</kbd></button>`;
   mn.hidden = false;
   const w = mn.offsetWidth, h = mn.offsetHeight;
   mn.style.left = Math.min(cx, innerWidth - w - 8) + 'px'; mn.style.top = Math.min(cy, innerHeight - h - 8) + 'px';
@@ -1622,13 +1677,86 @@ $('#navMenu').addEventListener('click', e => { const b = e.target.closest('[data
 let lastPtr = [innerWidth / 2, innerHeight / 2];
 addEventListener('pointermove', e => { lastPtr = [e.clientX, e.clientY]; }, { passive: true });
 addEventListener('pointerdown', e => { if (!e.target.closest('#navMenu') && e.button !== 1) closeNavMenu(); if (!e.target.closest('#itemMenu') && e.button !== 2) closeItemMenu(); });
+/* ---------- Phím tắt: mặc định + đổi được trong Options › Shortcuts (lưu theo máy) ---------- */
+const KEYDEF = [
+  ['Project', [['save', 'Save project (.json)', ['Ctrl+S']], ['open', 'Open project (.json)', ['Ctrl+O']], ['pdf', 'Export PDF', ['Ctrl+P']], ['skp', 'Export SketchUp', ['Ctrl+Shift+E']]]],
+  ['Edit', [['undo', 'Undo', ['Ctrl+Z']], ['redo', 'Redo', ['Ctrl+Y', 'Ctrl+Shift+Z']], ['dup', 'Duplicate frame đang chọn', ['Ctrl+D']], ['lock', 'Lock / Unlock frame', ['L']], ['item', 'Edit item (dưới chuột)', ['E']], ['note', 'Add note (dưới chuột)', ['N']]]],
+  ['View', [['v_persp', '3D', ['1']], ['v_top', 'Plan', ['2']], ['v_front', 'Front', ['3']], ['v_side', 'Side', ['4']], ['fit', 'Fit all', ['F']], ['reset', 'Reset view', ['H']], ['center', 'Set pivot (dưới chuột)', ['C']], ['rotate', 'Drag: Rotate', ['R']], ['pan', 'Drag: Pan', ['P']], ['zoom', 'Drag: Zoom', ['Z']]]],
+  ['Mode & tools', [['implode', 'Implode', ['I']], ['explode', 'Explode', ['X']], ['split', 'Split', ['S']], ['dim', 'Dim (đo)', ['M']], ['layers', 'Layers', ['V']], ['views', 'Views', ['Shift+V']], ['notes', 'Notes', ['Shift+N']]]],
+  ['Panels', [['lpanel', 'Ẩn / hiện ngăn Setup', ['[']], ['rpanel', 'Ẩn / hiện ngăn kết quả', [']']], ['options', 'Options', ['Ctrl+,']], ['keys', 'Bảng phím tắt', ['?']]]]
+];
+const KEYACT = Object.fromEntries(KEYDEF.flatMap(([, rows]) => rows.map(([id, t, d]) => [id, { t, d }])));
+const keysOf = id => PREF.keys[id] || KEYACT[id]?.d || [];
+const keyLbl = id => keysOf(id).join(' / ') || '—';
+let KEYMAP = {};
+function buildKeyMap() {
+  KEYMAP = {}; Object.keys(KEYACT).forEach(id => keysOf(id).forEach(k => { KEYMAP[k] = id; }));
+  document.querySelectorAll('[data-k]').forEach(el => { if (!el.dataset.t) el.dataset.t = el.title || ''; const k = keyLbl(el.dataset.k); el.title = el.dataset.t ? `${el.dataset.t} (${k})` : k; });
+}
+function comboOf(e) {
+  const k = e.key; if (!k || ['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'CapsLock'].includes(k)) return null;
+  const m = []; if (e.ctrlKey || e.metaKey) m.push('Ctrl'); if (e.altKey) m.push('Alt');
+  let key = k === ' ' ? 'Space' : k;
+  if (key.length === 1) { if (/[a-z]/i.test(key)) { if (e.shiftKey) m.push('Shift'); key = key.toUpperCase(); } }
+  else if (e.shiftKey) m.push('Shift');
+  return [...m, key].join('+');
+}
+function toggleDrawer(side) {
+  if (side === 'l') { state.ui.lOpen = !state.ui.lOpen; if (!state.ui.lOpen) ui.full = false; renderLeft(); }
+  else setRTab(state.ui.rtab || 'tai', !state.ui.rOpen);
+  saveState();
+}
+function runKey(id) {
+  const P = lastPtr;
+  if (NAV_MODES[id] || ['center', 'fit', 'reset', 'item', 'note'].includes(id)) { closeNavMenu(); navAction(id, P[0], P[1]); return; }
+  if (id.startsWith('v_')) { $(`#vbar [data-view="${id.slice(2)}"]`)?.click(); return; }
+  const click = { pdf: '#btnPdf', skp: '#btnSkp', implode: '#btnImplode', explode: '#btnExplode', split: '#btnSplit', dim: '#btnMeasure', layers: '#btnVis', views: '#btnViews', notes: '#btnNotes', options: '#btnOpt', keys: '#btnKeys' }[id];
+  if (click) { $(click).click(); return; }
+  if (id === 'undo') histGo(-1);
+  else if (id === 'redo') histGo(1);
+  else if (id === 'save') saveFile(`${fileBase()}.json`, projectJSON());
+  else if (id === 'open') $('#fileOpen').click();
+  else if (id === 'dup') { if (state.sel?.sid) dupStruct(state.sel.sid); else toast('Chưa chọn khung nào.'); }
+  else if (id === 'lock') { const o = state.structs.find(x => x.id === state.sel?.sid); if (!o) { toast('Chưa chọn khung nào.'); return; } o.locked = !o.locked; schedule(true); toast(`${o.name}: ${o.locked ? 'Locked' : 'Unlocked'}`); }
+  else if (id === 'lpanel') toggleDrawer('l');
+  else if (id === 'rpanel') toggleDrawer('r');
+}
+let keyWait = null;
 addEventListener('keydown', e => {
+  if (keyWait) { e.preventDefault(); e.stopPropagation(); keyCapture(e); return; }
   if (e.key === 'Escape') { closeNavMenu(); closeItemMenu(); if (moveSid) setMove(null); return; }
-  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.target.closest('input, textarea, select, [contenteditable]')) { const k = e.key.toLowerCase(); if (k === 'z' || k === 'y') { e.preventDefault(); histGo(k === 'y' || e.shiftKey ? 1 : -1); } return; }
-  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable]')) return;
-  const a = { r: 'rotate', p: 'pan', z: 'zoom', c: 'center', f: 'fit', h: 'reset', e: 'item', n: 'note' }[e.key.toLowerCase()];
-  if (a) { closeNavMenu(); navAction(a, lastPtr[0], lastPtr[1]); }
-});
+  if (e.repeat && !['undo', 'redo'].includes(KEYMAP[comboOf(e)])) return;
+  const c = comboOf(e), id = c && KEYMAP[c]; if (!id) return;
+  const typing = e.target.closest('input, textarea, select, [contenteditable]');
+  // đang gõ trong ô: chỉ nhận tổ hợp có Ctrl, và để trình duyệt tự undo trong ô
+  if (typing && (!c.startsWith('Ctrl+') || id === 'undo' || id === 'redo')) return;
+  if (!$('#modal').hidden && id !== 'save' && id !== 'open') return;
+  e.preventDefault(); runKey(id);
+}, true);
+function keysHTML() {
+  return `<div class="hint">Bấm vào ô phím rồi nhấn tổ hợp mới · Esc: huỷ · Backspace: bỏ trống. Phím đơn không chạy khi đang gõ trong ô nhập.</div>
+    <div class="tblwrap"><table class="keys"><tbody>${KEYDEF.map(([g, rows]) => `<tr class="gh"><td colspan="3">${g}</td></tr>` + rows.map(([id, t]) => `<tr><td>${esc(t)}</td><td><button class="btn sm mono${keyWait === id ? ' wait' : ''}" data-kb="${id}">${keyWait === id ? 'Nhấn phím…' : esc(keyLbl(id))}</button></td><td class="n">${PREF.keys[id] ? `<button class="btn sm ic" data-kr="${id}" title="Về mặc định (${esc(KEYACT[id].d.join(' / '))})" aria-label="Về mặc định">↺</button>` : ''}</td></tr>`).join('')).join('')}</tbody></table></div>
+    <div class="row"><button class="btn" data-kr="*">Reset all</button></div>`;
+}
+function openKeys() {
+  keyWait = null; openModal('Shortcuts', `<div id="keysBox">${keysHTML()}</div>`);
+  $('#keysBox').addEventListener('click', e => {
+    const b = e.target.closest('[data-kb]'), r = e.target.closest('[data-kr]');
+    if (b) { keyWait = keyWait === b.dataset.kb ? null : b.dataset.kb; $('#keysBox').innerHTML = keysHTML(); }
+    if (r) { if (r.dataset.kr === '*') PREF.keys = {}; else delete PREF.keys[r.dataset.kr]; savePref(); buildKeyMap(); $('#keysBox').innerHTML = keysHTML(); }
+  });
+}
+function keyCapture(e) {
+  const id = keyWait; if (e.key === 'Escape') { keyWait = null; $('#keysBox').innerHTML = keysHTML(); return; }
+  if (e.key === 'Backspace' || e.key === 'Delete') { PREF.keys[id] = []; }
+  else {
+    const c = comboOf(e); if (!c) return;
+    const other = KEYMAP[c];
+    if (other && other !== id) { PREF.keys[other] = keysOf(other).filter(k => k !== c); toast(`${c} đã bỏ khỏi "${KEYACT[other].t}"`); }
+    PREF.keys[id] = [c];
+  }
+  keyWait = null; savePref(); buildKeyMap(); $('#keysBox').innerHTML = keysHTML();
+}
 /* ---------- Menu item (chuột phải / giữ lâu): màu, dời, xoay ---------- */
 const PAINT = ['#C9D3DA', '#7FD4F0', '#F2C14E', '#EE6A57', '#4CB774', '#B48CF2', '#FFFFFF', '#2A2F35'];
 let itemSel = null, moveSid = null, moveDrag = null;
@@ -1788,8 +1916,7 @@ function renderPops() {
     ${state.views.length ? '<div class="hint">PDF › Saved views: mỗi góc một trang.</div>' : ''}`;
   else pop.innerHTML = state.notes.length ? state.notes.map((n, i) => `<div class="li"><span class="mono">${i + 1}</span><label class="nt"><input data-nt="${n.id}" value="${esc(n.text)}" placeholder="Ghi chú" aria-label="Ghi chú ${i + 1}"></label><button class="btn sm ic" data-ntgo="${n.id}" title="Xem" aria-label="Xem">◎</button><button class="btn sm ic" data-ntdel="${n.id}" title="Xoá" aria-label="Xoá">✕</button></div>`).join('')
     : '<div class="hint">Chuột phải vào item › + Note, hoặc phím N.</div>';
-  const r = $(bs).getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
-  pop.style.left = Math.max(8, Math.min(r.right + 12, innerWidth - w - 8)) + 'px'; pop.style.top = Math.max(8, Math.min(r.top, innerHeight - h - 8)) + 'px';
+  placePop($(bs), pop);
   if (popFocus) { const el = pop.querySelector(`[data-nt="${popFocus}"]`); popFocus = null; if (el) el.focus(); }
 }
 $('#btnViews').addEventListener('click', () => openPop('views'));
@@ -1815,6 +1942,7 @@ $('#btnRedo').addEventListener('click', () => histGo(1));
 function syncOpts() {
   document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeSet === PREF.theme)));
   $('#unitSel').value = PREF.unit;
+  document.querySelectorAll('[data-dock]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dock === PREF.dock)));
 }
 document.querySelectorAll('[data-theme-set]').forEach(b => b.addEventListener('click', () => {
   PREF.theme = b.dataset.themeSet; savePref(); syncOpts();
@@ -1823,8 +1951,63 @@ document.querySelectorAll('[data-theme-set]').forEach(b => b.addEventListener('c
 }));
 $('#unitSel').addEventListener('change', e => { PREF.unit = e.target.value; savePref(); rebuildScene(); renderRight(); measureHint(); });
 syncOpts();
+/* ---------- Thanh công cụ: kéo bằng tay nắm, thả gần cạnh nào thì dính cạnh đó ---------- */
+const isMobile = () => matchMedia('(max-width: 900px)').matches;
+const curDock = () => isMobile() ? 'bottom' : PREF.dock;
+function placePop(btn, pop) {
+  const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, d = curDock();
+  const x = d === 'right' ? r.left - w - 12 : d === 'left' ? r.right + 12 : r.left;
+  const y = d === 'top' ? r.bottom + 8 : d === 'bottom' ? r.top - h - 8 : r.top;
+  pop.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; pop.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
+}
+function setDock(d) {
+  PREF.dock = d; savePref(); document.documentElement.dataset.dock = d; syncOpts();
+  const op = $('#optPop'); if (!op.hidden) requestAnimationFrame(() => placePop($('#btnOpt'), op));
+  $('#visPop').hidden = true; if (popOpen) openPop(popOpen);
+}
+document.querySelectorAll('[data-dock]').forEach(b => b.addEventListener('click', () => setDock(b.dataset.dock)));
+new ResizeObserver(() => { const t = $('#tools'), rs = document.documentElement.style; rs.setProperty('--tbw', t.offsetWidth + 'px'); rs.setProperty('--tbh', t.offsetHeight + 'px'); }).observe($('#tools'));
+const dockEdge = (x, y) => { const W = innerWidth, H = innerHeight, c = { left: x / W, right: (W - x) / W, top: y / H, bottom: (H - y) / H }; return Object.keys(c).reduce((a, b) => c[b] < c[a] ? b : a); };
+function dockZoneRect(d) {
+  const W = innerWidth, H = innerHeight;
+  return d === 'left' ? [8, 48, 132, H - 104] : d === 'right' ? [W - 140, 48, 132, H - 104] : d === 'top' ? [8, 40, W - 16, 64] : [8, H - 76, W - 16, 68];
+}
+$('#tbGrip').addEventListener('pointerdown', e => {
+  if (isMobile() || e.button !== 0) return;
+  e.preventDefault(); const g = e.currentTarget, t = $('#tools'), z = $('#dockZone'); g.setPointerCapture(e.pointerId);
+  let tgt = PREF.dock; t.classList.add('dragging');
+  const show = d => { const [l, tp, w, h] = dockZoneRect(d); Object.assign(z.style, { left: l + 'px', top: tp + 'px', width: w + 'px', height: h + 'px' }); z.hidden = false; };
+  const mv = ev => { tgt = dockEdge(ev.clientX, ev.clientY); show(tgt); };
+  const up = () => { g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); t.classList.remove('dragging'); z.hidden = true; if (tgt !== PREF.dock) setDock(tgt); };
+  g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+});
+/* ---------- Kéo mép ngăn trái / phải để chỉnh rộng, cao (lưu theo máy; nhấp đúp mép: về mặc định) ---------- */
+const dwKey = d => (isMobile() ? 'm' : '') + (d.id === 'left' ? (d.classList.contains('wide') ? 'lw' : 'l') : 'r');
+function applyDW(d) {
+  if (d.classList.contains('float')) return;
+  const v = PREF.dw[dwKey(d)] || {}, m = isMobile();
+  d.style.width = v.w && !m ? v.w + 'px' : ''; d.style.height = v.h ? v.h + 'px' : ''; d.style.bottom = v.h && !m ? 'auto' : '';
+}
+document.querySelectorAll('.drawer .rz').forEach(h => {
+  const d = h.closest('.drawer'), ax = h.dataset.rz;
+  h.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return; e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('on');
+    const r = d.getBoundingClientRect(), sx = e.clientX, sy = e.clientY, m = isMobile(), k = dwKey(d), v = PREF.dw[k] = PREF.dw[k] || {};
+    const mv = ev => {
+      if (ax === 'x') { v.w = Math.round(clamp(r.width + (d.id === 'left' ? 1 : -1) * (ev.clientX - sx), 260, innerWidth - 32)); }
+      else { v.h = Math.round(clamp(r.height + (m ? -1 : 1) * (ev.clientY - sy), 160, m ? innerHeight - 110 : innerHeight - r.top - 12)); }
+      applyDW(d);
+    };
+    const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); h.classList.remove('on'); savePref(); };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  });
+  h.addEventListener('dblclick', () => { const v = PREF.dw[dwKey(d)]; if (v) delete v[ax === 'x' ? 'w' : 'h']; savePref(); applyDW(d); });
+});
+$('#btnDwReset').addEventListener('click', () => { PREF.dw = {}; savePref(); ['#left', '#right'].forEach(q => applyDW($(q))); toast('Đã trả ngăn về cỡ mặc định'); });
+$('#btnKeys').addEventListener('click', () => { closeDockPops(); openKeys(); });
+matchMedia('(max-width: 900px)').addEventListener?.('change', () => ['#left', '#right'].forEach(q => applyDW($(q))));
 /* ---------- Ngăn trượt nổi: kéo đi bằng thanh tiêu đề, kéo góc để đổi cỡ ---------- */
-function unfloat(d) { d.classList.remove('float'); ['left', 'top', 'width', 'height', 'right'].forEach(k => { d.style[k] = ''; }); d.querySelector('[data-float]')?.setAttribute('aria-pressed', 'false'); }
+function unfloat(d) { d.classList.remove('float'); ['left', 'top', 'width', 'height', 'right', 'bottom'].forEach(k => { d.style[k] = ''; }); d.querySelector('[data-float]')?.setAttribute('aria-pressed', 'false'); applyDW(d); }
 document.querySelectorAll('[data-float]').forEach(b => b.addEventListener('click', () => {
   const d = b.closest('.drawer');
   if (d.classList.contains('float')) { unfloat(d); return; }
@@ -2095,6 +2278,7 @@ function renderLeft() {
   if (ui.full && $('#left').classList.contains('float')) unfloat($('#left'));
   $('#btnFull').setAttribute('aria-pressed', String(!!ui.full)); $('#btnFull').textContent = ui.full ? '⤡' : '⤢'; $('#btnFull').title = ui.full ? 'Thu nhỏ' : 'Toàn màn hình';
   document.querySelectorAll('#ltabs [data-ltab]').forEach(b => b.setAttribute('aria-selected', String(open && b.dataset.ltab === t)));
+  applyDW($('#left'));
   if (!open) return;
   left.innerHTML = t === 'venue' ? venueHTML() : t === 'khung' ? khungHTML() : t === 'tb' ? tbHTML() : libHTML();
   // khung khoá: không cho sửa vị trí và góc xoay
@@ -2718,17 +2902,25 @@ function copyText(text, msg) {
   try { navigator.clipboard.writeText(text).then(() => toast(msg), () => fallbackCopy(text)); } catch (e) { fallbackCopy(text); }
 }
 function fallbackCopy(text) { openModal('Sao chép', `<div class="hint">Trình duyệt chặn sao chép tự động. Nội dung đã được chọn sẵn, bấm Ctrl/Cmd + C.</div><textarea id="cpBox">${esc(text)}</textarea>`); $('#cpBox').select(); }
+const projectJSON = () => JSON.stringify({ name: state.name, venue: state.venue, lib: state.lib, structs: state.structs, notes: state.notes, views: state.views }, null, 1);
+// nạp dự án từ chuỗi JSON; trả về false nếu không hợp lệ
+function loadProject(txt) {
+  try { const o = JSON.parse(txt); if (!o.venue || !o.structs) throw 0; state.name = o.name || state.name; state.venue = o.venue; state.structs = o.structs; state.notes = o.notes || []; state.views = o.views || []; if (o.lib?.systems) state.lib = o.lib; state.sel = { sid: o.structs[0]?.id, bi: 0, x: 1 }; $('#modal').hidden = true; schedule(true, true); setView(curView); toast('Đã nạp dự án'); return true; }
+  catch (e) { return false; }
+}
+$('#fileOpen').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (!loadProject(await f.text())) toast(`${f.name}: JSON không hợp lệ hoặc thiếu venue / structs.`);
+});
 $('#btnExport').onclick = () => {
   openModal('Dự án (JSON)', `<div class="hint">Lưu để mở lại, hoặc dán JSON rồi bấm Nạp.</div>
-    <textarea id="jsonBox" spellcheck="false">${esc(JSON.stringify({ name: state.name, venue: state.venue, lib: state.lib, structs: state.structs, notes: state.notes, views: state.views }, null, 1))}</textarea>
-    <div class="row"><button class="btn primary" id="btnJsonDl">Tải file .json</button><button class="btn" id="btnSample">Nạp ví dụ</button><button class="btn" id="btnCopyJson">Sao chép</button><button class="btn" id="btnLoadJson">Nạp JSON này</button></div><div class="hint" id="jsonMsg"></div>`);
+    <textarea id="jsonBox" spellcheck="false">${esc(projectJSON())}</textarea>
+    <div class="row"><button class="btn primary" id="btnJsonDl">Tải file .json <kbd>${esc(keyLbl('save'))}</kbd></button><button class="btn" id="btnJsonOpen">Mở file .json <kbd>${esc(keyLbl('open'))}</kbd></button><button class="btn" id="btnSample">Nạp ví dụ</button><button class="btn" id="btnCopyJson">Sao chép</button><button class="btn" id="btnLoadJson">Nạp JSON này</button></div><div class="hint" id="jsonMsg"></div>`);
   $('#btnSample').onclick = e => loadSample(e.target);
   $('#btnJsonDl').onclick = () => saveFile(`${fileBase()}.json`, $('#jsonBox').value);
+  $('#btnJsonOpen').onclick = () => $('#fileOpen').click();
   $('#btnCopyJson').onclick = () => copyText($('#jsonBox').value, 'Đã sao chép');
-  $('#btnLoadJson').onclick = () => {
-    try { const o = JSON.parse($('#jsonBox').value); if (!o.venue || !o.structs) throw 0; state.name = o.name || state.name; state.venue = o.venue; state.structs = o.structs; state.notes = o.notes || []; state.views = o.views || []; if (o.lib?.systems) state.lib = o.lib; state.sel = { sid: o.structs[0]?.id, bi: 0, x: 1 }; $('#modal').hidden = true; schedule(true, true); setView(curView); toast('Đã nạp dự án'); }
-    catch (e) { $('#jsonMsg').textContent = 'JSON không hợp lệ hoặc thiếu venue / structs.'; }
-  };
+  $('#btnLoadJson').onclick = () => { if (!loadProject($('#jsonBox').value)) $('#jsonMsg').textContent = 'JSON không hợp lệ hoặc thiếu venue / structs.'; };
 };
 $('#btnClose').onclick = () => { $('#modal').hidden = true; };
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') $('#modal').hidden = true; });
@@ -2740,15 +2932,21 @@ function renderVis() {
   $('#visPop').innerHTML = Object.keys(VIS_DEF).map(k => `<label class="check"><input type="checkbox" data-vis="${k}" ${VIS[k] ? 'checked' : ''}> ${VIS_LBL[k]}</label>`).join('');
 }
 $('#btnVis').addEventListener('click', () => { const p = $('#visPop'); p.hidden = !p.hidden;
-  if (!p.hidden) { const r = $('#btnVis').getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight; p.style.left = Math.max(8, Math.min(r.right + 12, innerWidth - w - 8)) + 'px'; p.style.top = Math.max(8, Math.min(r.top, innerHeight - h - 8)) + 'px'; }
+  if (!p.hidden) placePop($('#btnVis'), p);
   $('#btnVis').setAttribute('aria-expanded', String(!p.hidden)); $('#btnVis').setAttribute('aria-pressed', String(!p.hidden)); });
+$('#btnOpt').addEventListener('click', () => { const p = $('#optPop'); p.hidden = !p.hidden; if (!p.hidden) { syncOpts(); placePop($('#btnOpt'), p); }
+  $('#btnOpt').setAttribute('aria-expanded', String(!p.hidden)); $('#btnOpt').setAttribute('aria-pressed', String(!p.hidden)); });
 $('#visPop').addEventListener('change', e => { const k = e.target.dataset.vis; if (!k) return; VIS[k] = e.target.checked; saveVis(); rebuildScene(); });
-document.addEventListener('click', e => { if (!e.target.closest('.dockwrap')) { $('#visPop').hidden = true; $('#btnVis').setAttribute('aria-pressed', 'false'); $('#btnVis').setAttribute('aria-expanded', 'false'); } });
+function closeDockPops(e) {
+  [['#visPop', '#btnVis'], ['#optPop', '#btnOpt']].forEach(([p, b]) => { if (e && e.target.closest?.(p + ', ' + b)) return; $(p).hidden = true; $(b).setAttribute('aria-pressed', 'false'); $(b).setAttribute('aria-expanded', 'false'); });
+}
+document.addEventListener('click', closeDockPops);
 document.querySelectorAll('#vbar [data-view]').forEach(b => b.addEventListener('click', () => { if (ui.explode) setExplode(false); setView(b.dataset.view); }));
 const themeRefresh = () => { rebuildScene(); renderChart(); };
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', themeRefresh);
 new MutationObserver(themeRefresh).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
+buildKeyMap(); applyDW($('#right'));
 analyze();
 renderLeft(); setRTab(state.ui.rtab || 'tai', !!state.ui.rOpen); renderRight(); updateLiftUI(); renderVis();
 if (initGL()) { rebuildScene(); setView('persp'); }
