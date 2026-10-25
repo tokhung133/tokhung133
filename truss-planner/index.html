@@ -898,7 +898,7 @@ function warnings() {
       if (br.maxU > 1) out.push({ lv: 'crit', t: `${lb}: quá tải ${fmt(br.maxU * 100)}% tại x = ${fmt(br.at, 2)} m. Đổi hệ truss lớn hơn, thêm điểm treo hoặc dời tải về gần gối.` });
       else if (br.maxU > 0.75) out.push({ lv: 'warn', t: `${lb}: sát tải ${fmt(br.maxU * 100)}% tại x = ${fmt(br.at, 2)} m.` });
       if (br.dmax > br.dlim) out.push({ lv: 'warn', t: `${lb}: võng ${fmt(br.dmax * 1000)} mm, vượt giới hạn L/${V.defl} = ${fmt(br.dlim * 1000)} mm.` });
-      if (br.bm.rest > 0.01) out.push({ lv: 'warn', t: `${lb}: không ghép tròn bằng đoạn trong kho, hụt ${fmt(br.bm.rest * 100)} cm. Bấm "Làm tròn theo kho".` });
+      if (br.bm.rest > 0.01) { const step = Math.min(...LIB().stock), lo = br.bm.L - br.bm.rest, hi = lo + step; out.push({ lv: 'crit', t: `${lb}: hở ${fmt(br.bm.rest * 100)} cm vì các đoạn trong kho không lấp kín. Chỉnh kích thước thành ${fmt(lo, 2)} m hoặc ${fmt(hi, 2)} m (bấm "Làm tròn theo kho"), thêm đoạn ngắn đúng ${fmt(br.bm.rest * 100)} cm vào kho, hoặc bật gối cho mặt này để truss gác lên không cần khớp.` }); }
     });
     g.risers.forEach((r, ri) => { if (ri === 0 && r.rest > 0.01) out.push({ lv: 'warn', t: `${nm}: khúc gối ${fmt(st.riser, 2)} m không ghép tròn bằng đoạn trong kho (hụt ${fmt(r.rest * 100)} cm).` }); });
     g.beams.forEach(bm => { if (!bm.fits) out.push({ lv: 'crit', t: `${nm} · ${bm.label}: ${bm.sys.model} không gắn thẳng vào ${st.kind === 'grid' ? 'lồng' : 'cube'} ${g.sys.model} (khác cỡ). Bật gối cho mặt này hoặc chọn cùng cỡ.` }); });
@@ -1226,6 +1226,12 @@ function rebuildScene() {
       if (p.chain) { const ln = mk([0, 0, 0, 0, 1, 0], V.ceiling ? col('--gear') : col('--crit'), 0.9); ln.userData.part = p; world.add(ln); chainObjs.push(ln); }
     });
     g.beams.forEach((bm, bi) => {
+      if (bm.rest > 0.01) {
+        // khe hụt: các đoạn trong kho không lấp kín, tô đỏ để thấy ngay
+        const gx = bm.c1 - bm.rest / 2, gp = new THREE.Mesh(new THREE.BoxGeometry(bm.rest, bm.P.d, bm.P.w), new THREE.MeshBasicMaterial({ color: col('--crit'), transparent: true, opacity: 0.55, depthWrite: false }));
+        gp.position.set(bm.o.x + bm.a.x * gx, bm.yc, bm.o.z + bm.a.z * gx); gp.rotation.y = -Math.atan2(bm.a.z, bm.a.x); world.add(gp);
+        const gl = label(`hở ${fmt(bm.rest * 100)} cm`, { scale: 0.4, fg: '#fff', bg: css('--crit') }); gl.position.set(gp.position.x, bm.yc + bm.P.d / 2 + 0.35, gp.position.z); world.add(gl);
+      }
       const pk = new THREE.Mesh(new THREE.BoxGeometry(bm.L, bm.P.d * 1.6 + 0.2, bm.P.d * 1.6 + 0.2), new THREE.MeshBasicMaterial({ visible: false }));
       pk.userData = { sid: g.st.id, bi, base: new THREE.Vector3(bm.o.x + bm.a.x * bm.L / 2, bm.yc, bm.o.z + bm.a.z * bm.L / 2), drop: g.drop };
       pk.rotation.y = -Math.atan2(bm.a.z, bm.a.x); world.add(pk); picks.push(pk);
