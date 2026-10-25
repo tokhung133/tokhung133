@@ -15,6 +15,8 @@
   --accent: #0D6A83;
   --accent-ink: #FFFFFF;
   --steel: #7D8B94;
+  --alu: #A9B4BB;
+  --dark: #34404A;
   --stage: #B9C3C9;
   --floor: #DCE2E6;
   --ok: #2E8B4F;
@@ -31,14 +33,14 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0E1316; --panel: #151C20; --panel-2: #1B242A; --ink: #E2E9ED; --muted: #8D9BA4;
-    --line: #27333B; --accent: #4CB2CE; --accent-ink: #0B1215; --steel: #8A99A3; --stage: #2E3940; --floor: #1A2227;
+    --line: #27333B; --accent: #4CB2CE; --accent-ink: #0B1215; --steel: #8A99A3; --alu: #9AA7AF; --dark: #4A5863; --stage: #2E3940; --floor: #1A2227;
     --ok: #4CB774; --warn: #E2AB2E; --crit: #EE6A57; --ok-bg: #173123; --warn-bg: #352A0E; --crit-bg: #3A1A16;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0E1316; --panel: #151C20; --panel-2: #1B242A; --ink: #E2E9ED; --muted: #8D9BA4;
-  --line: #27333B; --accent: #4CB2CE; --accent-ink: #0B1215; --steel: #8A99A3; --stage: #2E3940; --floor: #1A2227;
+  --line: #27333B; --accent: #4CB2CE; --accent-ink: #0B1215; --steel: #8A99A3; --alu: #9AA7AF; --dark: #4A5863; --stage: #2E3940; --floor: #1A2227;
   --ok: #4CB774; --warn: #E2AB2E; --crit: #EE6A57; --ok-bg: #173123; --warn-bg: #352A0E; --crit-bg: #3A1A16;
   color-scheme: dark;
 }
@@ -59,32 +61,23 @@ button, input, select, textarea { font: inherit; color: inherit; }
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
-header.top {
-  grid-column: 1 / -1;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
-}
-.brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+header.top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; flex-wrap: wrap; }
 .brand h1 { margin: 0; font-family: var(--f-display); font-weight: 700; font-size: 24px; letter-spacing: .01em; text-wrap: balance; }
 .brand span { color: var(--muted); font-size: 12px; }
 .top .spacer { flex: 1; }
 .disclaimer { font-size: 11.5px; color: var(--muted); max-width: 520px; }
-.btn {
-  border: 1px solid var(--line); background: var(--panel); border-radius: var(--r);
-  padding: 6px 10px; cursor: pointer; font-size: 12.5px; font-weight: 500; white-space: nowrap;
-}
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 10px; cursor: pointer; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
 .btn:hover { border-color: var(--accent); }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .btn.danger { color: var(--crit); }
 .btn.sm { padding: 3px 8px; font-size: 12px; }
+.btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); min-height: 0; display: flex; flex-direction: column; min-width: 0; }
 .tabs { display: flex; border-bottom: 1px solid var(--line); flex-shrink: 0; }
-.tabs button {
-  flex: 1; border: 0; background: none; padding: 9px 4px 8px; cursor: pointer;
-  font-family: var(--f-display); font-weight: 600; font-size: 14px; letter-spacing: .03em; text-transform: uppercase; color: var(--muted);
-  border-bottom: 2px solid transparent; margin-bottom: -1px;
-}
+.tabs button { flex: 1; border: 0; background: none; padding: 9px 4px 8px; cursor: pointer; font-family: var(--f-display); font-weight: 600; font-size: 14px; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
 .scroll { overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1; }
 
@@ -95,9 +88,7 @@ h3 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 15px
 .fields .wide { grid-column: 1 / -1; }
 .f { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .f label { font-size: 11px; color: var(--muted); }
-.f input, .f select, .f textarea {
-  width: 100%; min-width: 0; border: 1px solid var(--line); background: var(--panel-2); border-radius: 4px; padding: 5px 7px; font-size: 12.5px;
-}
+.f input, .f select, .f textarea { width: 100%; min-width: 0; border: 1px solid var(--line); background: var(--panel-2); border-radius: 4px; padding: 5px 7px; font-size: 12.5px; }
 .f input[type="number"] { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
 .f .unit { font-size: 10.5px; color: var(--muted); }
 .check { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
@@ -118,16 +109,19 @@ h3 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 15px
 
 .viewport { position: relative; border-radius: var(--r); overflow: hidden; border: 1px solid var(--line); background: var(--floor); min-height: 320px; }
 .viewport canvas { display: block; width: 100%; height: 100%; }
-.vbar { position: absolute; top: 10px; left: 10px; display: flex; gap: 4px; flex-wrap: wrap; }
-.vbar .btn { background: color-mix(in srgb, var(--panel) 88%, transparent); }
-.vbar .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.vbar { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 4px; flex-wrap: wrap; align-items: center; pointer-events: none; }
+.vbar > * { pointer-events: auto; }
+.vbar .btn { background: color-mix(in srgb, var(--panel) 90%, transparent); }
+.vbar .sep { width: 8px; }
+.liftbox { display: flex; align-items: center; gap: 6px; background: color-mix(in srgb, var(--panel) 90%, transparent); border: 1px solid var(--line); border-radius: var(--r); padding: 2px 8px; font-size: 12px; }
+.liftbox input { width: 110px; accent-color: var(--accent); }
 .legend { position: absolute; left: 10px; bottom: 10px; background: color-mix(in srgb, var(--panel) 90%, transparent); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 9px; font-size: 11px; display: flex; flex-direction: column; gap: 4px; }
 .legend .bar { width: 160px; height: 8px; border-radius: 2px; background: linear-gradient(90deg, var(--ok) 0%, var(--ok) 45%, var(--warn) 75%, var(--crit) 100%); }
 .legend .ticks { display: flex; justify-content: space-between; font-family: var(--f-mono); color: var(--muted); }
-.vhint { position: absolute; right: 10px; bottom: 10px; font-size: 11px; color: var(--muted); background: color-mix(in srgb, var(--panel) 85%, transparent); padding: 3px 7px; border-radius: 4px; }
+.vhint { position: absolute; right: 10px; bottom: 10px; font-size: 11px; color: var(--muted); background: color-mix(in srgb, var(--panel) 85%, transparent); padding: 3px 7px; border-radius: 4px; max-width: 50%; }
 .glfail { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: var(--muted); }
 
-.beamrow { display: grid; grid-template-columns: minmax(0, 1fr) 110px 52px; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 4px; cursor: pointer; }
+.beamrow { display: grid; grid-template-columns: minmax(0, 1fr) 100px 52px; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 4px; cursor: pointer; }
 .beamrow:hover { background: var(--panel-2); }
 .beamrow.sel { background: var(--panel-2); box-shadow: inset 2px 0 0 var(--accent); }
 .beamrow .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -135,6 +129,8 @@ h3 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 15px
 .ubar i { position: absolute; left: 0; top: 0; bottom: 0; }
 .ubar b { position: absolute; top: -1px; bottom: -1px; width: 1px; background: var(--ink); opacity: .5; }
 .grp-t { font-size: 12px; font-weight: 600; margin-top: 4px; display: flex; gap: 8px; align-items: center; }
+.sugg { font-size: 12px; padding: 4px 6px 6px; color: var(--muted); }
+.sugg b { color: var(--ink); font-weight: 600; }
 
 .chartcard { border: 1px solid var(--line); border-radius: var(--r); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 #chart { width: 100%; height: auto; touch-action: none; cursor: crosshair; }
@@ -151,8 +147,10 @@ th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line
 th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
 td.n, th.n { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 tr.gh td { background: var(--panel-2); font-weight: 600; font-family: var(--f-display); font-size: 13px; letter-spacing: .02em; }
-.lib input { width: 64px; border: 1px solid var(--line); background: var(--panel-2); border-radius: 3px; padding: 2px 4px; font-family: var(--f-mono); font-size: 11.5px; }
+.lib input, .lib select { width: 64px; border: 1px solid var(--line); background: var(--panel-2); border-radius: 3px; padding: 2px 4px; font-family: var(--f-mono); font-size: 11.5px; }
 .lib input.w { width: 150px; font-family: var(--f-body); }
+.lib select { width: auto; font-family: var(--f-body); }
+.src { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 
 .warn-item { display: flex; gap: 8px; padding: 7px 9px; border-radius: 4px; border-left: 3px solid; }
 .warn-item.crit { background: var(--crit-bg); border-color: var(--crit); }
@@ -160,25 +158,27 @@ tr.gh td { background: var(--panel-2); font-weight: 600; font-family: var(--f-di
 .warn-item.info { background: var(--panel-2); border-color: var(--steel); }
 ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
 .totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.totals div { background: var(--panel-2); border-radius: 4px; padding: 7px 9px; display: flex; flex-direction: column; }
+.totals div { background: var(--panel-2); border-radius: 4px; padding: 7px 9px; display: flex; flex-direction: column; min-width: 0; }
 .totals .v { font-family: var(--f-mono); font-size: 15px; font-variant-numeric: tabular-nums; }
 
 .modal { position: fixed; inset: 0; background: color-mix(in srgb, var(--ink) 40%, transparent); display: grid; place-items: center; padding: 20px max(16px, env(safe-area-inset-right, 0px)) 20px max(16px, env(safe-area-inset-left, 0px)); z-index: 20; }
-.modal .box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); width: min(640px, 100%); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-.modal textarea { width: 100%; height: 260px; font-family: var(--f-mono); font-size: 11.5px; border: 1px solid var(--line); background: var(--panel-2); border-radius: 4px; padding: 8px; }
-.toast { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 7px 14px; border-radius: 99px; font-size: 12.5px; z-index: 30; }
+.modal .box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); width: min(680px, 100%); max-height: 90vh; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.modal textarea { width: 100%; height: 220px; font-family: var(--f-mono); font-size: 11.5px; border: 1px solid var(--line); background: var(--panel-2); border-radius: 4px; padding: 8px; }
+#mBody { display: flex; flex-direction: column; gap: 10px; }
+.toast { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 7px 14px; border-radius: 99px; font-size: 12.5px; z-index: 30; max-width: calc(100% - 32px); }
 
 @media (max-width: 1100px) {
   html, body { height: auto; }
   .app { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
-  .viewport { height: 62vh; order: -1; }
+  .viewport { height: 64vh; order: -1; }
   header.top { order: -2; }
-  .panel { max-height: none; }
   .scroll { overflow: visible; }
+  .vhint { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -188,12 +188,13 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
 
 <div class="app">
   <header class="top">
-    <div class="brand"><h1>Truss Rigging Planner</h1><span>bàn dựng khung · tải trọng · bóc item</span></div>
-    <div class="disclaimer">Ước tính sơ bộ để lên phương án và bóc hàng. Số khả năng chịu tải được suy ra từ hình học ống và vật liệu, không thay thế bảng tải nhà sản xuất và tính toán của kỹ sư kết cấu / rigger có chứng chỉ.</div>
+    <div class="brand"><h1>Truss Rigging Planner</h1><span>dựng khung · tải trọng · bung item · xuất SketchUp</span></div>
+    <div class="disclaimer">Ước tính sơ bộ để lên phương án và bóc hàng. Khả năng chịu tải suy ra từ hình học ống và vật liệu; khối lượng phụ kiện là số ước tính. Không thay thế bảng tải nhà sản xuất và tính toán của kỹ sư kết cấu / rigger có chứng chỉ.</div>
     <div class="spacer"></div>
     <div class="row">
       <button class="btn" id="btnSample">Nạp ví dụ</button>
-      <button class="btn" id="btnExport">Xuất / Nhập dự án</button>
+      <button class="btn" id="btnExport">Dự án (JSON)</button>
+      <button class="btn primary" id="btnSkp">Xuất SketchUp</button>
     </div>
   </header>
 
@@ -210,16 +211,19 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
   <main class="viewport" id="vp">
     <div class="vbar" id="vbar">
       <button class="btn sm" data-view="persp" aria-pressed="true">3D</button>
-      <button class="btn sm" data-view="top">Mặt bằng</button>
-      <button class="btn sm" data-view="front">Mặt đứng</button>
-      <button class="btn sm" data-view="side">Mặt bên</button>
+      <button class="btn sm" data-view="top" aria-pressed="false">Mặt bằng</button>
+      <button class="btn sm" data-view="front" aria-pressed="false">Mặt đứng</button>
+      <button class="btn sm" data-view="side" aria-pressed="false">Mặt bên</button>
+      <span class="sep"></span>
+      <button class="btn sm" id="btnExplode" aria-pressed="false">Bung item</button>
+      <label class="liftbox" id="liftBox" hidden>Nâng grid <input type="range" id="liftSlider" min="0" max="1" step="0.01" value="1"><span id="liftVal" class="mono"></span></label>
     </div>
-    <div class="legend">
+    <div class="legend" id="legend">
       <span class="lbl">Tận dụng khả năng chịu tải</span>
       <div class="bar"></div>
       <div class="ticks"><span>0%</span><span>75%</span><span>100%+</span></div>
     </div>
-    <div class="vhint">Bấm vào truss để đọc tải tại điểm · kéo để xoay</div>
+    <div class="vhint" id="vhint">Bấm vào truss để đọc tải tại điểm · kéo để xoay · lăn để zoom</div>
   </main>
 
   <aside class="panel" id="right">
@@ -245,134 +249,116 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
 
 <div class="modal" id="modal" hidden>
   <div class="box">
-    <h3>Xuất / nhập dự án (JSON)</h3>
-    <div class="hint">Sao chép đoạn dưới để lưu, hoặc dán JSON của dự án khác vào rồi bấm Nạp.</div>
-    <textarea id="jsonBox" spellcheck="false"></textarea>
-    <div class="row">
-      <button class="btn primary" id="btnCopyJson">Sao chép</button>
-      <button class="btn" id="btnLoadJson">Nạp JSON này</button>
-      <div class="spacer" style="flex:1"></div>
-      <button class="btn" id="btnClose">Đóng</button>
-    </div>
-    <div class="hint" id="jsonMsg"></div>
+    <div class="row" style="justify-content:space-between"><h3 id="mTitle">Dự án</h3><button class="btn sm" id="btnClose">Đóng</button></div>
+    <div id="mBody"></div>
   </div>
 </div>
 
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const G = 9.81;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = (v, d = 0) => Number.isFinite(v) ? v.toLocaleString('vi-VN', { maximumFractionDigits: d, minimumFractionDigits: d }) : '—';
+const fmtL = v => fmt(v, Math.abs(v * 10 - Math.round(v * 10)) < 1e-6 ? (Math.abs(v - Math.round(v)) < 1e-6 ? 0 : 1) : 2);
 const uid = () => Math.random().toString(36).slice(2, 8);
 const clone = o => JSON.parse(JSON.stringify(o));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ascii = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/×/g, 'x');
 
-/* ---------- Thư viện mặc định (giá trị tham khảo — thay bằng số đo/bảng NSX thật) ---------- */
+/* ---------- Thư viện mặc định. Số kg phụ kiện là ước tính: cân hàng thật trong kho rồi sửa ở tab Thư viện ---------- */
 const DEF_LIB = {
   materials: {
     alu: { name: 'Nhôm EN AW-6082 T6', E: 70000, rho: 2700, fy: 250, haz: 0.5, gamma: 1.5 },
-    steel: { name: 'Thép Q235 / SS400 (truss sắt)', E: 210000, rho: 7850, fy: 235, haz: 1.0, gamma: 1.5 }
+    steel: { name: 'Thép Q235 / SS400', E: 210000, rho: 7850, fy: 235, haz: 1.0, gamma: 1.5 }
   },
-  profiles: {
-    lad290: { name: 'Thang 2 ống 290 (kiểu F32)', shape: 'lad', depth: 290, cd: 50, ct: 2, dd: 20, dt: 2, mat: 'alu' },
-    tri290: { name: 'Tam giác 290 (kiểu F33)', shape: 'tri', depth: 290, cd: 50, ct: 2, dd: 20, dt: 2, mat: 'alu' },
-    sq290: { name: 'Vuông 290 (kiểu F34 / H30V)', shape: 'sq', depth: 290, cd: 50, ct: 2, dd: 20, dt: 2, mat: 'alu' },
-    sq400: { name: 'Vuông 400 (kiểu F44 / H40V)', shape: 'sq', depth: 400, cd: 50, ct: 2, dd: 25, dt: 2, mat: 'alu' },
-    sq520: { name: 'Vuông 520 heavy (kiểu F54)', shape: 'sq', depth: 520, cd: 50, ct: 3, dd: 30, dt: 2, mat: 'alu' },
-    st300: { name: 'Sắt vuông 300 (hàng VN)', shape: 'sq', depth: 300, cd: 42, ct: 2, dd: 21, dt: 1.6, mat: 'steel' },
-    st400: { name: 'Sắt vuông 400 (hàng VN)', shape: 'sq', depth: 400, cd: 48, ct: 2, dd: 21, dt: 1.6, mat: 'steel' }
+  systems: {
+    a30: { name: 'Truss nhôm 30×30', short: '30×30', shape: 'sq', depth: 290, cd: 50, ct: 2, dd: 20, dt: 2, mat: 'alu', kCube: 6, kSleeve: 22, kBase: 18, kTop: 12 },
+    a40: { name: 'Truss nhôm 40×40', short: '40×40', shape: 'sq', depth: 400, cd: 50, ct: 2, dd: 25, dt: 2, mat: 'alu', kCube: 9, kSleeve: 30, kBase: 22, kTop: 16 },
+    a52: { name: 'Truss nhôm 52×52 (heavy)', short: '52×52', shape: 'sq', depth: 520, cd: 50, ct: 3, dd: 30, dt: 2, mat: 'alu', kCube: 14, kSleeve: 40, kBase: 28, kTop: 22 },
+    t30: { name: 'Truss nhôm tam giác 30', short: 'tam giác 30', shape: 'tri', depth: 290, cd: 50, ct: 2, dd: 20, dt: 2, mat: 'alu', kCube: 5, kSleeve: 20, kBase: 15, kTop: 10 },
+    l30: { name: 'Truss nhôm thang 30', short: 'thang 30', shape: 'lad', depth: 290, cd: 50, ct: 2, dd: 20, dt: 2, mat: 'alu', kCube: 4, kSleeve: 18, kBase: 14, kTop: 8 },
+    s30: { name: 'Truss sắt 30×30', short: 'sắt 30×30', shape: 'sq', depth: 300, cd: 42, ct: 2, dd: 21, dt: 1.6, mat: 'steel', kCube: 14, kSleeve: 35, kBase: 25, kTop: 25 },
+    s40: { name: 'Truss sắt 40×40', short: 'sắt 40×40', shape: 'sq', depth: 400, cd: 48, ct: 2, dd: 21, dt: 1.6, mat: 'steel', kCube: 20, kSleeve: 45, kBase: 30, kTop: 32 }
   },
   conns: {
     conical: { name: 'Khớp côn + chốt côn + R-clip', eff: 1.0, kgChord: 0.30, parts: [['Côn nối (conical coupler)', 1], ['Chốt côn (spigot pin)', 2], ['Chốt an toàn R-clip', 2]] },
     fork: { name: 'Ngàm chạc (fork) + chốt + R-clip', eff: 1.0, kgChord: 0.20, parts: [['Chốt ngàm (fork pin)', 1], ['Chốt an toàn R-clip', 1]] },
     bolt: { name: 'Tai / bích bắt bu lông M12', eff: 0.85, kgChord: 0.25, parts: [['Bu lông M12 cấp 8.8', 1], ['Đai ốc M12', 1], ['Long đền M12', 2]] }
   },
+  hoists: [{ wll: 250, kg: 18 }, { wll: 500, kg: 24 }, { wll: 1000, kg: 35 }, { wll: 2000, kg: 55 }],
+  outr: [1, 1.5, 2, 2.5, 3],
+  outrKgM: 5,
   equip: {
-    mh_beam: { name: 'Moving head Beam', kg: 18, kind: 'point', clamps: 2, cat: 'light' },
-    mh_spot: { name: 'Moving head Spot / Profile', kg: 30, kind: 'point', clamps: 2, cat: 'light' },
-    par: { name: 'Par LED', kg: 5, kind: 'point', clamps: 1, cat: 'light' },
-    blinder: { name: 'Blinder 4 mắt', kg: 8, kind: 'point', clamps: 2, cat: 'light' },
-    strobe: { name: 'Strobe / Wash bar', kg: 10, kind: 'point', clamps: 2, cat: 'light' },
-    la_box: { name: 'Loa line array (1 thùng)', kg: 40, kind: 'point', clamps: 0, cat: 'audio' },
-    la_frame: { name: 'Khung treo loa (bumper)', kg: 25, kind: 'point', clamps: 0, cat: 'audio' },
-    led: { name: 'Màn LED cabinet 500×500', kg: 30, kind: 'area', clamps: 0, cat: 'led' },
-    cable: { name: 'Cáp nguồn + tín hiệu đi trên truss', kg: 2, kind: 'line', clamps: 0, cat: 'cable' }
+    mh_beam: { name: 'Moving head Beam (chung)', kg: 18, kind: 'point', clamps: 2, cat: 'light', src: 'mẫu' },
+    mh_spot: { name: 'Moving head Spot / Profile (chung)', kg: 30, kind: 'point', clamps: 2, cat: 'light', src: 'mẫu' },
+    par: { name: 'Par LED (chung)', kg: 5, kind: 'point', clamps: 1, cat: 'light', src: 'mẫu' },
+    blinder: { name: 'Blinder 4 mắt (chung)', kg: 8, kind: 'point', clamps: 2, cat: 'light', src: 'mẫu' },
+    strobe: { name: 'Strobe / Wash bar (chung)', kg: 10, kind: 'point', clamps: 2, cat: 'light', src: 'mẫu' },
+    la_box: { name: 'Loa line array 1 thùng (chung)', kg: 40, kind: 'point', clamps: 0, cat: 'audio', src: 'mẫu' },
+    la_frame: { name: 'Khung treo loa bumper (chung)', kg: 25, kind: 'point', clamps: 0, cat: 'audio', src: 'mẫu' },
+    led: { name: 'Màn LED cabinet 500×500', kg: 30, kind: 'area', clamps: 0, cat: 'led', src: 'mẫu' },
+    cable: { name: 'Cáp nguồn + tín hiệu trên truss', kg: 2, kind: 'line', clamps: 0, cat: 'cable', src: 'mẫu' }
   },
-  stock: [3, 2.5, 2, 1.5, 1, 0.5],
-  hoistWLL: [250, 500, 1000, 2000]
+  stock: [3, 2.5, 2, 1.5, 1, 0.5]
 };
-const KINDS = { flown: 'Treo motor (flown)', goal: 'Goalpost 2 chân', grid: 'Ground support 4 chân' };
+const KINDS = { flown: 'Thanh treo motor', box: 'Khung vuông treo motor', goal: 'Goalpost 2 chân', grid: 'Ground support 4 chân' };
 
 function sampleProject() {
+  const E = (lib, beam, x, qty = 1, more = {}) => ({ id: uid(), lib, beam, x, qty, ...more });
   return {
-    venue: { W: 24, D: 18, H: 8, ceiling: true, df: 1.2, defl: 200, stage: { w: 12, d: 6, h: 1.2, x: 12, z: 14 } },
+    name: 'Show mẫu',
+    venue: { W: 24, D: 18, H: 8, ceiling: true, df: 1.2, defl: 200, hpct: 5, wind: 0, stage: { w: 12, d: 6, h: 1.2, x: 12, z: 14 } },
     lib: clone(DEF_LIB),
     structs: [
-      {
-        id: uid(), name: 'Grid sân khấu', kind: 'grid', prof: 'sq400', mat: 'alu', conn: 'conical',
-        L: 11.8, W: 7.8, H: 6.5, x: 12, z: 13.5, rot: 0, hoists: 2, inset: 0.5, wll: 1000,
-        eq: [
-          { id: uid(), lib: 'led', beam: 1, x: 3.4, qty: 1, w: 5, h: 3 },
-          ...[1.4, 3.2, 5, 6.8, 8.6, 10.4].map(x => ({ id: uid(), lib: 'mh_spot', beam: 0, x, qty: 1 })),
-          ...[1.5, 4, 6.5].map(x => ({ id: uid(), lib: 'par', beam: 2, x, qty: 2 })),
-          ...[1.5, 4, 6.5].map(x => ({ id: uid(), lib: 'par', beam: 3, x, qty: 2 }))
-        ]
-      },
-      {
-        id: uid(), name: 'Truss treo mặt tiền', kind: 'flown', prof: 'sq290', mat: 'alu', conn: 'conical',
-        L: 14, W: 0, H: 6, x: 12, z: 8.5, rot: 0, hoists: 3, inset: 0.5, wll: 500,
-        eq: [
-          ...[1, 2.7, 4.4, 6.1, 7.9, 9.6, 11.3, 13].map(x => ({ id: uid(), lib: 'mh_beam', beam: 0, x, qty: 1 })),
-          { id: uid(), lib: 'cable', beam: 0, x: 0, qty: 1, len: 14 }
-        ]
-      },
-      {
-        id: uid(), name: 'Goalpost cánh trái', kind: 'goal', prof: 'sq290', mat: 'alu', conn: 'conical',
-        L: 5.58, W: 0, H: 4.79, x: 2.5, z: 8, rot: 90, hoists: 2, inset: 0.5, wll: 500,
-        eq: [
-          ...[0.9, 2.2, 3.4, 4.7].map(x => ({ id: uid(), lib: 'par', beam: 0, x, qty: 1 })),
-          ...[1.6, 4].map(x => ({ id: uid(), lib: 'blinder', beam: 0, x, qty: 1 }))
-        ]
-      }
+      { id: uid(), name: 'Grid sân khấu', kind: 'grid', sys: 'a40', conn: 'conical', L: 11.6, W: 7.6, H: 6, x: 12, z: 13.5, rot: 0, hoists: 2, inset: 0.5, wll: 0,
+        eq: [E('led', 1, 3.3, 1, { w: 5, h: 3 }), ...[1.3, 3.1, 4.9, 6.7, 8.5, 10.3].map(x => E('mh_spot', 0, x)), ...[1.4, 3.8, 6.2].map(x => E('par', 2, x, 2)), ...[1.4, 3.8, 6.2].map(x => E('par', 3, x, 2))] },
+      { id: uid(), name: 'Truss treo mặt tiền', kind: 'flown', sys: 'a30', conn: 'conical', L: 14, W: 0, H: 6, x: 12, z: 8.5, rot: 0, hoists: 3, inset: 0.5, wll: 0,
+        eq: [...[1, 2.7, 4.4, 6.1, 7.9, 9.6, 11.3, 13].map(x => E('mh_beam', 0, x)), E('cable', 0, 0, 1, { len: 14 })] },
+      { id: uid(), name: 'Khung vuông khán giả', kind: 'box', sys: 'a30', conn: 'conical', L: 6.58, W: 4.58, H: 5.5, x: 12, z: 4.2, rot: 0, hoists: 4, inset: 0.5, wll: 0,
+        eq: [...[1.3, 3.3, 5.3].map(x => E('par', 0, x)), ...[1.3, 3.3, 5.3].map(x => E('par', 1, x))] },
+      { id: uid(), name: 'Goalpost cánh trái', kind: 'goal', sys: 'a30', conn: 'conical', L: 5.58, W: 0, H: 4.82, x: 2.5, z: 8, rot: 90, hoists: 2, inset: 0.5, wll: 0,
+        eq: [...[0.9, 2.2, 3.4, 4.7].map(x => E('par', 0, x)), ...[1.6, 4].map(x => E('blinder', 0, x))] }
     ],
     sel: { sid: null, bi: 0, x: 6 },
     ui: { ltab: 'khung', rtab: 'tai' }
   };
 }
 
-const STORE_KEY = 'truss-planner-v1';
+const STORE_KEY = 'truss-planner-v2';
 function loadState() {
-  try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s && s.venue && s.structs && s.lib) return s; } catch (e) {}
+  try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s && s.venue && s.structs && s.lib && s.lib.systems) return s; } catch (e) {}
   return null;
 }
 function saveState() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }
 
 let state = loadState() || sampleProject();
 const LIB = () => state.lib;
+const ui = { explode: false, lift: 1 };
 
 /* ---------- Cơ học: thuộc tính tiết diện ---------- */
-function props(prof, mat) {
-  const ring = (D, t) => Math.PI * (D * D - Math.max(0, D - 2 * t) ** 2) / 4; // mm²
-  const A = ring(prof.cd, prof.ct), Ad = ring(prof.dd, prof.dt);
-  const fd = mat.fy * mat.haz / mat.gamma; // MPa, ứng suất thiết kế
-  const s = Math.max(0.05, (prof.depth - prof.cd) / 1000); // m, khoảng cách tâm ống chủ
-  const chi = 0.85; // giảm do ổn định ống chủ chịu nén giữa 2 nút
+function props(sys, mat) {
+  const ring = (D, t) => Math.PI * (D * D - Math.max(0, D - 2 * t) ** 2) / 4;
+  const A = ring(sys.cd, sys.ct), Ad = ring(sys.dd, sys.dt);
+  const fd = mat.fy * mat.haz / mat.gamma;
+  const s = Math.max(0.05, (sys.depth - sys.cd) / 1000);
+  const chi = 0.85;
   let n, top, bot, lever, I, planes, angF = 1;
-  if (prof.shape === 'sq') { n = 4; top = 2; bot = 2; lever = s; I = 4 * A * (s * 500) ** 2; planes = 2; }
-  else if (prof.shape === 'tri') { n = 3; top = 1; bot = 2; const h = s * 0.866; lever = h; I = (2 / 3) * A * (h * 1000) ** 2; planes = 2; angF = 0.866; }
+  if (sys.shape === 'sq') { n = 4; top = 2; bot = 2; lever = s; I = 4 * A * (s * 500) ** 2; planes = 2; }
+  else if (sys.shape === 'tri') { n = 3; top = 1; bot = 2; const h = s * 0.866; lever = h; I = (2 / 3) * A * (h * 1000) ** 2; planes = 2; angF = 0.866; }
   else { n = 2; top = 1; bot = 1; lever = s; I = 2 * A * (s * 500) ** 2; planes = 1; }
-  const NA = A * fd; // N / ống
+  const NA = A * fd;
   return {
-    A, Ad, fd, s, n, lever, I, d: prof.depth / 1000, r: prof.cd / 2000,
-    Mpos: Math.min(top * NA * chi, bot * NA) * lever / G,   // kg·m, võng xuống (thớ trên nén)
-    Mneg: Math.min(bot * NA * chi, top * NA) * lever / G,   // kg·m, trên gối liên tục
-    Vcap: planes * Ad * fd * 0.707 * 0.6 * angF / G,         // kg, thanh xiên 45°, hệ số ổn định 0.6
-    wkg: n * A * 1e-6 * mat.rho * 1.6,                        // kg/m, ống chủ ×1.6 cho xiên + đầu nối
-    EI: mat.E * I * 1e-6,                                     // N·m²
-    Ncap: n * NA * chi / G                                    // kg, nén dọc trục tháp
+    A, Ad, fd, s, n, lever, I, d: sys.depth / 1000, r: sys.cd / 2000, rd: sys.dd / 2000,
+    Mpos: Math.min(top * NA * chi, bot * NA) * lever / G,
+    Mneg: Math.min(bot * NA * chi, top * NA) * lever / G,
+    Vcap: planes * Ad * fd * 0.707 * 0.6 * angF / G,
+    wkg: n * A * 1e-6 * mat.rho * 1.6,
+    EI: mat.E * I * 1e-6,
+    Ncap: n * NA * chi / G
   };
 }
 
@@ -392,11 +378,9 @@ function solveBeam(L, sups, pts, udls, EI) {
   }
   const P = pts.map(p => ({ i: snap(p.x), kg: p.kg }));
   for (const p of P) F[2 * p.i] += p.kg * G;
-  for (const u of udls) {
-    for (let e = 0; e < n; e++) {
-      const ov = Math.min(u.b, (e + 1) * h) - Math.max(u.a, e * h);
-      if (ov > 0) { const f = u.kg * ov * G / 2; F[2 * e] += f; F[2 * e + 2] += f; }
-    }
+  for (const u of udls) for (let e = 0; e < n; e++) {
+    const ov = Math.min(u.b, (e + 1) * h) - Math.max(u.a, e * h);
+    if (ov > 0) { const f = u.kg * ov * G / 2; F[2 * e] += f; F[2 * e + 2] += f; }
   }
   let maxd = 0; for (let i = 0; i < N; i++) maxd = Math.max(maxd, K[at(i, i)]);
   const pen = maxd * 1e7;
@@ -410,21 +394,14 @@ function solveBeam(L, sups, pts, udls, EI) {
     }
   }
   const X = new Float64Array(N);
-  for (let i = N - 1; i >= 0; i--) {
-    let s = F[i];
-    for (let c = i + 1; c <= Math.min(N - 1, i + b); c++) s -= K[at(i, c)] * X[c];
-    X[i] = s / K[at(i, i)];
-  }
+  for (let i = N - 1; i >= 0; i--) { let s = F[i]; for (let c = i + 1; c <= Math.min(N - 1, i + b); c++) s -= K[at(i, c)] * X[c]; X[i] = s / K[at(i, i)]; }
   const R = S.map(i => ({ x: i * h, kg: pen * X[2 * i] / G }));
   const xs = new Float64Array(n + 1), M = new Float64Array(n + 1), V = new Float64Array(n + 1), v = new Float64Array(n + 1);
   for (let j = 0; j <= n; j++) {
     const x = j * h; let m = 0, vv = 0;
     for (const r of R) if (r.x <= x + 1e-9) { m += r.kg * (x - r.x); vv += r.kg; }
     for (const p of P) { const px = p.i * h; if (px <= x + 1e-9) { m -= p.kg * (x - px); vv -= p.kg; } }
-    for (const u of udls) {
-      const l = clamp(x - u.a, 0, u.b - u.a);
-      if (l > 0) { m -= u.kg * (l * (x - u.a) - l * l / 2); vv -= u.kg * l; }
-    }
+    for (const u of udls) { const l = clamp(x - u.a, 0, u.b - u.a); if (l > 0) { m -= u.kg * (l * (x - u.a) - l * l / 2); vv -= u.kg * l; } }
     xs[j] = x; M[j] = m; V[j] = vv; v[j] = X[2 * j];
   }
   return { n, h, xs, M, V, v, R };
@@ -434,56 +411,62 @@ function solveBeam(L, sups, pts, udls, EI) {
 function decompose(Lc, stock) {
   let rest = Math.round(Lc * 1000) / 1000; const out = [];
   for (const s of [...stock].sort((a, c) => c - a)) while (rest + 1e-6 >= s) { out.push(s); rest = Math.round((rest - s) * 1000) / 1000; }
-  return { pieces: out, rest };
+  return { pieces: out, rest: Math.max(0, rest) };
 }
-function decomposeUp(Lc, stock) {
-  const step = Math.min(...stock);
-  return decompose(Math.ceil(Lc / step - 1e-6) * step, stock);
-}
+function decomposeUp(Lc, stock) { const step = Math.min(...stock); return decompose(Math.ceil(Lc / step - 1e-6) * step, stock); }
+const SLEEVE_PAD = 0.2;
 
 function geom(st) {
   const lib = LIB();
-  const prof = lib.profiles[st.prof] || Object.values(lib.profiles)[0];
-  const mat = lib.materials[st.mat] || Object.values(lib.materials)[0];
+  const sys = lib.systems[st.sys] || Object.values(lib.systems)[0];
+  const mat = lib.materials[sys.mat] || lib.materials.alu;
   const conn = lib.conns[st.conn] || Object.values(lib.conns)[0];
-  const P = props(prof, mat), d = P.d;
+  const P = props(sys, mat), d = P.d;
   const th = (st.rot || 0) * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
   const toW = (u, v) => ({ x: st.x + u * c - v * s, z: st.z + u * s + v * c });
   const axis = (du, dv) => ({ x: du * c - dv * s, z: du * s + dv * c });
-  const beams = [], towers = [];
+  const beams = [], towers = [], cubes = [];
   const L = Math.max(1, st.L), W = Math.max(1, st.W || 1);
+  const B = (label, Lb, u0, v0, du, dv, yc, c0, c1, sups) => beams.push({ label, L: Lb, u0, v0, du, dv, yc, c0, c1, sups });
   if (st.kind === 'flown') {
     const n = Math.max(1, Math.round(st.hoists)), inset = clamp(st.inset, 0, L / 2);
     const xs = n === 1 ? [L / 2] : Array.from({ length: n }, (_, i) => inset + i * (L - 2 * inset) / (n - 1));
-    beams.push({ label: 'Thanh treo', L, u0: -L / 2, v0: 0, du: 1, dv: 0, yc: st.H + d / 2, corner: 0, sups: xs.map((x, i) => ({ x, kind: 'hoist', id: i })) });
+    B('Thanh treo', L, -L / 2, 0, 1, 0, st.H + d / 2, 0, L, xs.map((x, i) => ({ x, kind: 'hoist', id: i })));
+  } else if (st.kind === 'box') {
+    const yc = st.H + d / 2, u = L / 2 - d / 2, v = W / 2 - d / 2;
+    B('Trước', L, -L / 2, -v, 1, 0, yc, d, L - d, [{ x: d / 2, kind: 'hoist', id: 0 }, { x: L - d / 2, kind: 'hoist', id: 1 }]);
+    B('Sau', L, -L / 2, v, 1, 0, yc, d, L - d, [{ x: d / 2, kind: 'hoist', id: 3 }, { x: L - d / 2, kind: 'hoist', id: 2 }]);
+    B('Trái', W, -u, -W / 2, 0, 1, yc, d, W - d, [{ x: d / 2, kind: 'hoist', id: 0 }, { x: W - d / 2, kind: 'hoist', id: 3 }]);
+    B('Phải', W, u, -W / 2, 0, 1, yc, d, W - d, [{ x: d / 2, kind: 'hoist', id: 1 }, { x: W - d / 2, kind: 'hoist', id: 2 }]);
+    [[-u, -v], [u, -v], [u, v], [-u, v]].forEach(([a, b2]) => cubes.push({ ...toW(a, b2), y: yc }));
   } else if (st.kind === 'goal') {
-    beams.push({ label: 'Xà ngang', L, u0: -L / 2, v0: 0, du: 1, dv: 0, yc: st.H - d / 2, corner: d, sups: [{ x: d / 2, kind: 'tower', id: 0 }, { x: L - d / 2, kind: 'tower', id: 1 }] });
-    towers.push({ u: -L / 2 + d / 2, v: 0 }, { u: L / 2 - d / 2, v: 0 });
-  } else {
     const yc = st.H - d / 2;
-    beams.push({ label: 'Trước', L, u0: -L / 2, v0: -W / 2 + d / 2, du: 1, dv: 0, yc, corner: d, sups: [{ x: d / 2, kind: 'tower', id: 0 }, { x: L - d / 2, kind: 'tower', id: 1 }] });
-    beams.push({ label: 'Sau', L, u0: -L / 2, v0: W / 2 - d / 2, du: 1, dv: 0, yc, corner: d, sups: [{ x: d / 2, kind: 'tower', id: 3 }, { x: L - d / 2, kind: 'tower', id: 2 }] });
-    beams.push({ label: 'Trái', L: W, u0: -L / 2 + d / 2, v0: -W / 2, du: 0, dv: 1, yc, corner: d, sups: [{ x: d / 2, kind: 'tower', id: 0 }, { x: W - d / 2, kind: 'tower', id: 3 }] });
-    beams.push({ label: 'Phải', L: W, u0: L / 2 - d / 2, v0: -W / 2, du: 0, dv: 1, yc, corner: d, sups: [{ x: d / 2, kind: 'tower', id: 1 }, { x: W - d / 2, kind: 'tower', id: 2 }] });
-    towers.push({ u: -L / 2 + d / 2, v: -W / 2 + d / 2 }, { u: L / 2 - d / 2, v: -W / 2 + d / 2 }, { u: L / 2 - d / 2, v: W / 2 - d / 2 }, { u: -L / 2 + d / 2, v: W / 2 - d / 2 });
+    B('Xà ngang', L, -L / 2, 0, 1, 0, yc, d, L - d, [{ x: d / 2, kind: 'tower', id: 0 }, { x: L - d / 2, kind: 'tower', id: 1 }]);
+    [[-L / 2 + d / 2, 0], [L / 2 - d / 2, 0]].forEach(([a, b2]) => { towers.push({ u: a, v: b2 }); cubes.push({ ...toW(a, b2), y: yc }); });
+  } else {
+    const yc = st.H - d / 2, sl = d + SLEEVE_PAD;
+    B('Trước', L, -L / 2, -W / 2, 1, 0, yc, sl / 2, L - sl / 2, [{ x: 0, kind: 'tower', id: 0 }, { x: L, kind: 'tower', id: 1 }]);
+    B('Sau', L, -L / 2, W / 2, 1, 0, yc, sl / 2, L - sl / 2, [{ x: 0, kind: 'tower', id: 3 }, { x: L, kind: 'tower', id: 2 }]);
+    B('Trái', W, -L / 2, -W / 2, 0, 1, yc, sl / 2, W - sl / 2, [{ x: 0, kind: 'tower', id: 0 }, { x: W, kind: 'tower', id: 3 }]);
+    B('Phải', W, L / 2, -W / 2, 0, 1, yc, sl / 2, W - sl / 2, [{ x: 0, kind: 'tower', id: 1 }, { x: W, kind: 'tower', id: 2 }]);
+    towers.push({ u: -L / 2, v: -W / 2 }, { u: L / 2, v: -W / 2 }, { u: L / 2, v: W / 2 }, { u: -L / 2, v: W / 2 });
   }
   for (const bm of beams) {
     bm.o = toW(bm.u0, bm.v0); bm.a = axis(bm.du, bm.dv);
-    const Lc = bm.L - 2 * bm.corner;
-    const dec = decompose(Lc, lib.stock);
+    const dec = decompose(bm.c1 - bm.c0, lib.stock);
     bm.pieces = dec.pieces; bm.rest = dec.rest;
-    let x = bm.corner; const joints = [];
-    if (bm.corner > 0) joints.push(x);
-    bm.pieces.forEach((p, i) => { x += p; if (bm.corner > 0 || i < bm.pieces.length - 1) joints.push(x); });
-    bm.joints = joints;
+    const attached = st.kind !== 'flown';
+    let x = bm.c0; const joints = [], spans = [];
+    if (attached) joints.push(x);
+    bm.pieces.forEach((p, i) => { spans.push({ x0: x, x1: x + p, len: p }); x += p; if (attached || i < bm.pieces.length - 1) joints.push(x); });
+    bm.joints = joints; bm.spans = spans;
   }
   for (const t of towers) {
     const w = toW(t.u, t.v); t.x = w.x; t.z = w.z;
-    const Ht = st.kind === 'goal' ? st.H - d : st.H;
-    const dec = st.kind === 'goal' ? decompose(Ht, lib.stock) : decomposeUp(Ht, lib.stock);
-    t.pieces = dec.pieces; t.rest = dec.rest; t.H = Ht;
+    if (st.kind === 'goal') { const dec = decompose(st.H - d - 0.03, lib.stock); t.pieces = dec.pieces; t.rest = dec.rest; t.top = 0.03 + dec.pieces.reduce((a, p) => a + p, 0) + d; }
+    else { const dec = decomposeUp(st.H + 0.3, lib.stock); t.pieces = dec.pieces; t.rest = 0; t.top = 0.03 + dec.pieces.reduce((a, p) => a + p, 0) + 1.0; }
   }
-  return { st, prof, mat, conn, P, beams, towers, axisRot: th };
+  return { st, sys, mat, conn, P, beams, towers, cubes, yaw: -th };
 }
 
 /* ---------- Phân tích toàn dự án ---------- */
@@ -491,16 +474,16 @@ let RES = [];
 function beamLoads(g, bm, bi) {
   const df = state.venue.df || 1, P = g.P, lib = LIB();
   const pts = [], udls = [];
-  udls.push({ a: bm.corner, b: bm.L - bm.corner, kg: P.wkg * df, src: 'self' });
+  udls.push({ a: bm.c0, b: bm.c1, kg: P.wkg * df, src: 'self' });
   const jkg = g.conn.kgChord * P.n * df;
   for (const x of bm.joints) pts.push({ x, kg: jkg, src: 'joint' });
   for (const e of g.st.eq) {
     if ((e.beam || 0) !== bi) continue;
     const it = lib.equip[e.lib]; if (!it) continue;
     const qty = Math.max(0, e.qty || 1);
-    if (it.kind === 'point') pts.push({ x: clamp(e.x, 0, bm.L), kg: (it.kg + 0.6 * it.clamps) * qty * df, src: 'eq', eid: e.id });
-    else if (it.kind === 'area') { const a = clamp(e.x, 0, bm.L), b2 = clamp(e.x + (e.w || 1), 0, bm.L); if (b2 > a) udls.push({ a, b: b2, kg: it.kg * (e.h || 1) * (e.w || 1) / (b2 - a) * qty * df * 1.05, src: 'eq', eid: e.id }); }
-    else { const a = clamp(e.x, 0, bm.L), b2 = clamp(e.x + (e.len || bm.L), 0, bm.L); if (b2 > a) udls.push({ a, b: b2, kg: it.kg * qty * df, src: 'eq', eid: e.id }); }
+    if (it.kind === 'point') pts.push({ x: clamp(e.x, 0, bm.L), kg: (it.kg + 0.6 * it.clamps) * qty * df, src: 'eq' });
+    else if (it.kind === 'area') { const a = clamp(e.x, 0, bm.L), b2 = clamp(e.x + (e.w || 1), 0, bm.L); if (b2 > a) udls.push({ a, b: b2, kg: it.kg * (e.h || 1) * (e.w || 1) / (b2 - a) * qty * df * 1.05, src: 'eq' }); }
+    else { const a = clamp(e.x, 0, bm.L), b2 = clamp(e.x + (e.len || bm.L), 0, bm.L); if (b2 > a) udls.push({ a, b: b2, kg: it.kg * qty * df, src: 'eq' }); }
   }
   return { pts, udls };
 }
@@ -509,8 +492,16 @@ function capAt(g, bm, x) {
   const f = near ? g.conn.eff : 1;
   return { Mpos: g.P.Mpos * f, Mneg: g.P.Mneg * f, V: g.P.Vcap * f, joint: near };
 }
+function hoistFor(kgDyn) { const hs = [...LIB().hoists].sort((a, b) => a.wll - b.wll); return hs.find(h => kgDyn <= 0.8 * h.wll) || hs[hs.length - 1]; }
+function windKg(g) {
+  const v = state.venue.wind; if (!(v > 0)) return { struct: 0, towerKgPerM: 0 };
+  const q = 0.613 * v * v; let A = 0; const cd = g.sys.cd / 1000;
+  g.beams.forEach(bm => A += 1.6 * 3 * cd * (bm.c1 - bm.c0));
+  g.st.eq.forEach(e => { const it = LIB().equip[e.lib]; if (!it) return; if (it.kind === 'area') A += 1.3 * (e.w || 1) * (e.h || 1); else if (it.kind === 'point') A += 1.2 * 0.12 * (e.qty || 1); });
+  return { struct: q * A / G, towerKgPerM: q * 1.6 * 3 * cd / G };
+}
 function analyze() {
-  const df = state.venue.df || 1;
+  const df = state.venue.df || 1, lib = LIB(), V = state.venue;
   RES = state.structs.map(st => {
     const g = geom(st);
     g.br = g.beams.map((bm, bi) => {
@@ -530,29 +521,50 @@ function analyze() {
       const sx = bm.sups.map(s => s.x).sort((a, c) => a - c);
       let span = 0; for (let i = 1; i < sx.length; i++) span = Math.max(span, sx[i] - sx[i - 1]);
       span = Math.max(span, 2 * sx[0], 2 * (bm.L - sx[sx.length - 1]));
-      out.dlim = span / (state.venue.defl || 200);
+      out.dlim = span / (V.defl || 200);
       return out;
     });
-    // gối: pa lăng / tháp
+    const sup = {};
+    g.br.forEach(br => { if (!br.sol) return; br.bm.sups.forEach(s => { const r = br.sol.R.find(r => Math.abs(r.x - s.x) < br.sol.h * 0.6); if (r) { const k = s.kind + s.id; (sup[k] ||= { kind: s.kind, id: s.id, kg: 0 }).kg += r.kg; } }); });
     g.hoists = []; g.towerRes = [];
-    if (st.kind === 'flown') {
-      const br = g.br[0];
-      if (br.sol) br.bm.sups.forEach((s, i) => {
-        const r = br.sol.R.find(r => Math.abs(r.x - s.x) < br.sol.h * 0.6) || { kg: NaN };
-        g.hoists.push({ i, x: s.x, kg: r.kg, util: r.kg / st.wll });
+    const sys = g.sys;
+    if (st.kind === 'flown' || st.kind === 'box') {
+      const ids = st.kind === 'flown' ? g.beams[0].sups.map(s => s.id) : [0, 1, 2, 3];
+      ids.forEach(i => {
+        const kg = (sup['hoist' + i]?.kg ?? NaN) + (st.kind === 'box' ? sys.kCube * df : 0);
+        let pos;
+        if (st.kind === 'flown') { const bm = g.beams[0], s = bm.sups[i]; pos = { x: bm.o.x + bm.a.x * s.x, z: bm.o.z + bm.a.z * s.x, y: bm.yc }; }
+        else pos = g.cubes[i];
+        g.hoists.push({ i, kg, pos });
       });
     } else {
-      const Kf = st.kind === 'goal' ? 2.0 : 1.5;
       g.towers.forEach((t, ti) => {
-        let kg = 0;
-        g.br.forEach(br => { if (!br.sol) return; br.bm.sups.forEach(s => { if (s.kind === 'tower' && s.id === ti) { const r = br.sol.R.find(r => Math.abs(r.x - s.x) < br.sol.h * 0.6); if (r) kg += r.kg; } }); });
-        kg += (g.P.wkg * (t.H + 1.5 * g.P.d) + (st.kind === 'grid' ? 25 : 8)) * df; // tháp + góc/sleeve ước tính
-        const Pcr = Math.PI ** 2 * g.P.EI / (Kf * Math.max(1, t.H)) ** 2 / G;
-        let cap = Math.min(g.P.Ncap, Pcr / 2);
-        if (st.kind === 'grid') cap = Math.min(cap, st.wll); // grid treo trên sleeve: pa lăng trong tháp thường là giới hạn
-        g.towerRes.push({ ti, kg, cap, util: kg / cap, K: Kf });
+        const beamKg = sup['tower' + ti]?.kg || 0;
+        let kg;
+        if (st.kind === 'grid') { const lift = beamKg + sys.kSleeve * df; kg = lift + (g.P.wkg * (t.top - 1.03) + sys.kTop) * df; g.hoists.push({ i: ti, kg: lift, pos: { x: t.x, z: t.z, y: t.top - 0.5 }, inTower: true }); }
+        else kg = beamKg + (sys.kCube + g.P.wkg * (t.top - 0.03 - g.P.d)) * df;
+        const Pcr = Math.PI ** 2 * g.P.EI / ((st.kind === 'goal' ? 2.0 : 1.5) * Math.max(1, t.top)) ** 2 / G;
+        const cap = Math.min(g.P.Ncap, Pcr / 2);
+        g.towerRes.push({ ti, kg, cap, util: kg / cap });
+      });
+      // chống lật: chân choãi cần thiết cho từng tháp
+      const wd = windKg(g), share = wd.struct / Math.max(1, g.towers.length), SF = 1.5;
+      g.towerRes.forEach(tr => {
+        const t = g.towers[tr.ti], Wst = tr.kg / df + sys.kBase;
+        const Fh = Math.max((V.hpct ?? 5) / 100 * Wst, 10) + share;
+        const Mot = Fh * t.top + (wd.towerKgPerM || 0) * t.top * t.top / 2;
+        const need = SF * Mot * Math.SQRT2 / Wst;
+        const outs = [...lib.outr].sort((a, b) => a - b);
+        const pick = outs.find(r => r >= need) ?? outs[outs.length - 1];
+        const wTot = Wst + 4 * pick * lib.outrKgM;
+        const ballast = Math.max(0, SF * Mot * Math.SQRT2 / pick - wTot);
+        Object.assign(tr, { Fh, Mot, need, reach: pick, ballast, Wst });
       });
     }
+    g.hoists.forEach(h => { h.sug = hoistFor(h.kg); });
+    const maxSug = g.hoists.reduce((m, h) => Math.max(m, h.sug.wll), 0);
+    g.wll = st.wll > 0 ? st.wll : maxSug;
+    g.hoists.forEach(h => { h.util = h.kg / g.wll; });
     let mx = 0; g.br.forEach(b => { if (Number.isFinite(b.maxU)) mx = Math.max(mx, b.maxU); });
     g.hoists.forEach(h => mx = Math.max(mx, h.util || 0)); g.towerRes.forEach(t => mx = Math.max(mx, t.util));
     g.maxU = mx;
@@ -564,75 +576,143 @@ function analyze() {
 const curG = () => RES.find(r => r.st.id === state.sel.sid);
 const curBR = () => { const g = curG(); return g ? g.br[state.sel.bi] || g.br[0] : null; };
 
-/* tải điểm có thể treo thêm tại x (kg thực, chưa nhân hệ số động) */
 function addableAt(g, br, x) {
   if (!br.sol) return NaN;
   const s1 = solveBeam(br.bm.L, br.bm.sups, [{ x, kg: 100 }], [], g.P.EI);
   if (!s1) return NaN;
   let a = Infinity;
-  const lim = (v0, v1, cap) => { if (v1 > 1e-9) a = Math.min(a, (cap - v0) / v1); else if (v1 < -1e-9) a = Math.min(a, (cap + v0) / -v1); };
   for (let j = 0; j <= br.sol.n; j++) {
     const c = capAt(g, br.bm, br.sol.xs[j]);
-    const m0 = br.sol.M[j], m1 = s1.M[j];
-    if (m1 > 1e-9) a = Math.min(a, (c.Mpos - m0) / m1);
-    else if (m1 < -1e-9) a = Math.min(a, (c.Mneg + m0) / -m1);
-    lim(br.sol.V[j], s1.V[j], c.V);
+    const m0 = br.sol.M[j], m1 = s1.M[j], v0 = br.sol.V[j], v1 = s1.V[j];
+    if (m1 > 1e-9) a = Math.min(a, (c.Mpos - m0) / m1); else if (m1 < -1e-9) a = Math.min(a, (c.Mneg + m0) / -m1);
+    if (v1 > 1e-9) a = Math.min(a, (c.V - v0) / v1); else if (v1 < -1e-9) a = Math.min(a, (c.V + v0) / -v1);
   }
-  s1.R.forEach((r, i) => {
+  s1.R.forEach(r => {
     if (r.kg <= 1e-9) return;
-    if (g.st.kind === 'flown') { const h = g.hoists[i]; if (h) a = Math.min(a, (g.st.wll - h.kg) / r.kg); }
-    else { const sp = br.bm.sups.find(s => Math.abs(s.x - r.x) < br.sol.h * 0.6); const t = sp && g.towerRes[sp.id]; if (t) a = Math.min(a, (t.cap - t.kg) / r.kg); }
+    const sp = br.bm.sups.find(s => Math.abs(s.x - r.x) < br.sol.h * 0.6); if (!sp) return;
+    if (sp.kind === 'hoist') { const h = g.hoists.find(h => h.i === sp.id); if (h) a = Math.min(a, (g.wll - h.kg) / r.kg); }
+    else { const t = g.towerRes[sp.id]; if (t) a = Math.min(a, (t.cap - t.kg) / r.kg); if (g.st.kind === 'grid') { const h = g.hoists.find(h => h.i === sp.id); if (h) a = Math.min(a, (g.wll - h.kg) / r.kg); } }
   });
   return Math.max(0, a) * 100 / (state.venue.df || 1);
+}
+
+/* ---------- Danh sách item vật lý (dùng chung cho 3D, bung item, bóc item, SketchUp) ---------- */
+const CAT_ORDER = ['truss', 'cube', 'sleeve', 'top', 'base', 'outr', 'hoist', 'eq', 'ledcab'];
+function itemName(key) {
+  const [cat, a, b] = key.split('|'), lib = LIB(), sys = lib.systems[a];
+  const sn = sys ? sys.short : a;
+  if (cat === 'truss') return `Truss ${sn} · ${fmtL(+b)} m`;
+  if (cat === 'cube') return `Cube ${sn}`;
+  if (cat === 'sleeve') return `Lồng (sleeve block) ${sn}`;
+  if (cat === 'top') return `Đầu tháp (top section) ${sn}`;
+  if (cat === 'base') return `Đế tháp ${sn}`;
+  if (cat === 'outr') return `Chân choãi ${fmtL(+a)} m`;
+  if (cat === 'hoist') return `Pa lăng xích ${tons(+a)}`;
+  if (cat === 'eq') return lib.equip[a]?.name || a;
+  if (cat === 'ledcab') return 'LED cabinet 500×500';
+  return key;
+}
+function itemKg(key) {
+  const [cat, a, b] = key.split('|'), lib = LIB(), sys = lib.systems[a];
+  if (cat === 'truss') { const P = props(sys, lib.materials[sys.mat]); return P.wkg * +b; }
+  if (cat === 'cube') return sys.kCube; if (cat === 'sleeve') return sys.kSleeve; if (cat === 'top') return sys.kTop; if (cat === 'base') return sys.kBase;
+  if (cat === 'outr') return lib.outrKgM * +a;
+  if (cat === 'hoist') return lib.hoists.find(h => h.wll == a)?.kg || 0;
+  if (cat === 'eq') return lib.equip[a]?.kg || 0;
+  if (cat === 'ledcab') return (lib.equip[a]?.kg || 30) * 0.25;
+  return 0;
+}
+function buildParts(g) {
+  const parts = [], st = g.st, d = g.P.d, sk = st.sys in LIB().systems ? st.sys : Object.keys(LIB().systems)[0];
+  const Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+  const qYaw = a => new THREE.Quaternion().setFromAxisAngle(Y, a);
+  const qVert = yaw => qYaw(yaw).multiply(new THREE.Quaternion().setFromAxisAngle(Z, Math.PI / 2));
+  const dirYaw = a => -Math.atan2(a.z, a.x);
+  const drop = st.kind === 'grid' ? Math.max(0, st.H - d - 1.2) : 0;
+  const add = (key, pos, quat, extra = {}) => parts.push({ key, cat: key.split('|')[0], pos, quat, sid: st.id, drop: 0, ...extra });
+  g.beams.forEach((bm, bi) => {
+    const br = g.br[bi], yaw = dirYaw(bm.a);
+    const at = x => new THREE.Vector3(bm.o.x + bm.a.x * x, bm.yc, bm.o.z + bm.a.z * x);
+    bm.spans.forEach(sp => {
+      let u = NaN;
+      if (br.sol) { u = 0; for (let j = Math.floor(sp.x0 / br.sol.h); j <= Math.min(br.sol.n, Math.ceil(sp.x1 / br.sol.h)); j++) u = Math.max(u, br.u[j]); }
+      add(`truss|${sk}|${sp.len}`, at(sp.x0), qYaw(yaw), { util: u, drop, bi, x0: sp.x0 });
+    });
+    g.st.eq.filter(e => (e.beam || 0) === bi).forEach(e => {
+      const it = LIB().equip[e.lib]; if (!it) return;
+      const yb = bm.yc - d / 2;
+      if (it.kind === 'area') {
+        const w = e.w || 1, h = e.h || 1, nx = Math.max(1, Math.round(w / 0.5)), ny = Math.max(1, Math.round(h / 0.5));
+        for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+          const p = at(clamp(e.x + (i + 0.5) * w / nx, 0, bm.L)); p.y = yb - 0.1 - (j + 0.5) * h / ny;
+          add(`ledcab|${e.lib}`, p, qYaw(yaw), { drop });
+        }
+      } else if (it.kind === 'point') {
+        const q = Math.max(1, e.qty || 1);
+        for (let i = 0; i < q; i++) { const p = at(clamp(e.x + (i - (q - 1) / 2) * 0.35, 0, bm.L)); p.y = yb - (it.cat === 'audio' ? 0.25 : 0.28); add(`eq|${e.lib}`, p, qYaw(yaw), { drop, fx: it.cat }); }
+      }
+    });
+  });
+  g.cubes.forEach(c => add(`cube|${sk}`, new THREE.Vector3(c.x, c.y, c.z), qYaw(g.yaw)));
+  g.towers.forEach((t, ti) => {
+    const tr = g.towerRes[ti], u = tr ? tr.util : NaN;
+    add(`base|${sk}`, new THREE.Vector3(t.x, 0, t.z), qYaw(g.yaw));
+    if (tr) for (let k = 0; k < 4; k++) add(`outr|${tr.reach}`, new THREE.Vector3(t.x, 0, t.z), qYaw(g.yaw + Math.PI / 4 + k * Math.PI / 2));
+    let y = 0.03;
+    t.pieces.forEach(p => { add(`truss|${sk}|${p}`, new THREE.Vector3(t.x, y, t.z), qVert(g.yaw), { util: u, tower: true }); y += p; });
+    if (st.kind === 'grid') {
+      add(`top|${sk}`, new THREE.Vector3(t.x, y, t.z), qVert(g.yaw), { util: u });
+      add(`sleeve|${sk}`, new THREE.Vector3(t.x, st.H - d / 2, t.z), qYaw(g.yaw), { drop });
+    }
+  });
+  g.hoists.forEach(h => {
+    const y = h.inTower ? h.pos.y : h.pos.y + d / 2 + 0.45;
+    add(`hoist|${g.wll}`, new THREE.Vector3(h.pos.x, y, h.pos.z), qYaw(g.yaw), { util: h.util, chain: !h.inTower, hookY: h.pos.y + d / 2 });
+  });
+  return parts;
 }
 
 /* ---------- Bóc item ---------- */
 function buildBOM() {
   const m = new Map(), lib = LIB();
-  const add = (grp, name, spec, qty, kgEach = 0) => {
+  const add = (grp, name, spec, qty, kgEach = 0, key = '') => {
     if (!qty) return; const k = grp + '|' + name + '|' + spec;
-    const o = m.get(k) || { grp, name, spec, qty: 0, kg: 0 }; o.qty += qty; o.kg += kgEach * qty; m.set(k, o);
+    const o = m.get(k) || { grp, name, spec, qty: 0, kg: 0, key }; o.qty += qty; o.kg += kgEach * qty; m.set(k, o);
   };
-  const G1 = '1. Truss thẳng', G2 = '2. Góc, tháp, đế', G3 = '3. Phụ kiện nối', G4 = '4. Treo & an toàn', G5 = '5. Kẹp thiết bị', G6 = '6. Thiết bị trên khung (đối chiếu)';
+  const G2 = '2. Cube, lồng, đầu tháp, đế, choãi';
+  const GR = { truss: '1. Truss thẳng', cube: G2, sleeve: G2, top: G2, base: G2, outr: G2, hoist: '4. Treo, nâng & an toàn', eq: '6. Thiết bị trên khung', ledcab: '6. Thiết bị trên khung' };
+  const G3 = '3. Phụ kiện nối', G4 = '4. Treo, nâng & an toàn', G5 = '5. Kẹp thiết bị', G6 = '6. Thiết bị trên khung';
   for (const g of RES) {
-    const st = g.st, pn = g.prof.name, ms = g.mat.name.split(' ')[0];
+    const st = g.st;
+    buildParts(g).forEach(p => add(GR[p.cat], itemName(p.key), p.cat === 'truss' ? (p.tower ? 'đứng (tháp)' : 'ngang') : '', 1, itemKg(p.key), p.key));
     let joints = 0;
-    g.beams.forEach(bm => { bm.pieces.forEach(p => add(G1, pn, `${fmt(p, 1)} m · ${ms}`, 1, g.P.wkg * p)); joints += bm.joints.length; });
-    g.towers.forEach(t => { t.pieces.forEach(p => add(G1, pn, `${fmt(p, 1)} m · ${ms} (tháp)`, 1, g.P.wkg * p)); joints += t.pieces.length + 1; });
-    if (st.kind === 'goal') {
-      add(G2, 'Góc 2 chiều 90°', pn, 2); add(G2, 'Đế tháp (base plate)', pn, 2);
-      add(G4, 'Dây chằng / ballast chống lật', 'theo gió & hiện trường', 4);
+    g.beams.forEach(bm => joints += bm.joints.length);
+    g.towers.forEach(t => joints += t.pieces.length + 1);
+    g.conn.parts.forEach(([nm, q]) => add(G3, nm, g.sys.short, joints * g.P.n * q));
+    const nh = g.hoists.length;
+    if (st.kind === 'flown' || st.kind === 'box') {
+      add(G4, 'Round sling / spanset', '1 ôm truss + 1 điểm treo', 2 * nh);
+      add(G4, 'Ma ní (shackle)', 'cùng cấp WLL', 3 * nh);
+      add(G4, 'Cáp thép an toàn (secondary)', 'mỗi điểm treo', nh);
     } else if (st.kind === 'grid') {
-      add(G2, 'Hộp góc (corner block)', pn, 4); add(G2, 'Sleeve block (khối trượt)', pn, 4);
-      add(G2, 'Đoạn đỉnh tháp (top section)', pn, 4); add(G2, 'Đế + bộ chân chống (outrigger)', pn, 4);
-      add(G4, 'Pa lăng nâng grid trong tháp', `WLL ${fmt(st.wll)} kg`, 4);
-      add(G4, 'Kênh điều khiển motor', 'tủ điều khiển', 4);
-      add(G4, 'Dây chằng / ballast chống lật', 'theo gió & hiện trường', 4);
-    } else {
-      const n = g.hoists.length;
-      add(G4, 'Pa lăng xích (chain hoist)', `WLL ${fmt(st.wll)} kg`, n);
-      add(G4, 'Round sling / spanset', '1 ôm truss + 1 điểm treo', 2 * n);
-      add(G4, 'Ma ní (shackle)', 'cùng cấp WLL', 3 * n);
-      add(G4, 'Cáp thép an toàn (secondary)', 'mỗi điểm treo', n);
-      add(G4, 'Kênh điều khiển motor', 'tủ điều khiển', n);
+      add(G4, 'Round sling / spanset', 'móc pa lăng vào lồng', nh);
+      add(G4, 'Ma ní (shackle)', 'cùng cấp WLL', 2 * nh);
     }
-    g.conn.parts.forEach(([nm, q]) => add(G3, nm, g.conn.name, joints * g.P.n * q));
+    if (nh) add(G4, 'Kênh điều khiển motor', 'tủ điều khiển', nh);
+    g.towerRes.forEach(t => { if (t.ballast > 0) add(G4, 'Ballast / dây chằng', `≈ ${fmt(Math.ceil(t.ballast / 10) * 10)} kg mỗi tháp`, 1); });
     for (const e of st.eq) {
       const it = lib.equip[e.lib]; if (!it) continue; const q = Math.max(0, e.qty || 1);
-      if (it.kind === 'area') {
-        const bars = Math.ceil((e.w || 1) / 0.5) * q;
-        add(G6, it.name, `${fmt(e.w, 1)}×${fmt(e.h, 1)} m`, Math.round((e.w || 1) * (e.h || 1) / 0.25) * q, it.kg * 0.25);
-        add(G5, 'Thanh treo LED 0.5 m (hanging bar)', '', bars); add(G5, 'Kẹp truss Ø48–51 (clamp)', 'tải ≥ 500 kg', bars);
-      } else if (it.kind === 'line') {
-        add(G6, it.name, 'm', (e.len || 0) * q, it.kg);
-        add(G5, 'Dây rút / kẹp cáp', 'mỗi 0.5 m', Math.ceil((e.len || 0) / 0.5) * q);
-      } else {
-        add(G6, it.name, '', q, it.kg);
-        if (it.clamps) { add(G5, 'Kẹp truss Ø48–51 (clamp)', 'tải ≥ 500 kg', it.clamps * q); add(G5, 'Cáp an toàn thiết bị', '', q); }
-      }
+      if (it.kind === 'area') { const bars = Math.ceil((e.w || 1) / 0.5) * q; add(G5, 'Thanh treo LED 0.5 m (hanging bar)', '', bars); add(G5, 'Kẹp truss Ø48–51 (clamp)', 'tải ≥ 500 kg', bars); }
+      else if (it.kind === 'line') { add(G6, it.name, 'mét', (e.len || 0) * q, it.kg); add(G5, 'Dây rút / kẹp cáp', 'mỗi 0,5 m', Math.ceil((e.len || 0) / 0.5) * q); }
+      else if (it.clamps) { add(G5, 'Kẹp truss Ø48–51 (clamp)', 'tải ≥ 500 kg', it.clamps * q); add(G5, 'Cáp an toàn thiết bị', '', q); }
     }
   }
-  return [...m.values()].sort((a, b) => (a.grp + a.name + a.spec).localeCompare(b.grp + b.name + b.spec, 'vi'));
+  const order = k => { const c = k.split('|'); return [CAT_ORDER.indexOf(c[0]), c[1] || '', -(+c[2] || 0)]; };
+  return [...m.values()].sort((a, b) => {
+    if (a.grp !== b.grp) return a.grp.localeCompare(b.grp, 'vi');
+    if (a.key && b.key) { const oa = order(a.key), ob = order(b.key); for (let i = 0; i < 3; i++) if (oa[i] !== ob[i]) return oa[i] < ob[i] ? -1 : 1; }
+    return (a.name + a.spec).localeCompare(b.name + b.spec, 'vi');
+  });
 }
 
 /* ---------- Cảnh báo ---------- */
@@ -643,30 +723,34 @@ function warnings() {
     g.br.forEach(br => {
       const lb = `${nm} · ${br.bm.label}`;
       if (!br.sol) { out.push({ lv: 'crit', t: `${lb}: cần ít nhất 2 điểm đỡ để khung đứng được.` }); return; }
-      if (br.maxU > 1) out.push({ lv: 'crit', t: `${lb}: quá tải ${fmt(br.maxU * 100)}% tại x = ${fmt(br.at, 2)} m. Đổi loại truss lớn hơn, thêm điểm treo hoặc dời tải về gần gối.` });
+      if (br.maxU > 1) out.push({ lv: 'crit', t: `${lb}: quá tải ${fmt(br.maxU * 100)}% tại x = ${fmt(br.at, 2)} m. Đổi hệ truss lớn hơn, thêm điểm treo hoặc dời tải về gần gối.` });
       else if (br.maxU > 0.75) out.push({ lv: 'warn', t: `${lb}: sát tải ${fmt(br.maxU * 100)}% tại x = ${fmt(br.at, 2)} m.` });
       if (br.dmax > br.dlim) out.push({ lv: 'warn', t: `${lb}: võng ${fmt(br.dmax * 1000)} mm, vượt giới hạn L/${V.defl} = ${fmt(br.dlim * 1000)} mm.` });
-      if (br.bm.rest > 0.01) out.push({ lv: 'warn', t: `${lb}: chiều dài không ghép tròn được bằng các đoạn trong kho, hụt ${fmt(br.bm.rest * 100)} cm. Đề xuất chỉnh chiều dài thành ${fmt(br.bm.L - br.bm.rest, 2)} m.` });
+      if (br.bm.rest > 0.01) out.push({ lv: 'warn', t: `${lb}: không ghép tròn bằng đoạn trong kho, hụt ${fmt(br.bm.rest * 100)} cm. Bấm "Làm tròn theo kho".` });
     });
-    st.eq.forEach(e => { const bm = g.beams[e.beam || 0]; if (!bm) out.push({ lv: 'warn', t: `${nm}: có thiết bị gắn vào cạnh không tồn tại (sau khi đổi kiểu khung).` }); else if (e.x < 0 || e.x > bm.L) out.push({ lv: 'warn', t: `${nm} · ${bm.label}: thiết bị ở x = ${fmt(e.x, 2)} m nằm ngoài thanh (0–${fmt(bm.L, 1)} m).` }); });
-    g.towers.forEach((t, ti) => { if (st.kind === 'goal' && t.rest > 0.01) out.push({ lv: 'warn', t: `${nm}: chân tháp #${ti + 1} hụt ${fmt(t.rest * 100)} cm so với chiều cao. Bấm "Làm tròn theo kho" hoặc chỉnh H.` }); });
+    g.towers.forEach((t, ti) => { if (t.rest > 0.01) out.push({ lv: 'warn', t: `${nm}: chân tháp #${ti + 1} hụt ${fmt(t.rest * 100)} cm. Bấm "Làm tròn theo kho".` }); });
+    st.eq.forEach(e => { const bm = g.beams[e.beam || 0]; if (!bm) out.push({ lv: 'warn', t: `${nm}: có thiết bị gắn vào cạnh không còn tồn tại.` }); else if (e.x < bm.c0 - 0.01 || e.x > bm.c1 + 0.01) out.push({ lv: 'warn', t: `${nm} · ${bm.label}: thiết bị ở x = ${fmt(e.x, 2)} m nằm ngoài đoạn truss (${fmt(bm.c0, 2)}–${fmt(bm.c1, 2)} m).` }); });
     g.hoists.forEach(h => {
-      if (h.kg < 0) out.push({ lv: 'warn', t: `${nm}: pa lăng #${h.i + 1} bị nhấc (phản lực âm ${fmt(h.kg)} kg). Dời vị trí hoặc bớt motor.` });
-      else if (h.util > 1) out.push({ lv: 'crit', t: `${nm}: pa lăng #${h.i + 1} chịu ${fmt(h.kg)} kg, vượt WLL ${fmt(st.wll)} kg.` });
+      const lb = h.inTower ? `pa lăng nâng lồng tháp #${h.i + 1}` : `pa lăng #${h.i + 1}`;
+      if (h.kg < 0) out.push({ lv: 'warn', t: `${nm}: ${lb} bị nhấc (phản lực âm ${fmt(h.kg)} kg). Dời vị trí hoặc bớt motor.` });
+      else if (h.util > 1) out.push({ lv: 'crit', t: `${nm}: ${lb} chịu ${fmt(h.kg)} kg, vượt WLL ${fmt(g.wll)} kg. Đề xuất ${fmt(h.sug.wll)} kg.` });
     });
-    g.towerRes.forEach(t => { if (t.util > 1) out.push({ lv: 'crit', t: `${nm}: tháp #${t.ti + 1} chịu ${fmt(t.kg)} kg, vượt khả năng ước tính ${fmt(t.cap)} kg.` }); });
-    if (st.kind === 'flown') {
+    g.towerRes.forEach(t => {
+      if (t.util > 1) out.push({ lv: 'crit', t: `${nm}: tháp #${t.ti + 1} chịu ${fmt(t.kg)} kg, vượt khả năng ước tính ${fmt(t.cap)} kg.` });
+      if (t.ballast > 0) out.push({ lv: 'crit', t: `${nm}: tháp #${t.ti + 1} cần chân choãi dài hơn ${fmt(Math.max(...LIB().outr), 1)} m. Thêm ≈ ${fmt(Math.ceil(t.ballast / 10) * 10)} kg ballast hoặc dây chằng.` });
+    });
+    if (st.kind === 'flown' || st.kind === 'box') {
       if (!V.ceiling) out.push({ lv: 'crit', t: `${nm}: venue không có điểm treo trần, không treo motor được. Chuyển sang ground support.` });
       const need = st.H + g.P.d + 0.9;
-      if (need > V.H) out.push({ lv: 'crit', t: `${nm}: cần khoảng không ${fmt(need, 2)} m (truss + pa lăng ~0.9 m) nhưng trần chỉ ${fmt(V.H, 1)} m.` });
+      if (need > V.H) out.push({ lv: 'crit', t: `${nm}: cần khoảng không ${fmt(need, 2)} m (truss + pa lăng ~0,9 m) nhưng trần chỉ ${fmt(V.H, 1)} m.` });
     } else {
-      const need = st.H + (st.kind === 'grid' ? 1.2 : 0.1);
-      if (need > V.H) out.push({ lv: 'crit', t: `${nm}: đỉnh khung ${fmt(need, 2)} m chạm trần ${fmt(V.H, 1)} m.` });
-      if (st.kind === 'goal' && st.H / Math.max(st.L, 1) > 1.2) out.push({ lv: 'warn', t: `${nm}: goalpost cao/mảnh (H/L = ${fmt(st.H / st.L, 1)}), bắt buộc dây chằng hoặc ballast.` });
+      const top = Math.max(...g.towers.map(t => t.top));
+      if (top > V.H) out.push({ lv: 'crit', t: `${nm}: đỉnh tháp ${fmt(top, 2)} m chạm trần ${fmt(V.H, 1)} m. Hạ cao độ hoặc chọn venue khác.` });
     }
     const pts = [];
     g.beams.forEach(bm => { pts.push([bm.o.x, bm.o.z], [bm.o.x + bm.a.x * bm.L, bm.o.z + bm.a.z * bm.L]); });
-    if (pts.some(([x, z]) => x < -0.01 || z < -0.01 || x > V.W + 0.01 || z > V.D + 0.01)) out.push({ lv: 'crit', t: `${nm}: khung nằm ngoài mặt bằng venue.` });
+    g.towerRes.forEach(t => { const tw = g.towers[t.ti]; pts.push([tw.x - t.reach * 0.71, tw.z - t.reach * 0.71], [tw.x + t.reach * 0.71, tw.z + t.reach * 0.71]); });
+    if (pts.some(([x, z]) => x < -0.01 || z < -0.01 || x > V.W + 0.01 || z > V.D + 0.01)) out.push({ lv: 'crit', t: `${nm}: khung hoặc chân choãi nằm ngoài mặt bằng venue.` });
     let low = Infinity;
     st.eq.forEach(e => { const it = LIB().equip[e.lib]; const bm = g.beams[e.beam || 0]; if (!it || !bm) return; const bot = bm.yc - g.P.d / 2 - (it.kind === 'area' ? (e.h || 0) + 0.1 : it.kind === 'point' ? 0.5 : 0); low = Math.min(low, bot); });
     if (low < 0) out.push({ lv: 'crit', t: `${nm}: thiết bị treo chạm sàn (đáy ở ${fmt(low, 2)} m).` });
@@ -675,205 +759,276 @@ function warnings() {
   return out;
 }
 
-/* ---------- 3D ---------- */
-const vp = $('#vp');
-let renderer, scene, camera, controls, world, markerGrp, picks = [];
+/* ---------- Hình khối từng item ---------- */
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888';
 const col = n => new THREE.Color(css(n));
 function utilColor(u) {
   const ok = col('--ok'), wa = col('--warn'), cr = col('--crit');
-  if (!Number.isFinite(u)) return col('--steel');
+  if (!Number.isFinite(u)) return col('--alu');
   if (u <= 0.45) return ok;
   if (u <= 0.75) return ok.clone().lerp(wa, (u - 0.45) / 0.3);
   if (u <= 1) return wa.clone().lerp(cr, (u - 0.75) / 0.25);
   return cr;
-}
-function initGL() {
-  try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-  } catch (e) { vp.insertAdjacentHTML('beforeend', '<div class="glfail">Trình duyệt không bật được WebGL nên không vẽ 3D. Tính tải và bóc item vẫn chạy bình thường.</div>'); return false; }
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  vp.prepend(renderer.domElement);
-  scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
-  controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true; controls.dampingFactor = 0.12;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.6));
-  const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(20, 40, -10); scene.add(dl);
-  world = new THREE.Group(); scene.add(world);
-  markerGrp = new THREE.Group(); scene.add(markerGrp);
-  new ResizeObserver(resize).observe(vp); resize();
-  let down = null;
-  renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
-  renderer.domElement.addEventListener('pointerup', e => {
-    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
-    const r = renderer.domElement.getBoundingClientRect();
-    const p = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    const rc = new THREE.Raycaster(); rc.setFromCamera(p, camera);
-    const hit = rc.intersectObjects(picks, false)[0];
-    if (!hit) return;
-    const { sid, bi } = hit.object.userData;
-    const g = RES.find(r => r.st.id === sid); const bm = g.beams[bi];
-    const x = clamp((hit.point.x - bm.o.x) * bm.a.x + (hit.point.z - bm.o.z) * bm.a.z, 0, bm.L);
-    const changedStruct = state.sel.sid !== sid;
-    state.sel = { sid, bi, x }; setRTab('tai');
-    if (changedStruct) renderLeft(); else updateCardSel();
-    renderRight(); updateMarker(); saveState();
-  });
-  (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
-  return true;
-}
-function resize() { if (!renderer) return; const w = vp.clientWidth, h = vp.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); }
-function disposeGroup(gr) {
-  gr.traverse(o => { o.geometry?.dispose?.(); const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { m?.map?.dispose?.(); m?.dispose?.(); }); });
-  gr.clear();
-}
-function label(text, opts = {}) {
-  const c = document.createElement('canvas'); const fs = 44; const ctx = c.getContext('2d');
-  ctx.font = `600 ${fs}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`;
-  const w = Math.ceil(ctx.measureText(text).width) + 28; c.width = w; c.height = 64;
-  ctx.font = `600 ${fs}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`;
-  ctx.fillStyle = opts.bg || css('--panel'); ctx.globalAlpha = 0.9; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(0, 0, w, 64, 10); else ctx.rect(0, 0, w, 64); ctx.fill();
-  ctx.globalAlpha = 1; ctx.fillStyle = opts.fg || css('--ink'); ctx.textBaseline = 'middle'; ctx.fillText(text, 14, 34);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  const sc = opts.scale || 0.55; sp.scale.set(w / 64 * sc, sc, 1); sp.renderOrder = 10;
-  return sp;
 }
 function sectionOffsets(shape, s) {
   if (shape === 'sq') return [[s / 2, s / 2], [s / 2, -s / 2], [-s / 2, -s / 2], [-s / 2, s / 2]];
   if (shape === 'tri') { const h = s * 0.866; return [[2 * h / 3, 0], [-h / 3, -s / 2], [-h / 3, s / 2]]; }
   return [[s / 2, 0], [-s / 2, 0]];
 }
+const _Y = new THREE.Vector3(0, 1, 0);
+function cyl(p1, p2, r, seg = 6) {
+  const d = new THREE.Vector3().subVectors(p2, p1), len = d.length();
+  const g = new THREE.CylinderGeometry(r, r, len, seg, 1, true);
+  g.applyMatrix4(new THREE.Matrix4().compose(p1.clone().add(p2).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(_Y, d.normalize()), new THREE.Vector3(1, 1, 1)));
+  return g;
+}
+function boxAt(w, h, dz, x = 0, y = 0, z = 0) { const g = new THREE.BoxGeometry(w, h, dz); g.translate(x, y, z); return g; }
+function strip(g) { const o = new THREE.BufferGeometry(); o.setAttribute('position', g.getAttribute('position')); o.setAttribute('normal', g.getAttribute('normal')); if (g.index) o.setIndex(g.index); return o; }
+function merge(list) { return mergeGeometries(list.map(strip), false); }
+function trussGeo(sys, len, shapeOverride) {
+  const P = props(sys, LIB().materials[sys.mat] || LIB().materials.alu);
+  const offs = sectionOffsets(shapeOverride || sys.shape, P.s), list = [];
+  const pt = (x, o) => new THREE.Vector3(x, o[0], o[1]);
+  offs.forEach(o => list.push(cyl(pt(0, o), pt(len, o), P.r, 8)));
+  const faces = offs.length === 2 ? [[0, 1]] : offs.map((_, i) => [i, (i + 1) % offs.length]);
+  const m = Math.max(1, Math.round(len / Math.max(0.25, P.d)));
+  faces.forEach(([i1, i2]) => { for (let k = 0; k < m; k++) { const xa = k * len / m, xb = (k + 1) * len / m; const [p, q] = k % 2 ? [pt(xa, offs[i2]), pt(xb, offs[i1])] : [pt(xa, offs[i1]), pt(xb, offs[i2])]; list.push(cyl(p, q, Math.max(0.006, P.rd), 5)); } });
+  offs.forEach(o => { list.push(boxAt(0.03, P.r * 2.6, P.r * 2.6, 0.015, o[0], o[1])); list.push(boxAt(0.03, P.r * 2.6, P.r * 2.6, len - 0.015, o[0], o[1])); });
+  return merge(list);
+}
+function cubeGeo(sys) {
+  const P = props(sys, LIB().materials[sys.mat] || LIB().materials.alu), h = P.d / 2 - P.r, list = [];
+  const c = [-h, h]; const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  c.forEach(a => c.forEach(b => { list.push(cyl(V3(-h, a, b), V3(h, a, b), P.r, 8)); list.push(cyl(V3(a, -h, b), V3(a, h, b), P.r, 8)); list.push(cyl(V3(a, b, -h), V3(a, b, h), P.r, 8)); }));
+  list.push(boxAt(P.d * 0.62, P.d * 0.62, P.d * 0.62));
+  return merge(list);
+}
+const GEO = new Map();
+function geoFor(key) {
+  if (GEO.has(key)) return GEO.get(key);
+  const [cat, a, b] = key.split('|'), lib = LIB(), sys = lib.systems[a];
+  let g;
+  if (cat === 'truss') g = trussGeo(sys, +b);
+  else if (cat === 'cube') g = cubeGeo(sys);
+  else if (cat === 'sleeve') { const d = sys.depth / 1000, o = d + SLEEVE_PAD; g = merge([boxAt(o, d + 0.25, 0.06, 0, 0, o / 2 - 0.03), boxAt(o, d + 0.25, 0.06, 0, 0, -o / 2 + 0.03), boxAt(0.06, d + 0.25, o, o / 2 - 0.03), boxAt(0.06, d + 0.25, o, -o / 2 + 0.03)]); }
+  else if (cat === 'top') { const d = sys.depth / 1000; g = merge([trussGeo(sys, 1.0, 'sq'), boxAt(0.04, d + 0.06, d + 0.06, 1.0)]); }
+  else if (cat === 'base') { const d = sys.depth / 1000, w = d + 0.35; g = boxAt(w, 0.03, w, 0, 0.015, 0); }
+  else if (cat === 'outr') { const r = +a; g = merge([cyl(new THREE.Vector3(0, 0.05, 0), new THREE.Vector3(r, 0.05, 0), 0.025, 8), boxAt(0.16, 0.025, 0.16, r, 0.0125, 0), cyl(new THREE.Vector3(r, 0.025, 0), new THREE.Vector3(r, 0.16, 0), 0.02, 8)]); }
+  else if (cat === 'hoist') { const s = Math.sqrt((+a || 500) / 500); g = merge([boxAt(0.26 * s, 0.4 * s, 0.26 * s), cyl(new THREE.Vector3(0, -0.2 * s, 0), new THREE.Vector3(0, -0.36 * s, 0), 0.03, 6)]); }
+  else if (cat === 'eq') { const it = lib.equip[a]; g = it?.cat === 'audio' ? boxAt(0.9, 0.35, 0.6) : boxAt(0.3, 0.42, 0.3); }
+  else if (cat === 'ledcab') g = boxAt(0.5, 0.5, 0.08);
+  else g = boxAt(0.3, 0.3, 0.3);
+  GEO.set(key, g); return g;
+}
+function catColor(p) {
+  if (p.cat === 'truss' || p.cat === 'top') return utilColor(p.util);
+  if (p.cat === 'cube') return col('--steel');
+  if (p.cat === 'sleeve' || p.cat === 'base' || p.cat === 'outr') return col('--dark');
+  if (p.cat === 'hoist') return Number.isFinite(p.util) && p.util > 1 ? col('--crit') : new THREE.Color(0x22272c);
+  if (p.cat === 'ledcab') return new THREE.Color(0x0b0f14);
+  if (p.cat === 'eq') return p.fx === 'audio' ? new THREE.Color(0x1d2328) : col('--accent');
+  return col('--steel');
+}
+
+/* ---------- 3D ---------- */
+const vp = $('#vp');
+let renderer, scene, camera, controls, world, partsGrp, explodeGrp, markerGrp, picks = [], partObjs = [], chainObjs = [];
+let exT = 0, exTarget = 0;
+function initGL() {
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); }
+  catch (e) { vp.insertAdjacentHTML('beforeend', '<div class="glfail">Trình duyệt không bật được WebGL nên không vẽ 3D. Tính tải, bóc item và xuất SketchUp vẫn chạy.</div>'); return false; }
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  vp.prepend(renderer.domElement);
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(45, 1, 0.1, 600);
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.12;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.7));
+  const dl = new THREE.DirectionalLight(0xffffff, 1.5); dl.position.set(20, 40, -10); scene.add(dl);
+  world = new THREE.Group(); partsGrp = new THREE.Group(); explodeGrp = new THREE.Group(); markerGrp = new THREE.Group();
+  scene.add(world, partsGrp, explodeGrp, markerGrp);
+  new ResizeObserver(resize).observe(vp); resize();
+  let down = null;
+  renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || exT > 0.01) return;
+    const r = renderer.domElement.getBoundingClientRect();
+    const p = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    const rc = new THREE.Raycaster(); rc.setFromCamera(p, camera);
+    const hit = rc.intersectObjects(picks, false)[0]; if (!hit) return;
+    const { sid, bi } = hit.object.userData;
+    const g = RES.find(r => r.st.id === sid); const bm = g.beams[bi];
+    const x = clamp((hit.point.x - bm.o.x) * bm.a.x + (hit.point.z - bm.o.z) * bm.a.z, 0, bm.L);
+    const changed = state.sel.sid !== sid;
+    state.sel = { sid, bi, x }; setRTab('tai');
+    if (changed) { renderLeft(); rebuildScene(); } else updateCardSel();
+    renderRight(); updateMarker(); saveState();
+  });
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  (function loop() {
+    requestAnimationFrame(loop);
+    if (exT !== exTarget) { exT = reduce ? exTarget : (exT < exTarget ? Math.min(exTarget, exT + 0.025) : Math.max(exTarget, exT - 0.03)); applyTransforms(); }
+    controls.update(); renderer.render(scene, camera);
+  })();
+  return true;
+}
+function resize() { if (!renderer) return; const w = vp.clientWidth, h = vp.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); }
+function disposeGroup(gr) {
+  gr.traverse(o => { if (!o.userData.shared) o.geometry?.dispose?.(); if (!o.userData.shared) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { m?.map?.dispose?.(); m?.dispose?.(); }); } });
+  gr.clear();
+}
+function label(text, opts = {}) {
+  const lines = String(text).split('\n'), fs = 44, lh = 54;
+  const c = document.createElement('canvas'); const ctx = c.getContext('2d');
+  const font = i => `${i === 0 ? 600 : 500} ${i === 0 ? fs : Math.round(fs * 0.82)}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`;
+  let w = 0; lines.forEach((l, i) => { ctx.font = font(i); w = Math.max(w, ctx.measureText(l).width); });
+  c.width = Math.ceil(w) + 28; c.height = lines.length * lh + 12;
+  ctx.fillStyle = opts.bg || css('--panel'); ctx.globalAlpha = 0.92; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(0, 0, c.width, c.height, 10); else ctx.rect(0, 0, c.width, c.height); ctx.fill();
+  ctx.globalAlpha = 1; ctx.fillStyle = opts.fg || css('--ink'); ctx.textBaseline = 'middle';
+  lines.forEach((l, i) => { ctx.font = font(i); ctx.fillText(l, 14, 6 + lh * i + lh / 2 + 2); });
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  const sc = (opts.scale || 0.55) / lh; sp.scale.set(c.width * sc, c.height * sc, 1); sp.renderOrder = 10;
+  if (opts.anchorBottom) sp.center.set(0.5, 0);
+  return sp;
+}
+const MATS = new Map();
+function matFor(c) { const k = c.getHexString(); if (!MATS.has(k)) MATS.set(k, new THREE.MeshLambertMaterial({ color: c })); return MATS.get(k); }
+let LAYOUT = null;
 function rebuildScene() {
   if (!renderer) return;
-  disposeGroup(world); picks = [];
+  disposeGroup(world); disposeGroup(explodeGrp); partsGrp.clear();
+  MATS.forEach(m => m.dispose()); MATS.clear();
+  picks = []; partObjs = []; chainObjs = [];
   scene.background = col('--floor');
   const V = state.venue;
-  const lineMat = c => new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.9 });
-  // sàn + lưới 1 m
+  const lineMat = (c, op = 0.9) => new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: op });
+  const mk = (arr, c, op) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); return new THREE.LineSegments(g, lineMat(c, op)); };
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(V.W, V.D), new THREE.MeshLambertMaterial({ color: col('--panel-2') }));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(V.W / 2, -0.001, V.D / 2); world.add(floor);
+  floor.rotation.x = -Math.PI / 2; floor.position.set(V.W / 2, -0.002, V.D / 2); world.add(floor);
   const gp = [], gp5 = [];
   for (let x = 0; x <= V.W + 1e-6; x += 1) (Math.round(x) % 5 ? gp : gp5).push(x, 0, 0, x, 0, V.D);
   for (let z = 0; z <= V.D + 1e-6; z += 1) (Math.round(z) % 5 ? gp : gp5).push(0, 0, z, V.W, 0, z);
-  const mk = (arr, c, op) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); const m = lineMat(c); m.opacity = op; return new THREE.LineSegments(g, m); };
   world.add(mk(gp, col('--line'), 0.8), mk(gp5, col('--steel'), 0.8));
   const room = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(V.W, V.H, V.D)), lineMat(col('--steel')));
   room.position.set(V.W / 2, V.H / 2, V.D / 2); world.add(room);
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(V.W, V.D), new THREE.MeshBasicMaterial({ color: V.ceiling ? col('--accent') : col('--crit'), transparent: true, opacity: 0.05, side: THREE.DoubleSide, depthWrite: false }));
   ceil.rotation.x = -Math.PI / 2; ceil.position.set(V.W / 2, V.H, V.D / 2); world.add(ceil);
-  const lw = label(`${fmt(V.W, 1)} m`); lw.position.set(V.W / 2, 0.3, -0.6); world.add(lw);
+  const lw = label(`${fmt(V.W, 1)} m`); lw.position.set(V.W / 2, 0.3, V.D + 0.6); world.add(lw);
   const ld = label(`${fmt(V.D, 1)} m`); ld.position.set(-0.8, 0.3, V.D / 2); world.add(ld);
-  const lh = label(`trần ${fmt(V.H, 1)} m`); lh.position.set(-0.8, V.H, 0); world.add(lh);
-  // sân khấu
+  const lh = label(`trần ${fmt(V.H, 1)} m`); lh.position.set(-0.8, V.H, V.D); world.add(lh);
   const sg = V.stage;
   if (sg && sg.w > 0 && sg.d > 0) {
     const stg = new THREE.Mesh(new THREE.BoxGeometry(sg.w, Math.max(0.02, sg.h), sg.d), new THREE.MeshLambertMaterial({ color: col('--stage') }));
     stg.position.set(sg.x, sg.h / 2, sg.z); world.add(stg);
     const sl = label('Sân khấu', { scale: 0.45 }); sl.position.set(sg.x, sg.h + 0.3, sg.z - sg.d / 2 + 0.4); world.add(sl);
   }
-  // người tham chiếu 1.75 m
   const man = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.75, 12), new THREE.MeshLambertMaterial({ color: col('--muted') }));
   man.position.set(V.W / 2 + 2, 0.875, 1.5); world.add(man);
   const ml = label('1,75 m', { scale: 0.4 }); ml.position.set(V.W / 2 + 2, 2.1, 1.5); world.add(ml);
-
-  const chords = [], diag = [], up = new THREE.Vector3(0, 1, 0);
-  const addChord = (p1, p2, c, r) => chords.push({ p1, p2, c, r });
+  const allParts = [];
   for (const g of RES) {
-    const P = g.P, offs = sectionOffsets(g.prof.shape, P.s), r = Math.max(0.02, P.r * 1.3);
-    const selS = g.st.id === state.sel.sid;
+    const P = g.P, selS = g.st.id === state.sel.sid;
+    buildParts(g).forEach(p => {
+      const mesh = new THREE.Mesh(geoFor(p.key), matFor(catColor(p)));
+      mesh.userData.part = p;
+      partsGrp.add(mesh); partObjs.push(mesh); allParts.push(p);
+      if (p.chain) { const ln = mk([0, 0, 0, 0, 1, 0], V.ceiling ? col('--ink') : col('--crit'), 0.7); ln.userData.part = p; world.add(ln); chainObjs.push(ln); }
+    });
     g.beams.forEach((bm, bi) => {
-      const br = g.br[bi];
-      const A = new THREE.Vector3(bm.a.x, 0, bm.a.z), Sd = new THREE.Vector3(bm.a.z, 0, -bm.a.x);
-      const O = new THREE.Vector3(bm.o.x, bm.yc, bm.o.z);
-      const pt = (x, o) => O.clone().addScaledVector(A, x).addScaledVector(up, o[0]).addScaledVector(Sd, o[1]);
-      const seg = 0.25, nseg = Math.max(1, Math.round(bm.L / seg));
-      for (let k = 0; k < nseg; k++) {
-        const x0 = k * bm.L / nseg, x1 = (k + 1) * bm.L / nseg;
-        let u = NaN;
-        if (br.sol) { const j0 = Math.floor(x0 / br.sol.h), j1 = Math.ceil(x1 / br.sol.h); u = 0; for (let j = j0; j <= Math.min(br.sol.n, j1); j++) u = Math.max(u, br.u[j]); }
-        const c = utilColor(u);
-        offs.forEach(o => addChord(pt(x0, o), pt(x1, o), c, r));
-      }
-      const faces = offs.length === 2 ? [[0, 1]] : offs.map((_, i) => [i, (i + 1) % offs.length]);
-      const step = Math.max(0.25, P.d), m = Math.max(1, Math.round(bm.L / step));
-      faces.forEach(([i1, i2]) => { for (let k = 0; k < m; k++) { const xa = k * bm.L / m, xb = (k + 1) * bm.L / m; const [p, q] = k % 2 ? [pt(xa, offs[i2]), pt(xb, offs[i1])] : [pt(xa, offs[i1]), pt(xb, offs[i2])]; diag.push(p.x, p.y, p.z, q.x, q.y, q.z); } });
-      // khối pick
       const pk = new THREE.Mesh(new THREE.BoxGeometry(bm.L, P.d * 1.6 + 0.2, P.d * 1.6 + 0.2), new THREE.MeshBasicMaterial({ visible: false }));
-      pk.position.copy(O.clone().addScaledVector(A, bm.L / 2)); pk.rotation.y = -Math.atan2(bm.a.z, bm.a.x);
-      pk.userData = { sid: g.st.id, bi }; world.add(pk); picks.push(pk);
-      // mối nối
-      bm.joints.forEach(x => { const ring = new THREE.Mesh(new THREE.BoxGeometry(0.03, P.d + 0.04, P.d + 0.04), new THREE.MeshLambertMaterial({ color: col('--ink') })); ring.position.copy(pt(x, [0, 0])); ring.rotation.y = -Math.atan2(bm.a.z, bm.a.x); world.add(ring); });
-      // pa lăng
-      if (g.st.kind === 'flown') bm.sups.forEach((s, i) => {
-        const h = g.hoists[i]; const base = pt(s.x, [P.d / 2, 0]);
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.45, 0.25), new THREE.MeshLambertMaterial({ color: utilColor(h ? h.util : NaN) }));
-        body.position.set(base.x, base.y + 0.55, base.z); world.add(body);
-        const ch = [base.x, base.y, base.z, base.x, V.H, base.z];
-        world.add(mk(ch, V.ceiling ? col('--ink') : col('--crit'), 0.7));
-      });
-      // thiết bị
-      g.st.eq.filter(e => (e.beam || 0) === bi).forEach(e => {
-        const it = LIB().equip[e.lib]; if (!it) return;
-        const yb = bm.yc - P.d / 2;
-        if (it.kind === 'area') {
-          const w = e.w || 1, h = e.h || 1;
-          const pl = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.09), new THREE.MeshLambertMaterial({ color: 0x0b0f14, emissive: col('--accent'), emissiveIntensity: 0.18 }));
-          const c = pt(clamp(e.x + w / 2, 0, bm.L), [0, 0]); pl.position.set(c.x, yb - 0.1 - h / 2, c.z); pl.rotation.y = -Math.atan2(bm.a.z, bm.a.x); world.add(pl);
-        } else if (it.kind === 'point') {
-          const q = Math.max(1, e.qty || 1);
-          for (let i = 0; i < q; i++) {
-            const x = clamp(e.x + (i - (q - 1) / 2) * 0.35, 0, bm.L);
-            const big = it.cat === 'audio';
-            const bx = new THREE.Mesh(new THREE.BoxGeometry(big ? 0.9 : 0.3, big ? 0.35 : 0.42, big ? 0.6 : 0.3), new THREE.MeshLambertMaterial({ color: big ? col('--ink') : col('--accent') }));
-            const c = pt(x, [0, 0]); bx.position.set(c.x, yb - (big ? 0.25 : 0.27), c.z); bx.rotation.y = -Math.atan2(bm.a.z, bm.a.x); world.add(bx);
-          }
-        }
-      });
-      // góc
-      if (bm.corner > 0 && g.st.kind === 'goal') [bm.corner / 2, bm.L - bm.corner / 2].forEach(x => { const cb = new THREE.Mesh(new THREE.BoxGeometry(P.d, P.d, P.d), new THREE.MeshLambertMaterial({ color: col('--steel') })); cb.position.copy(pt(x, [0, 0])); world.add(cb); });
+      pk.userData = { sid: g.st.id, bi, base: new THREE.Vector3(bm.o.x + bm.a.x * bm.L / 2, bm.yc, bm.o.z + bm.a.z * bm.L / 2), drop: g.st.kind === 'grid' ? Math.max(0, g.st.H - P.d - 1.2) : 0 };
+      pk.rotation.y = -Math.atan2(bm.a.z, bm.a.x); world.add(pk); picks.push(pk);
     });
-    // tháp
-    g.towers.forEach((t, ti) => {
-      const tr = g.towerRes[ti]; const c = utilColor(tr ? tr.util : NaN);
-      const ax = new THREE.Vector3(Math.cos(g.axisRot), 0, Math.sin(g.axisRot)), sd = new THREE.Vector3(-Math.sin(g.axisRot), 0, Math.cos(g.axisRot));
-      const top = g.st.kind === 'grid' ? g.st.H + 1.0 : g.st.H - P.d;
-      const tp = (y, o) => new THREE.Vector3(t.x, y, t.z).addScaledVector(ax, o[0]).addScaledVector(sd, o[1]);
-      const toffs = sectionOffsets('sq', P.s);
-      toffs.forEach(o => addChord(tp(0.02, o), tp(top, o), c, r));
-      const m2 = Math.max(1, Math.round(top / Math.max(0.25, P.d)));
-      toffs.forEach((_, i) => { const i2 = (i + 1) % 4; for (let k = 0; k < m2; k++) { const ya = k * top / m2, yb = (k + 1) * top / m2; const [p, q] = k % 2 ? [tp(ya, toffs[i2]), tp(yb, toffs[i])] : [tp(ya, toffs[i]), tp(yb, toffs[i2])]; diag.push(p.x, p.y, p.z, q.x, q.y, q.z); } });
-      const bp = new THREE.Mesh(new THREE.BoxGeometry(g.st.kind === 'grid' ? 1.2 : 0.7, 0.03, g.st.kind === 'grid' ? 1.2 : 0.7), new THREE.MeshLambertMaterial({ color: col('--ink') }));
-      bp.position.set(t.x, 0.015, t.z); bp.rotation.y = -g.axisRot; world.add(bp);
-      if (g.st.kind === 'grid') { const sb = new THREE.Mesh(new THREE.BoxGeometry(P.d + 0.12, P.d + 0.1, P.d + 0.12), new THREE.MeshLambertMaterial({ color: col('--steel') })); sb.position.set(t.x, g.st.H - P.d / 2, t.z); sb.rotation.y = -g.axisRot; world.add(sb); }
-    });
-    const bm0 = g.beams[0];
-    const cx = g.st.x, cz = g.st.z, topY = Math.max(...g.beams.map(b => b.yc)) + P.d / 2 + (g.st.kind === 'flown' ? 1.2 : 0.6);
+    const topY = Math.max(...g.beams.map(b => b.yc), ...g.towers.map(t => t.top)) + P.d / 2 + (g.st.kind === 'flown' || g.st.kind === 'box' ? 1.2 : 0.5);
     const lb = label(g.st.name, { scale: selS ? 0.6 : 0.48, fg: selS ? css('--accent-ink') : css('--ink'), bg: selS ? css('--accent') : css('--panel') });
-    lb.position.set(cx, topY, cz); world.add(lb);
+    lb.position.set(g.st.x, topY, g.st.z); lb.userData.assembled = true; world.add(lb);
   }
-  if (chords.length) {
-    const geo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
-    const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), chords.length);
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
-    chords.forEach((c, i) => { const d = c.p2.clone().sub(c.p1); const len = d.length(); q.setFromUnitVectors(Y, d.normalize()); m4.compose(c.p1.clone().add(c.p2).multiplyScalar(0.5), q, new THREE.Vector3(c.r, len, c.r)); im.setMatrixAt(i, m4); im.setColorAt(i, c.c); });
-    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    world.add(im);
-  }
-  if (diag.length) world.add(mk(diag, col('--steel'), 0.95));
+  layoutExplode(allParts);
+  applyTransforms();
   updateMarker();
+}
+/* Bung item: xếp từng nhóm item thành hàng ở bãi tập kết phía trước venue (z âm) */
+function itemSize(key) {
+  const [cat, a, b] = key.split('|'), sys = LIB().systems[a], d = sys ? sys.depth / 1000 : 0.3;
+  if (cat === 'truss') return { w: +b, d, h: d, start: true };
+  if (cat === 'top') return { w: 1.05, d: d + 0.06, h: d + 0.06, start: true };
+  if (cat === 'outr') return { w: +a + 0.1, d: 0.18, h: 0.16, start: true, floor: true };
+  if (cat === 'cube') return { w: d, d, h: d };
+  if (cat === 'sleeve') return { w: d + SLEEVE_PAD, d: d + SLEEVE_PAD, h: d + 0.25 };
+  if (cat === 'base') return { w: d + 0.35, d: d + 0.35, h: 0.03, floor: true };
+  if (cat === 'hoist') { const s = Math.sqrt((+a || 500) / 500); return { w: 0.26 * s, d: 0.26 * s, h: 0.56 * s, yOff: 0.36 * s }; }
+  if (cat === 'eq') return LIB().equip[a]?.cat === 'audio' ? { w: 0.9, d: 0.6, h: 0.35 } : { w: 0.3, d: 0.3, h: 0.42 };
+  if (cat === 'ledcab') return { w: 0.5, d: 0.08, h: 0.5 };
+  return { w: 0.3, d: 0.3, h: 0.3 };
+}
+function layoutExplode(parts) {
+  const V = state.venue, groups = new Map();
+  parts.forEach(p => { if (!groups.has(p.key)) groups.set(p.key, []); groups.get(p.key).push(p); });
+  const keys = [...groups.keys()].sort((a, b) => {
+    const A = a.split('|'), B = b.split('|');
+    const ca = CAT_ORDER.indexOf(A[0]), cb = CAT_ORDER.indexOf(B[0]); if (ca !== cb) return ca - cb;
+    if (A[0] !== 'outr' && A[0] !== 'hoist' && A[1] !== B[1]) return A[1] < B[1] ? -1 : 1;
+    return (+B[2] || +B[1] || 0) - (+A[2] || +A[1] || 0);
+  });
+  const maxW = Math.max(V.W, 22), Q0 = new THREE.Quaternion();
+  let cx = 0, rowZ = -2.4, rowDepth = 0, lastCat = null, usedW = 0;
+  keys.forEach(key => {
+    const list = groups.get(key), n = list.length, s = itemSize(key), gap = 0.12, cat = key.split('|')[0];
+    const perCol = s.start ? Math.min(n, 10) : Math.max(1, Math.min(n, Math.ceil(Math.sqrt(n * (s.w + gap) / (s.d + gap)))));
+    const cols = Math.ceil(n / perCol), pitchX = s.w + (s.start ? 0.35 : gap);
+    const kgEach = itemKg(key);
+    const sp = label(`${itemName(key)}\n× ${n}${kgEach ? ` · ${fmt(kgEach * n)} kg` : ''}`, { scale: 0.5, anchorBottom: true });
+    const bw = Math.max(cols * pitchX, sp.scale.x + 0.3), bd = perCol * (s.d + gap);
+    const newCatRow = lastCat && (cat === 'eq' || cat === 'ledcab') !== (lastCat === 'eq' || lastCat === 'ledcab');
+    if (cx > 0 && (cx + bw > maxW || newCatRow)) { rowZ -= rowDepth + 2.2; cx = 0; rowDepth = 0; }
+    list.forEach((p, i) => {
+      const c = Math.floor(i / perCol), r = i % perCol;
+      const x = maxW - (cx + c * pitchX + (s.start ? s.w : s.w / 2)); // lật trục x để đọc trái → phải khi nhìn từ phía khán giả
+      const z = rowZ - r * (s.d + gap) - s.d / 2;
+      const y = s.floor ? 0 : s.h / 2 + (s.yOff || 0) - (cat === 'hoist' ? s.h / 2 : 0);
+      p.ex = new THREE.Vector3(x, y, z); p.exq = Q0;
+    });
+    sp.position.set(maxW - (cx + bw / 2), 0.45, rowZ + 0.3); explodeGrp.add(sp);
+    rowDepth = Math.max(rowDepth, bd); cx += bw + 0.8; usedW = Math.max(usedW, cx); lastCat = cat;
+  });
+  const hw = buildBOM().filter(i => i.grp.startsWith('3.') || (i.grp.startsWith('4.') && !i.key)).slice(0, 8).map(i => `${i.name}: ${fmt(i.qty)}`).join('\n');
+  const lastRowZ = rowZ - rowDepth - 2.2;
+  let minX = maxW - usedW;
+  if (hw) { const sp = label(`Phụ kiện đi kèm (không vẽ 3D)\n${hw}`, { scale: 0.5, anchorBottom: true }); sp.position.set(minX - sp.scale.x / 2, 0.3, -3); minX -= sp.scale.x + 0.6; explodeGrp.add(sp); }
+  LAYOUT = { minZ: lastRowZ + 1.2, maxX: maxW, minX };
+}
+const ease = t => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+const _q = new THREE.Quaternion();
+function applyTransforms() {
+  const e = ease(exT), lift = ui.lift;
+  partObjs.forEach(m => {
+    const p = m.userData.part;
+    const ax = p.pos.x, ay = p.pos.y - p.drop * (1 - lift), az = p.pos.z;
+    if (p.ex && e > 0) { m.position.set(ax + (p.ex.x - ax) * e, ay + (p.ex.y - ay) * e, az + (p.ex.z - az) * e); _q.slerpQuaternions(p.quat, p.exq, e); m.quaternion.copy(_q); }
+    else { m.position.set(ax, ay, az); m.quaternion.copy(p.quat); }
+  });
+  chainObjs.forEach(ln => {
+    const p = ln.userData.part, a = ln.geometry.attributes.position;
+    a.setXYZ(0, p.pos.x, p.hookY, p.pos.z); a.setXYZ(1, p.pos.x, state.venue.H, p.pos.z); a.needsUpdate = true;
+    ln.visible = e < 0.02;
+  });
+  world.children.forEach(o => { if (o.userData.assembled) o.visible = e < 0.5; });
+  picks.forEach(pk => { pk.position.copy(pk.userData.base); pk.position.y -= pk.userData.drop * (1 - lift); });
+  explodeGrp.visible = e > 0.9;
+  markerGrp.visible = e < 0.02;
+  $('#legend').hidden = e > 0.5;
 }
 function updateMarker() {
   if (!renderer) return;
   disposeGroup(markerGrp);
   const g = curG(), br = curBR(); if (!g || !br) return;
   const bm = br.bm, x = clamp(state.sel.x, 0, bm.L);
-  const p = new THREE.Vector3(bm.o.x + bm.a.x * x, bm.yc, bm.o.z + bm.a.z * x);
+  const drop = g.st.kind === 'grid' ? Math.max(0, g.st.H - g.P.d - 1.2) * (1 - ui.lift) : 0;
+  const p = new THREE.Vector3(bm.o.x + bm.a.x * x, bm.yc - drop, bm.o.z + bm.a.z * x);
   const s = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.12, g.P.d * 0.5), 20, 14), new THREE.MeshBasicMaterial({ color: col('--accent'), transparent: true, opacity: 0.85, depthTest: false }));
   s.position.copy(p); s.renderOrder = 5; markerGrp.add(s);
-  const geo = new THREE.BufferGeometry().setFromPoints([p, new THREE.Vector3(p.x, 0, p.z)]);
-  const ln = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: col('--accent'), dashSize: 0.2, gapSize: 0.15 }));
+  const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, new THREE.Vector3(p.x, 0, p.z)]), new THREE.LineDashedMaterial({ color: col('--accent'), dashSize: 0.2, gapSize: 0.15 }));
   ln.computeLineDistances(); markerGrp.add(ln);
 }
 let curView = 'persp';
@@ -884,38 +1039,173 @@ function setView(v) {
   if (v === 'top') camera.position.set(V.W / 2, m * 1.55, V.D / 2 + 0.01);
   else if (v === 'front') camera.position.set(V.W / 2, V.H * 0.45, -m * 1.25);
   else if (v === 'side') camera.position.set(V.W + m * 1.25, V.H * 0.45, V.D / 2);
+  else if (v === 'explode' && LAYOUT) { const cz = (LAYOUT.minZ - 2.4) / 2, cx = (LAYOUT.maxX + LAYOUT.minX) / 2, span = Math.max(LAYOUT.maxX - LAYOUT.minX, Math.abs(LAYOUT.minZ)); controls.target.set(cx, 0, cz); const k = Math.max(0.8, 1.15 / Math.max(0.5, camera.aspect)); camera.position.set(cx, span * 1.0 * k, cz - span * 0.4 * k); }
   else camera.position.set(V.W * 1.05, V.H * 1.45, -V.D * 0.75);
   camera.updateProjectionMatrix(); controls.update();
   document.querySelectorAll('#vbar [data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+}
+function setExplode(on) {
+  ui.explode = on; exTarget = on ? 1 : 0;
+  $('#btnExplode').setAttribute('aria-pressed', String(on));
+  $('#btnExplode').textContent = on ? 'Lắp lại khung' : 'Bung item';
+  $('#vhint').textContent = on ? 'Item xếp theo nhóm ở bãi tập kết trước venue · số lượng ghi trên mỗi nhóm' : 'Bấm vào truss để đọc tải tại điểm · kéo để xoay · lăn để zoom';
+  setView(on ? 'explode' : 'persp');
+  if (!$('#rp-bom').hidden) renderBOM();
+}
+$('#btnExplode').addEventListener('click', () => setExplode(!ui.explode));
+function updateLiftUI() {
+  $('#liftBox').hidden = !RES.some(g => g.st.kind === 'grid');
+  $('#liftVal').textContent = `${fmt(ui.lift * 100)}%`;
+}
+$('#liftSlider').addEventListener('input', e => { ui.lift = +e.target.value; $('#liftVal').textContent = `${fmt(ui.lift * 100)}%`; applyTransforms(); updateMarker(); });
+
+/* ---------- Xuất SketchUp (COLLADA .dae, mỗi loại item là một component) ---------- */
+function buildDAE() {
+  const V = state.venue, keys = new Map(), nodesXml = [];
+  const f = n => (Math.abs(n) < 1e-7 ? 0 : n).toFixed(4);
+  const mats = { alu: [0.72, 0.75, 0.77], steel: [0.5, 0.54, 0.57], dark: [0.2, 0.24, 0.27], light: [0.05, 0.42, 0.51], audio: [0.12, 0.14, 0.16], led: [0.04, 0.05, 0.07], floor: [0.86, 0.88, 0.89], stage: [0.45, 0.48, 0.5] };
+  const matOf = key => { const [cat, a] = key.split('|'); if (cat === 'truss' || cat === 'top') return LIB().systems[a]?.mat === 'steel' ? 'steel' : 'alu'; if (cat === 'cube') return 'steel'; if (cat === 'eq') return LIB().equip[a]?.cat === 'audio' ? 'audio' : 'light'; if (cat === 'ledcab') return 'led'; return 'dark'; };
+  const geomXml = (id, g) => {
+    const pos = g.getAttribute('position'), idx = g.index ? Array.from(g.index.array) : [...Array(pos.count).keys()];
+    const arr = []; for (let i = 0; i < pos.count; i++) arr.push(f(pos.getX(i)), f(pos.getY(i)), f(pos.getZ(i)));
+    return `<geometry id="${id}" name="${id}"><mesh><source id="${id}-p"><float_array id="${id}-pa" count="${arr.length}">${arr.join(' ')}</float_array><technique_common><accessor source="#${id}-pa" count="${pos.count}" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source><vertices id="${id}-v"><input semantic="POSITION" source="#${id}-p"/></vertices><triangles material="m" count="${idx.length / 3}"><input semantic="VERTEX" source="#${id}-v" offset="0"/><p>${idx.join(' ')}</p></triangles></mesh></geometry>`;
+  };
+  const inst = (gid, mat) => `<instance_geometry url="#${gid}"><bind_material><technique_common><instance_material symbol="m" target="#mat-${mat}"/></technique_common></bind_material></instance_geometry>`;
+  const m4 = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
+  const mtx = (pos, q) => { m4.compose(pos, q, one); const e = m4.elements; return [0, 1, 2, 3].map(r => [0, 1, 2, 3].map(c => f(e[c * 4 + r])).join(' ')).join(' '); };
+  const safe = s => ascii(s).replace(/[^\w.\- ]/g, '').trim().replace(/\s+/g, '_');
+  RES.forEach(g => {
+    const kids = buildParts(g).map(p => {
+      if (!keys.has(p.key)) keys.set(p.key, { id: 'c' + keys.size, name: safe(itemName(p.key)) });
+      const k = keys.get(p.key);
+      return `<node name="${k.name}"><matrix>${mtx(p.pos, p.quat)}</matrix><instance_node url="#${k.id}"/></node>`;
+    });
+    nodesXml.push(`<node name="${safe(g.st.name)}">${kids.join('')}</node>`);
+  });
+  const geos = [], libNodes = [];
+  keys.forEach((v, key) => { geos.push(geomXml('g' + v.id, geoFor(key))); libNodes.push(`<node id="${v.id}" name="${v.name}">${inst('g' + v.id, matOf(key))}</node>`); });
+  const floor = new THREE.PlaneGeometry(V.W, V.D); floor.rotateX(-Math.PI / 2); floor.translate(V.W / 2, 0, V.D / 2);
+  geos.push(geomXml('gfloor', floor));
+  const extra = [`<node name="San_venue">${inst('gfloor', 'floor')}</node>`];
+  const sg = V.stage; if (sg && sg.w > 0) { const sb = new THREE.BoxGeometry(sg.w, Math.max(0.02, sg.h), sg.d); sb.translate(sg.x, sg.h / 2, sg.z); geos.push(geomXml('gstage', sb)); extra.push(`<node name="San_khau">${inst('gstage', 'stage')}</node>`); }
+  const fx = Object.entries(mats).map(([k, c]) => `<effect id="fx-${k}"><profile_COMMON><technique sid="common"><lambert><diffuse><color>${c.join(' ')} 1</color></diffuse></lambert></technique></profile_COMMON></effect>`).join('');
+  const ms = Object.keys(mats).map(k => `<material id="mat-${k}" name="${k}"><instance_effect url="#fx-${k}"/></material>`).join('');
+  const now = new Date().toISOString().slice(0, 19);
+  return `<?xml version="1.0" encoding="utf-8"?>
+<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
+<asset><contributor><authoring_tool>Truss Rigging Planner</authoring_tool></contributor><created>${now}</created><modified>${now}</modified><unit name="meter" meter="1"/><up_axis>Z_UP</up_axis></asset>
+<library_effects>${fx}</library_effects>
+<library_materials>${ms}</library_materials>
+<library_geometries>${geos.join('\n')}</library_geometries>
+<library_nodes>${libNodes.join('\n')}</library_nodes>
+<library_visual_scenes><visual_scene id="scene" name="scene"><node name="${safe(state.name || 'Truss_plan') || 'Truss_plan'}"><matrix>1 0 0 0 0 0 -1 0 0 1 0 0 0 0 0 1</matrix>${extra.join('')}${nodesXml.join('\n')}</node></visual_scene></library_visual_scenes>
+<scene><instance_visual_scene url="#scene"/></scene>
+</COLLADA>`;
+}
+function yymmdd() { const d = new Date(); return String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); }
+const fileBase = () => `${yymmdd()}_Truss_${ascii(state.name || 'DuAn').replace(/[^\w]+/g, '')}_v1`;
+let dlNS;
+async function downloadsNS() { if (dlNS !== undefined) return dlNS; try { dlNS = window.claude?.use ? await window.claude.use('downloads') : null; } catch (e) { dlNS = null; } return dlNS; }
+async function saveFile(filename, data) {
+  const dl = await downloadsNS();
+  if (!dl) { toast('Trang đang mở ngoài claude.ai nên không tải file được. Mở link artifact trong claude.ai để tải.'); return false; }
+  try { await dl.save({ filename, data }); toast(`Đã tải ${filename}`); return true; }
+  catch (e) { if (e?.code !== 'declined') toast(`Không tải được: ${e?.message || e?.code || 'lỗi'}`); return false; }
+}
+$('#btnSkp').addEventListener('click', async () => {
+  if (!window.JSZip) { toast('Thư viện nén chưa tải xong, thử lại sau vài giây.'); return; }
+  const zip = new window.JSZip();
+  zip.file(`${fileBase()}.dae`, buildDAE());
+  zip.file(`${fileBase()}_BocItem.csv`, '﻿' + bomCSV(buildBOM(), ','));
+  zip.file('HUONG_DAN.txt', 'Mo SketchUp > File > Import... > chon loai file COLLADA (*.dae) > chon file .dae trong thu muc nay.\r\nTrong Options de don vi Meters, bo chon "Merge coplanar faces".\r\nMoi item (truss tung chieu dai, cube, long, de, chan choai, pa lang, den, LED cabinet) la mot Component rieng.\r\nWindow > Default Tray > Components > In Model: xem tung loai; Entity Info hien so luong instance.\r\nMoi khung la mot Group dat dung vi tri trong venue. Mat san va san khau di kem.\r\n');
+  const blob = await zip.generateAsync({ type: 'blob' });
+  saveFile(`${fileBase()}_SketchUp.zip`, blob);
+});
+
+/* ---------- Nhập GDTF / MVR / danh sách ---------- */
+async function readGDTF(zip) {
+  const f = zip.file('description.xml') || zip.file(/description\.xml$/i)[0]; if (!f) return null;
+  const doc = new DOMParser().parseFromString(await f.async('string'), 'application/xml');
+  const ft = doc.querySelector('FixtureType'); if (!ft) return null;
+  const w = doc.querySelector('PhysicalDescriptions Properties Weight') || doc.querySelector('Weight');
+  return { name: `${ft.getAttribute('Manufacturer') || ''} ${ft.getAttribute('LongName') || ft.getAttribute('Name') || ''}`.trim(), kg: w ? parseFloat(w.getAttribute('Value')) : NaN };
+}
+function addEquip(name, kg, src) {
+  const lib = LIB(); const found = Object.entries(lib.equip).find(([, e]) => e.name === name);
+  if (found) { if (Number.isFinite(kg) && kg > 0) found[1].kg = kg; found[1].src = src; return found[0]; }
+  const key = 'x' + uid(); lib.equip[key] = { name, kg: Number.isFinite(kg) ? kg : 0, kind: 'point', clamps: 2, cat: 'light', src }; return key;
+}
+async function importFiles(files) {
+  const results = [];
+  for (const file of files) {
+    try {
+      if (/\.(csv|txt)$/i.test(file.name)) { results.push(...parseList(await file.text(), 'CSV')); continue; }
+      if (!window.JSZip) throw new Error('thư viện nén chưa tải xong');
+      const zip = await window.JSZip.loadAsync(file);
+      if (/\.gdtf$/i.test(file.name)) { const r = await readGDTF(zip); if (r) results.push({ ...r, count: 1, key: addEquip(r.name, r.kg, 'GDTF') }); else throw new Error('không thấy description.xml'); }
+      else if (/\.mvr$/i.test(file.name)) {
+        const sf = zip.file('GeneralSceneDescription.xml'); if (!sf) throw new Error('thiếu GeneralSceneDescription.xml');
+        const doc = new DOMParser().parseFromString(await sf.async('string'), 'application/xml');
+        const counts = new Map();
+        doc.querySelectorAll('Fixture').forEach(fx => { const spec = fx.querySelector('GDTFSpec')?.textContent?.trim(); if (spec) counts.set(spec, (counts.get(spec) || 0) + 1); });
+        if (!counts.size) throw new Error('file không có đèn (Fixture)');
+        for (const [spec, count] of counts) {
+          const inner = zip.file(spec) || zip.file(spec + '.gdtf');
+          let r = { name: spec.replace(/\.gdtf$/i, '').replace(/@/g, ' '), kg: NaN };
+          if (inner) { const z2 = await window.JSZip.loadAsync(await inner.async('arraybuffer')); r = (await readGDTF(z2)) || r; }
+          results.push({ ...r, count, key: addEquip(r.name, r.kg, 'MVR') });
+        }
+      } else throw new Error('chỉ nhận .gdtf, .mvr, .csv');
+    } catch (e) { results.push({ name: `${file.name}: không đọc được (${e.message || e})`, kg: NaN, count: 0, err: true }); }
+  }
+  return results;
+}
+function parseList(text, src) {
+  const out = [];
+  text.split(/\r?\n/).forEach(line => {
+    const c = line.split(/\t|;/).map(s => s.trim()).filter(Boolean);
+    if (c.length < 2) return; const kg = parseFloat(c[1].replace(',', '.')); if (!Number.isFinite(kg)) return;
+    const count = c[2] ? parseInt(c[2]) || 1 : 1;
+    out.push({ name: c[0], kg, count, key: addEquip(c[0], kg, src) });
+  });
+  return out;
+}
+function showImportResults(res) {
+  const g = curG(), bm = g ? g.beams[state.sel.bi] || g.beams[0] : null;
+  openModal('Kết quả nhập thiết bị', `
+    ${res.length ? `<div class="tblwrap"><table><thead><tr><th>Thiết bị</th><th class="n">kg</th><th class="n">SL</th><th></th></tr></thead><tbody>
+    ${res.map((r, i) => `<tr><td>${esc(r.name)}${!r.err && !(r.kg > 0) ? `<br><span class="hint" style="color:${css('--crit')}">File không có khối lượng, nhập tay ở tab Thư viện</span>` : ''}</td><td class="n">${r.kg > 0 ? fmt(r.kg, 1) : '—'}</td><td class="n">${r.count || ''}</td>
+    <td>${!r.err && bm ? `<button class="btn sm" data-imp="${i}">Rải ${r.count} lên ${esc(g.st.name)} · ${bm.label}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="hint">Không đọc được thiết bị nào. Mỗi dòng cần dạng "Tên; kg; số lượng".</div>'}
+    <div class="hint">Thiết bị đã vào thư viện (cột Nguồn ghi GDTF / MVR / CSV). Nút "Rải" đặt đều số lượng đó trên cạnh đang chọn.</div>`);
+  $('#mBody').querySelectorAll('[data-imp]').forEach(b => b.onclick = () => {
+    const r = res[+b.dataset.imp], st = g.st, n = Math.max(1, r.count);
+    for (let k = 0; k < n; k++) st.eq.push({ id: uid(), lib: r.key, beam: state.sel.bi, x: Math.round((n === 1 ? (bm.c0 + bm.c1) / 2 : bm.c0 + 0.3 + k * (bm.c1 - bm.c0 - 0.6) / (n - 1)) * 100) / 100, qty: 1 });
+    b.disabled = true; b.textContent = 'Đã rải'; schedule(true);
+  });
 }
 
 /* ---------- UI trái ---------- */
 const left = $('#leftBody');
 function opt(map, sel) { return Object.entries(map).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(v.name || v)}</option>`).join(''); }
 function num(k, val, lab, unit = '', step = 0.1, extra = '') { return `<div class="f ${extra}"><label for="i_${k}">${lab}${unit ? ` <span class="unit">(${unit})</span>` : ''}</label><input id="i_${k}" type="number" step="${step}" value="${val}" data-k="${k}"></div>`; }
-function pillFor(u) {
-  if (!Number.isFinite(u)) return '<span class="pill na">—</span>';
-  const c = u > 1 ? 'crit' : u > 0.75 ? 'warn' : 'ok';
-  return `<span class="pill ${c}">${fmt(u * 100)}%</span>`;
-}
+function pillFor(u) { if (!Number.isFinite(u)) return '<span class="pill na">—</span>'; const c = u > 1 ? 'crit' : u > 0.75 ? 'warn' : 'ok'; return `<span class="pill ${c}">${fmt(u * 100)}%</span>`; }
+function tons(w) { return `${fmt(w / 1000, 2).replace(/,00$/, '').replace(/(,\d)0$/, '$1')} tấn`; }
 function renderLeft() {
   const t = state.ui.ltab;
   document.querySelectorAll('#ltabs [data-ltab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ltab === t)));
-  if (t === 'venue') left.innerHTML = venueHTML();
-  else if (t === 'khung') left.innerHTML = khungHTML();
-  else if (t === 'tb') left.innerHTML = tbHTML();
-  else left.innerHTML = libHTML();
+  left.innerHTML = t === 'venue' ? venueHTML() : t === 'khung' ? khungHTML() : t === 'tb' ? tbHTML() : libHTML();
 }
 function venueHTML() {
   const V = state.venue, s = V.stage;
   return `
+  <div class="f"><label for="i_pname">Tên dự án (dùng đặt tên file xuất)</label><input id="i_pname" value="${esc(state.name || '')}" data-k="name" data-text="1"></div>
   <h3>Kích thước venue</h3>
   <div class="fields">
     ${num('venue.W', V.W, 'Chiều ngang', 'm', 0.5)}${num('venue.D', V.D, 'Chiều sâu', 'm', 0.5)}
-    ${num('venue.H', V.H, 'Chiều cao thông thủy', 'm', 0.1)}
+    ${num('venue.H', V.H, 'Cao thông thủy', 'm', 0.1)}
     <div class="f"><label>Điểm treo trần</label><label class="check"><input type="checkbox" id="i_ceil" data-k="venue.ceiling" data-rr="1" ${V.ceiling ? 'checked' : ''}> Có (treo motor được)</label></div>
   </div>
-  <div class="hint">Gốc tọa độ ở góc trước-trái. Trục x theo chiều ngang, z theo chiều sâu (z = 0 phía khán giả).</div>
+  <div class="hint">Gốc tọa độ ở góc trước-trái. x theo chiều ngang, z theo chiều sâu (z = 0 phía khán giả). Bãi tập kết khi bung item nằm trước venue.</div>
   <h3>Sân khấu</h3>
   <div class="fields">
     ${num('venue.stage.w', s.w, 'Rộng', 'm', 0.5)}${num('venue.stage.d', s.d, 'Sâu', 'm', 0.5)}
@@ -925,104 +1215,121 @@ function venueHTML() {
   <h3>Hệ số tính</h3>
   <div class="fields">
     ${num('venue.df', V.df, 'Hệ số động', '×', 0.05)}${num('venue.defl', V.defl, 'Giới hạn võng L/…', '', 10)}
+    ${num('venue.hpct', V.hpct ?? 5, 'Lực ngang giả định', '% tải đứng', 0.5)}${num('venue.wind', V.wind ?? 0, 'Gió (ngoài trời)', 'm/s', 1)}
   </div>
-  <div class="hint">Hệ số động nhân vào mọi tải (tự trọng, thiết bị) để kể đến rung khi motor chạy, giật khi dừng. Thường dùng 1,2 cho pa lăng tốc độ thường.</div>`;
+  <div class="hint">Hệ số động kể đến rung khi motor chạy, giật khi dừng (thường 1,2). Lực ngang và gió dùng để tính chân choãi: trong nhà để gió 0; ngoài trời nhập tốc độ gió thiết kế, khi đó màn LED rất dễ làm lật khung.</div>`;
 }
 function khungHTML() {
   const lib = LIB();
   return `
-  <div class="row"><button class="btn sm" data-act="add" data-kind="flown">+ Treo motor</button><button class="btn sm" data-act="add" data-kind="goal">+ Goalpost</button><button class="btn sm" data-act="add" data-kind="grid">+ Ground support</button></div>
+  <div class="row"><button class="btn sm" data-act="add" data-kind="flown">+ Thanh treo</button><button class="btn sm" data-act="add" data-kind="box">+ Khung vuông treo</button><button class="btn sm" data-act="add" data-kind="goal">+ Goalpost</button><button class="btn sm" data-act="add" data-kind="grid">+ Ground support</button></div>
   ${state.structs.length ? '' : '<div class="hint">Chưa có khung. Thêm một khung để bắt đầu.</div>'}
   ${state.structs.map((st, i) => {
     const g = RES.find(r => r.st.id === st.id); const sel = st.id === state.sel.sid;
+    const lbL = st.kind === 'grid' ? 'Tâm tháp ↔ tâm tháp (dài)' : st.kind === 'box' ? 'Dài ngoài' : 'Dài nhịp', lbW = st.kind === 'grid' ? 'Tâm tháp ↔ tâm tháp (rộng)' : 'Rộng ngoài';
     return `<div class="card ${sel ? 'sel' : ''}" data-card="${st.id}">
       <div class="card-h" data-act="sel" data-sid="${st.id}" tabindex="0"><span class="name">${esc(st.name)}</span><span class="kind">${KINDS[st.kind]}</span><span data-pill="${st.id}">${pillFor(g?.maxU)}</span></div>
       ${sel ? `<div class="card-b">
         <div class="fields">
           <div class="f wide"><label for="i_nm${i}">Tên khung</label><input id="i_nm${i}" value="${esc(st.name)}" data-k="structs.${i}.name" data-text="1"></div>
           <div class="f"><label for="i_k${i}">Kiểu lắp</label><select id="i_k${i}" data-k="structs.${i}.kind" data-rr="1">${opt(KINDS, st.kind)}</select></div>
-          <div class="f"><label for="i_p${i}">Loại truss</label><select id="i_p${i}" data-k="structs.${i}.prof" data-rr="1">${opt(lib.profiles, st.prof)}</select></div>
-          <div class="f"><label for="i_m${i}">Vật liệu</label><select id="i_m${i}" data-k="structs.${i}.mat" data-rr="1">${opt(lib.materials, st.mat)}</select></div>
-          <div class="f"><label for="i_c${i}">Cách nối</label><select id="i_c${i}" data-k="structs.${i}.conn" data-rr="1">${opt(lib.conns, st.conn)}</select></div>
-          ${num(`structs.${i}.L`, st.L, st.kind === 'grid' ? 'Dài (cạnh trước/sau)' : 'Dài nhịp', 'm', 0.5)}
-          ${st.kind === 'grid' ? num(`structs.${i}.W`, st.W, 'Rộng (cạnh trái/phải)', 'm', 0.5) : ''}
-          ${num(`structs.${i}.H`, st.H, st.kind === 'flown' ? 'Cao trim (đáy truss)' : 'Cao đỉnh khung', 'm', 0.1)}
+          <div class="f"><label for="i_p${i}">Hệ truss</label><select id="i_p${i}" data-k="structs.${i}.sys" data-rr="1">${opt(lib.systems, st.sys)}</select></div>
+          <div class="f wide"><label for="i_c${i}">Cách nối</label><select id="i_c${i}" data-k="structs.${i}.conn" data-rr="1">${opt(lib.conns, st.conn)}</select></div>
+          ${num(`structs.${i}.L`, st.L, lbL, 'm', 0.5)}
+          ${st.kind === 'grid' || st.kind === 'box' ? num(`structs.${i}.W`, st.W, lbW, 'm', 0.5) : ''}
+          ${num(`structs.${i}.H`, st.H, st.kind === 'flown' || st.kind === 'box' ? 'Cao trim (đáy truss)' : 'Cao đỉnh khung', 'm', 0.1)}
           ${num(`structs.${i}.x`, st.x, 'Tâm x', 'm', 0.5)}${num(`structs.${i}.z`, st.z, 'Tâm z', 'm', 0.5)}
           ${num(`structs.${i}.rot`, st.rot, 'Xoay', '°', 15)}
           ${st.kind === 'flown' ? `${num(`structs.${i}.hoists`, st.hoists, 'Số pa lăng', '', 1)}${num(`structs.${i}.inset`, st.inset, 'Cách đầu thanh', 'm', 0.1)}` : ''}
-          ${st.kind !== 'goal' ? `<div class="f"><label for="i_w${i}">WLL pa lăng</label><select id="i_w${i}" data-k="structs.${i}.wll" data-num="1">${lib.hoistWLL.map(w => `<option value="${w}" ${w == st.wll ? 'selected' : ''}>${fmt(w)} kg</option>`).join('')}</select></div>` : ''}
+          ${st.kind !== 'goal' ? `<div class="f"><label for="i_w${i}">Pa lăng</label><select id="i_w${i}" data-k="structs.${i}.wll" data-num="1" data-rr="1"><option value="0" ${!(st.wll > 0) ? 'selected' : ''}>Tự đề xuất${g ? ` (${tons(g.wll)})` : ''}</option>${lib.hoists.map(h => `<option value="${h.wll}" ${h.wll == st.wll ? 'selected' : ''}>${tons(h.wll)}</option>`).join('')}</select></div>` : ''}
         </div>
-        <div class="hint">${connHint(st.conn)}</div>
+        <div class="hint">${connHint(st.conn)}${st.kind === 'grid' ? ' Ground support: lồng ôm tháp, grid bắt vào lồng, pa lăng trong đầu tháp kéo lồng lên. Kéo thanh "Nâng grid" trên khung 3D để xem.' : ''}</div>
         <div class="row"><button class="btn sm" data-act="tb">Thiết bị (${st.eq.length})</button><button class="btn sm" data-act="snap" data-sid="${st.id}">Làm tròn theo kho</button><button class="btn sm" data-act="dup" data-sid="${st.id}">Nhân bản</button><button class="btn sm danger" data-act="del" data-sid="${st.id}">Xoá</button></div>
       </div>` : ''}
     </div>`;
   }).join('')}`;
 }
 function connHint(c) {
-  if (c === 'conical') return 'Khớp côn: mỗi ống chủ 1 côn + 2 chốt côn + 2 R-clip. Đây là kiểu nối mà bảng tải nhà sản xuất thường dùng, hiệu suất mối nối lấy 100%.';
-  if (c === 'fork') return 'Ngàm chạc: mỗi ống chủ 1 chốt + 1 R-clip, lắp nhanh. Hiệu suất lấy 100% nếu đúng bộ của nhà sản xuất.';
-  return 'Bu lông: hay gặp ở truss sắt hàng VN. Lỗ bu lông có độ rơ nên giả định mối nối chỉ còn 85% khả năng. Truss không dùng đinh: đinh không chịu cắt lặp lại và không tháo lắp an toàn được.';
+  if (c === 'conical') return 'Khớp côn: mỗi ống chủ 1 côn + 2 chốt côn + 2 R-clip, hiệu suất mối nối 100%.';
+  if (c === 'fork') return 'Ngàm chạc: mỗi ống chủ 1 chốt + 1 R-clip, hiệu suất 100% nếu đúng bộ nhà sản xuất.';
+  return 'Bu lông (hay gặp ở truss sắt): giả định mối nối còn 85% vì lỗ bu lông có độ rơ. Truss không dùng đinh.';
 }
 function tbHTML() {
-  const st = state.structs.find(s => s.id === state.sel.sid);
-  if (!st) return '<div class="hint">Chọn một khung ở tab Khung trước.</div>';
-  const g = RES.find(r => r.st.id === st.id), lib = LIB(), i = state.structs.indexOf(st);
+  const st = state.structs.find(s => s.id === state.sel.sid), lib = LIB();
+  const imp = `<div class="card"><div class="card-b" style="padding-top:10px">
+    <span class="lbl">Tra khối lượng thiết bị</span>
+    <div class="hint">Kéo file vào đây hoặc bấm chọn: <b>.gdtf</b> (tải ở gdtf-share.com hoặc trang hãng), <b>.mvr</b> (xuất từ Capture, Vectorworks, grandMA3: lấy luôn số lượng từng loại đèn), hoặc <b>.csv</b> dạng "Tên; kg; số lượng".</div>
+    <input type="file" id="impFile" accept=".gdtf,.mvr,.csv,.txt" multiple>
+    <div class="f"><label for="impText">Hoặc dán danh sách (mỗi dòng: Tên; kg; số lượng)</label><textarea id="impText" rows="3" placeholder="Tên đèn; 22,5; 8"></textarea></div>
+    <div class="row"><button class="btn sm" data-act="imp-text">Thêm danh sách đã dán</button></div>
+  </div></div>`;
+  if (!st) return imp + '<div class="hint">Chọn một khung ở tab Khung để gắn thiết bị.</div>';
+  const g = RES.find(r => r.st.id === st.id), i = state.structs.indexOf(st), bmSel = g.beams[state.sel.bi] || g.beams[0];
   const beamOpt = sel => g.beams.map((b, bi) => `<option value="${bi}" ${bi == sel ? 'selected' : ''}>${b.label} (${fmt(b.L, 1)} m)</option>`).join('');
+  const eqOpts = Object.entries(lib.equip).map(([k, v]) => `<option value="${k}">${esc(v.name)} · ${fmt(v.kg, 1)} ${v.kind === 'area' ? 'kg/m²' : v.kind === 'line' ? 'kg/m' : 'kg'}</option>`).join('');
   return `
   <h3>${esc(st.name)}</h3>
   <div class="card"><div class="card-b" style="padding-top:10px">
     <span class="lbl">Thêm thiết bị</span>
     <div class="fields">
-      <div class="f wide"><label for="eqLib">Thiết bị</label><select id="eqLib">${opt(lib.equip, 'mh_spot')}</select></div>
+      <div class="f wide"><label for="eqFind">Tìm trong thư viện</label><input id="eqFind" placeholder="gõ tên đèn, loa…"></div>
+      <div class="f wide"><label for="eqLib">Thiết bị</label><select id="eqLib">${eqOpts}</select></div>
       ${g.beams.length > 1 ? `<div class="f wide"><label for="eqBeam">Gắn vào cạnh</label><select id="eqBeam">${beamOpt(state.sel.bi)}</select></div>` : ''}
       <div class="f"><label for="eqN">Số vị trí rải đều</label><input id="eqN" type="number" value="4" min="1" step="1"></div>
       <div class="f"><label for="eqQty">SL mỗi vị trí</label><input id="eqQty" type="number" value="1" min="1" step="1"></div>
-      <div class="f"><label for="eqFrom">Từ x <span class="unit">(m)</span></label><input id="eqFrom" type="number" value="1" step="0.1"></div>
-      <div class="f"><label for="eqTo">Đến x <span class="unit">(m)</span></label><input id="eqTo" type="number" value="${fmt(Math.max(1, (g.beams[state.sel.bi] || g.beams[0]).L - 1), 1).replace(',', '.')}" step="0.1"></div>
+      <div class="f"><label for="eqFrom">Từ x <span class="unit">(m)</span></label><input id="eqFrom" type="number" value="${Math.round((bmSel.c0 + 0.5) * 10) / 10}" step="0.1"></div>
+      <div class="f"><label for="eqTo">Đến x <span class="unit">(m)</span></label><input id="eqTo" type="number" value="${Math.round((bmSel.c1 - 0.5) * 10) / 10}" step="0.1"></div>
       <div class="f"><label for="eqW">LED rộng / cáp dài <span class="unit">(m)</span></label><input id="eqW" type="number" value="4" step="0.5"></div>
       <div class="f"><label for="eqH">LED cao <span class="unit">(m)</span></label><input id="eqH" type="number" value="2.5" step="0.5"></div>
     </div>
-    <button class="btn primary" data-act="eq-add">Thêm vào khung</button>
-    <div class="hint">Thiết bị điểm (đèn, loa) rải đều từ x đến x. Màn LED và cáp đặt từ "Từ x" với chiều rộng/chiều dài nhập ở trên.</div>
+    <div class="row"><button class="btn primary" data-act="eq-add">Thêm vào khung</button></div>
   </div></div>
   <span class="lbl">Đang gắn (${st.eq.length})</span>
   <div class="tblwrap"><table>
     <thead><tr><th>Thiết bị</th>${g.beams.length > 1 ? '<th>Cạnh</th>' : ''}<th class="n">x (m)</th><th class="n">SL / kích thước</th><th></th></tr></thead>
     <tbody>${st.eq.map((e, ei) => {
       const it = lib.equip[e.lib] || { name: '?', kind: 'point' };
-      const sz = it.kind === 'area' ? `<input type="number" step="0.5" value="${e.w}" data-k="structs.${i}.eq.${ei}.w" aria-label="rộng" style="width:48px">×<input type="number" step="0.5" value="${e.h}" data-k="structs.${i}.eq.${ei}.h" aria-label="cao" style="width:48px">`
-        : it.kind === 'line' ? `<input type="number" step="0.5" value="${e.len}" data-k="structs.${i}.eq.${ei}.len" aria-label="dài" style="width:56px"> m`
-        : `<input type="number" step="1" min="0" value="${e.qty}" data-k="structs.${i}.eq.${ei}.qty" aria-label="số lượng" style="width:48px">`;
-      return `<tr><td>${esc(it.name)}</td>${g.beams.length > 1 ? `<td><select data-k="structs.${i}.eq.${ei}.beam" data-num="1" aria-label="cạnh">${g.beams.map((b, bi) => `<option value="${bi}" ${bi == (e.beam || 0) ? 'selected' : ''}>${b.label}</option>`).join('')}</select></td>` : ''}
+      const sz = it.kind === 'area' ? `<input type="number" step="0.5" value="${e.w}" data-k="structs.${i}.eq.${ei}.w" aria-label="rộng" style="width:44px">×<input type="number" step="0.5" value="${e.h}" data-k="structs.${i}.eq.${ei}.h" aria-label="cao" style="width:44px">`
+        : it.kind === 'line' ? `<input type="number" step="0.5" value="${e.len}" data-k="structs.${i}.eq.${ei}.len" aria-label="dài" style="width:52px"> m`
+        : `<input type="number" step="1" min="0" value="${e.qty}" data-k="structs.${i}.eq.${ei}.qty" aria-label="số lượng" style="width:44px">`;
+      return `<tr><td>${esc(it.name)}</td>${g.beams.length > 1 ? `<td class="lib"><select data-k="structs.${i}.eq.${ei}.beam" data-num="1" aria-label="cạnh">${g.beams.map((b, bi) => `<option value="${bi}" ${bi == (e.beam || 0) ? 'selected' : ''}>${b.label}</option>`).join('')}</select></td>` : ''}
         <td class="n lib"><input type="number" step="0.1" value="${e.x}" data-k="structs.${i}.eq.${ei}.x" aria-label="vị trí"></td><td class="n lib">${sz}</td>
         <td><button class="btn sm danger" data-act="eq-del" data-ei="${ei}" aria-label="Xoá">×</button></td></tr>`;
-    }).join('')}</tbody></table></div>`;
+    }).join('')}</tbody></table></div>
+  ${imp}`;
 }
 function libHTML() {
   const lib = LIB();
-  const pr = Object.entries(lib.profiles).map(([k, p]) => {
+  const sy = Object.entries(lib.systems).map(([k, p]) => {
     const P = props(p, lib.materials[p.mat] || lib.materials.alu);
-    return `<tr><td><input class="w" value="${esc(p.name)}" data-k="lib.profiles.${k}.name" data-text="1" aria-label="tên"></td><td>${p.shape === 'sq' ? 'Vuông' : p.shape === 'tri' ? 'Tam giác' : 'Thang'}</td>
-      ${['depth', 'cd', 'ct', 'dd', 'dt'].map(f => `<td class="n"><input type="number" step="${f.endsWith('t') ? 0.1 : 1}" value="${p[f]}" data-k="lib.profiles.${k}.${f}" aria-label="${f}"></td>`).join('')}
-      <td><select data-k="lib.profiles.${k}.mat" aria-label="vật liệu tính">${opt(lib.materials, p.mat)}</select></td>
+    return `<tr><td><input class="w" value="${esc(p.name)}" data-k="lib.systems.${k}.name" data-text="1" aria-label="tên"></td><td>${p.shape === 'sq' ? 'Vuông' : p.shape === 'tri' ? 'Tam giác' : 'Thang'}</td>
+      ${['depth', 'cd', 'ct', 'dd', 'dt'].map(f => `<td class="n"><input type="number" step="${f.endsWith('t') ? 0.1 : 1}" value="${p[f]}" data-k="lib.systems.${k}.${f}" aria-label="${f}"></td>`).join('')}
+      <td><select data-k="lib.systems.${k}.mat" aria-label="vật liệu">${opt(lib.materials, p.mat)}</select></td>
+      ${['kCube', 'kSleeve', 'kBase', 'kTop'].map(f => `<td class="n"><input type="number" step="0.5" value="${p[f]}" data-k="lib.systems.${k}.${f}" aria-label="${f}"></td>`).join('')}
       <td class="n">${fmt(P.wkg, 1)}</td><td class="n">${fmt(P.Mpos)}</td><td class="n">${fmt(P.Vcap)}</td></tr>`;
   }).join('');
   const mt = Object.entries(lib.materials).map(([k, m]) => `<tr><td>${esc(m.name)}</td>${['E', 'rho', 'fy', 'haz', 'gamma'].map(f => `<td class="n"><input type="number" step="${f === 'haz' || f === 'gamma' ? 0.05 : 1}" value="${m[f]}" data-k="lib.materials.${k}.${f}" aria-label="${f}"></td>`).join('')}<td class="n">${fmt(m.fy * m.haz / m.gamma, 1)}</td></tr>`).join('');
   const cn = Object.entries(lib.conns).map(([k, c]) => `<tr><td>${esc(c.name)}</td><td class="n"><input type="number" step="0.05" value="${c.eff}" data-k="lib.conns.${k}.eff" aria-label="hiệu suất"></td><td class="n"><input type="number" step="0.05" value="${c.kgChord}" data-k="lib.conns.${k}.kgChord" aria-label="kg mỗi ống"></td><td>${c.parts.map(p => `${p[1]}× ${esc(p[0])}`).join('<br>')}</td></tr>`).join('');
-  const eq = Object.entries(lib.equip).map(([k, e]) => `<tr><td><input class="w" value="${esc(e.name)}" data-k="lib.equip.${k}.name" data-text="1" aria-label="tên"></td><td class="n"><input type="number" step="0.5" value="${e.kg}" data-k="lib.equip.${k}.kg" aria-label="kg"></td><td>${e.kind === 'area' ? 'kg/m²' : e.kind === 'line' ? 'kg/m' : 'kg/cái'}</td><td class="n"><input type="number" step="1" value="${e.clamps}" data-k="lib.equip.${k}.clamps" aria-label="kẹp"></td></tr>`).join('');
+  const ho = lib.hoists.map((h, i) => `<tr><td class="n">${tons(h.wll)}</td><td class="n"><input type="number" step="1" value="${h.kg}" data-k="lib.hoists.${i}.kg" aria-label="kg pa lăng"></td></tr>`).join('');
+  const eq = Object.entries(lib.equip).map(([k, e]) => `<tr><td><input class="w" value="${esc(e.name)}" data-k="lib.equip.${k}.name" data-text="1" aria-label="tên"></td><td class="n"><input type="number" step="0.5" value="${e.kg}" data-k="lib.equip.${k}.kg" aria-label="kg"></td><td>${e.kind === 'area' ? 'kg/m²' : e.kind === 'line' ? 'kg/m' : 'kg/cái'}</td><td class="n"><input type="number" step="1" value="${e.clamps}" data-k="lib.equip.${k}.clamps" aria-label="kẹp"></td><td class="src">${esc(e.src || '')}</td></tr>`).join('');
   return `
-  <div class="hint">Số trong thư viện là giá trị tham khảo. Thay bằng số đo hàng thật trong kho AZ, cân thiết bị thật và bảng tải nhà sản xuất trước khi dùng cho show.</div>
-  <h3>Loại truss</h3>
-  <div class="tblwrap"><table class="lib"><thead><tr><th>Tên</th><th>Dạng</th><th class="n">Cạnh mm</th><th class="n">Ống chủ Ø</th><th class="n">dày</th><th class="n">Xiên Ø</th><th class="n">dày</th><th>VL tính bảng</th><th class="n">kg/m</th><th class="n">M kg·m</th><th class="n">V kg</th></tr></thead><tbody>${pr}</tbody></table></div>
+  <div class="hint">Số trong thư viện là giá trị tham khảo. Sửa theo hàng thật trong kho AZ (cân cube, lồng, đế, đầu tháp), bảng tải nhà sản xuất và datasheet thiết bị trước khi dùng cho show.</div>
+  <h3>Hệ truss</h3>
+  <div class="tblwrap"><table class="lib"><thead><tr><th>Tên</th><th>Dạng</th><th class="n">Cạnh mm</th><th class="n">Ống chủ Ø</th><th class="n">dày</th><th class="n">Xiên Ø</th><th class="n">dày</th><th>Vật liệu</th><th class="n">Cube kg</th><th class="n">Lồng kg</th><th class="n">Đế kg</th><th class="n">Đầu tháp kg</th><th class="n">kg/m</th><th class="n">M kg·m</th><th class="n">V kg</th></tr></thead><tbody>${sy}</tbody></table></div>
+  <h3>Chiều dài có trong kho</h3>
+  <div class="f"><label for="i_stock">Truss thẳng, cách nhau bởi dấu phẩy (m)</label><input id="i_stock" value="${lib.stock.join(', ')}" data-special="stock"></div>
+  <div class="fields">
+    <div class="f"><label for="i_outr">Chân choãi (m)</label><input id="i_outr" value="${lib.outr.join(', ')}" data-special="outr"></div>
+    ${num('lib.outrKgM', lib.outrKgM, 'Chân choãi', 'kg/m', 0.5)}
+  </div>
+  <h3>Pa lăng</h3>
+  <div class="tblwrap"><table class="lib"><thead><tr><th class="n">WLL</th><th class="n">Thân máy kg</th></tr></thead><tbody>${ho}</tbody></table></div>
   <h3>Vật liệu</h3>
   <div class="tblwrap"><table class="lib"><thead><tr><th>Vật liệu</th><th class="n">E MPa</th><th class="n">ρ kg/m³</th><th class="n">fy MPa</th><th class="n">HAZ</th><th class="n">γ</th><th class="n">f thiết kế</th></tr></thead><tbody>${mt}</tbody></table></div>
-  <div class="hint">HAZ: nhôm 6082-T6 mất khoảng một nửa cường độ ở vùng ảnh hưởng nhiệt quanh mối hàn, nên lấy 0,5. Thép kết cấu không giảm.</div>
   <h3>Cách nối</h3>
   <div class="tblwrap"><table class="lib"><thead><tr><th>Kiểu</th><th class="n">Hiệu suất</th><th class="n">kg/ống</th><th>Phụ kiện mỗi ống chủ</th></tr></thead><tbody>${cn}</tbody></table></div>
   <h3>Thiết bị</h3>
-  <div class="tblwrap"><table class="lib"><thead><tr><th>Thiết bị</th><th class="n">Tải</th><th>Đơn vị</th><th class="n">Kẹp</th></tr></thead><tbody>${eq}</tbody></table></div>
-  <h3>Chiều dài đoạn có trong kho</h3>
-  <div class="f"><label for="i_stock">Các chiều dài, cách nhau bởi dấu phẩy (m)</label><input id="i_stock" value="${lib.stock.join(', ')}" data-special="stock"></div>
+  <div class="tblwrap"><table class="lib"><thead><tr><th>Thiết bị</th><th class="n">Tải</th><th>Đơn vị</th><th class="n">Kẹp</th><th>Nguồn</th></tr></thead><tbody>${eq}</tbody></table></div>
   <div class="row"><button class="btn sm danger" data-act="lib-reset">Khôi phục thư viện mặc định</button></div>`;
 }
 
@@ -1038,32 +1345,39 @@ function setPath(path, el) {
   o[k] = v; return true;
 }
 let raf = 0;
-function schedule(rrLeft = false) {
+function schedule(rrLeft = false, geoChanged = false) {
   cancelAnimationFrame(raf);
-  raf = requestAnimationFrame(() => { analyze(); rebuildScene(); renderRight(); if (rrLeft) renderLeft(); else updatePills(); saveState(); });
+  raf = requestAnimationFrame(() => { if (geoChanged) { GEO.forEach(g => g.dispose()); GEO.clear(); } analyze(); rebuildScene(); renderRight(); if (rrLeft) renderLeft(); else updatePills(); updateLiftUI(); saveState(); });
 }
 function updatePills() { RES.forEach(g => { const el = left.querySelector(`[data-pill="${g.st.id}"]`); if (el) el.innerHTML = pillFor(g.maxU); }); }
 function updateCardSel() { left.querySelectorAll('[data-card]').forEach(c => c.classList.toggle('sel', c.dataset.card === state.sel.sid)); }
 
 left.addEventListener('input', e => {
   const el = e.target;
-  if (el.dataset.special === 'stock') {
+  if (el.id === 'eqFind') {
+    const q = ascii(el.value).toLowerCase(); const sel = $('#eqLib');
+    [...sel.options].forEach(o => o.hidden = !!q && !ascii(o.textContent).toLowerCase().includes(q));
+    const first = [...sel.options].find(o => !o.hidden); if (first) sel.value = first.value; return;
+  }
+  if (el.dataset.special) {
     const arr = el.value.split(/[,;\s]+/).map(s => parseFloat(s)).filter(v => v > 0);
-    if (arr.length) { state.lib.stock = arr; schedule(); } return;
+    if (arr.length) { state.lib[el.dataset.special] = arr; schedule(false, true); } return;
   }
   if (!el.dataset.k || el.tagName === 'SELECT' || el.type === 'checkbox') return;
-  if (setPath(el.dataset.k, el)) schedule();
+  if (setPath(el.dataset.k, el)) schedule(false, el.dataset.k.startsWith('lib.'));
 });
-left.addEventListener('change', e => {
+left.addEventListener('change', async e => {
   const el = e.target;
+  if (el.id === 'impFile' && el.files.length) { const res = await importFiles([...el.files]); el.value = ''; schedule(true); showImportResults(res); return; }
   if (el.dataset.k && el.dataset.k.startsWith('lib.') && el.tagName === 'INPUT' && el.type !== 'checkbox') { renderLeft(); return; }
   if (!el.dataset.k || !(el.tagName === 'SELECT' || el.type === 'checkbox')) return;
   if (setPath(el.dataset.k, el)) {
-    if (/^structs\.\d+\.kind$/.test(el.dataset.k)) { const st = state.structs[+el.dataset.k.split('.')[1]]; if (st.kind === 'grid' && !(st.W > 0)) st.W = 6; st.eq.forEach(q => { if (st.kind !== 'grid') q.beam = 0; }); state.sel.bi = 0; }
-    if (/^structs\.\d+\.prof$/.test(el.dataset.k)) { const st = state.structs[+el.dataset.k.split('.')[1]]; const p = state.lib.profiles[st.prof]; if (p) st.mat = p.mat; }
-    schedule(!!el.dataset.rr || el.dataset.k.startsWith('lib.'));
+    if (/^structs\.\d+\.kind$/.test(el.dataset.k)) { const st = state.structs[+el.dataset.k.split('.')[1]]; if ((st.kind === 'grid' || st.kind === 'box') && !(st.W > 1)) st.W = 6; if (st.kind === 'flown' || st.kind === 'goal') st.eq.forEach(q => q.beam = 0); state.sel.bi = 0; }
+    schedule(!!el.dataset.rr || el.dataset.k.startsWith('lib.'), el.dataset.k.startsWith('lib.'));
   }
 });
+left.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+left.addEventListener('drop', async e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); const res = await importFiles([...e.dataTransfer.files]); schedule(true); showImportResults(res); });
 left.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.act === 'sel') { e.preventDefault(); e.target.click(); } });
 let delArm = null;
 left.addEventListener('click', e => {
@@ -1072,7 +1386,7 @@ left.addEventListener('click', e => {
   if (act === 'sel') { state.sel = { sid: b.dataset.sid, bi: 0, x: 1 }; renderLeft(); renderRight(); rebuildScene(); saveState(); return; }
   if (act === 'add') {
     const k = b.dataset.kind;
-    const st = { id: uid(), name: `${k === 'flown' ? 'Truss treo' : k === 'goal' ? 'Goalpost' : 'Ground support'} ${state.structs.length + 1}`, kind: k, prof: 'sq290', mat: 'alu', conn: 'conical', L: k === 'grid' ? 8 : 8, W: k === 'grid' ? 6 : 0, H: k === 'flown' ? Math.max(3, V.H - 2) : Math.min(5, V.H - 1.5), x: V.W / 2, z: V.D / 2, rot: 0, hoists: 2, inset: 0.5, wll: k === 'grid' ? 1000 : 500, eq: [] };
+    const st = { id: uid(), name: `${KINDS[k]} ${state.structs.length + 1}`, kind: k, sys: 'a30', conn: 'conical', L: k === 'grid' ? 8.49 : k === 'box' ? 6.58 : 8, W: k === 'grid' ? 6.49 : k === 'box' ? 4.58 : 0, H: k === 'flown' || k === 'box' ? Math.max(3, V.H - 2.5) : Math.min(5, V.H - 1.5), x: V.W / 2, z: V.D / 2, rot: 0, hoists: 2, inset: 0.5, wll: 0, eq: [] };
     state.structs.push(st); state.sel = { sid: st.id, bi: 0, x: st.L / 2 }; schedule(true); return;
   }
   if (act === 'dup') { const o = state.structs.find(s => s.id === b.dataset.sid); const c = clone(o); c.id = uid(); c.name = o.name + ' (bản sao)'; c.x = clamp(o.x + 2, 0, V.W); c.eq.forEach(q => q.id = uid()); state.structs.push(c); state.sel = { sid: c.id, bi: 0, x: 1 }; schedule(true); return; }
@@ -1084,9 +1398,10 @@ left.addEventListener('click', e => {
   if (act === 'snap') {
     const st = state.structs.find(s => s.id === b.dataset.sid), g = geom(st), d = g.P.d, stock = state.lib.stock;
     const fit = l => decompose(Math.max(0, l), stock).pieces.reduce((a, p) => a + p, 0);
-    const r2 = v => Math.round(v * 100) / 100;
+    const r2 = v => Math.round(v * 100) / 100, sl = d + SLEEVE_PAD;
     if (st.kind === 'flown') st.L = r2(fit(st.L));
-    else { st.L = r2(2 * d + fit(st.L - 2 * d)); if (st.kind === 'grid') st.W = r2(2 * d + fit(st.W - 2 * d)); if (st.kind === 'goal') st.H = r2(d + fit(st.H - d)); }
+    else if (st.kind === 'grid') { st.L = r2(sl + fit(st.L - sl)); st.W = r2(sl + fit(st.W - sl)); }
+    else { st.L = r2(2 * d + fit(st.L - 2 * d)); if (st.kind === 'box') st.W = r2(2 * d + fit(st.W - 2 * d)); if (st.kind === 'goal') st.H = r2(d + 0.03 + fit(st.H - d - 0.03)); }
     schedule(true); toast('Đã chỉnh kích thước khớp với đoạn truss trong kho'); return;
   }
   if (act === 'eq-add') {
@@ -1100,9 +1415,10 @@ left.addEventListener('click', e => {
     state.sel.bi = beam; schedule(true); toast('Đã thêm thiết bị'); return;
   }
   if (act === 'eq-del') { const st = state.structs.find(s => s.id === state.sel.sid); st.eq.splice(+b.dataset.ei, 1); schedule(true); return; }
+  if (act === 'imp-text') { const res = parseList($('#impText').value, 'dán tay'); schedule(true); showImportResults(res); return; }
   if (act === 'lib-reset') {
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Bấm lần nữa: mất mọi chỉnh sửa thư viện'; return; }
-    state.lib = clone(DEF_LIB); schedule(true); toast('Đã khôi phục thư viện'); return;
+    state.lib = clone(DEF_LIB); schedule(true, true); toast('Đã khôi phục thư viện'); return;
   }
 });
 document.querySelectorAll('#ltabs [data-ltab]').forEach(b => b.addEventListener('click', () => { state.ui.ltab = b.dataset.ltab; renderLeft(); saveState(); }));
@@ -1120,27 +1436,30 @@ function ubar(u) {
   return `<div class="ubar"><i style="width:${w}%;background:${c}"></i><b style="left:80%"></b></div>`;
 }
 function renderRight() {
-  const W = warnings();
-  const crit = W.filter(w => w.lv === 'crit').length;
-  $('#rtabs [data-rtab="chk"]').textContent = W.length ? `Kiểm tra (${W.length})` : 'Kiểm tra';
-  $('#rtabs [data-rtab="chk"]').style.color = crit ? 'var(--crit)' : '';
+  const W = warnings(), crit = W.filter(w => w.lv === 'crit').length;
+  const tb = $('#rtabs [data-rtab="chk"]'); tb.textContent = W.length ? `Kiểm tra (${W.length})` : 'Kiểm tra'; tb.style.color = crit ? 'var(--crit)' : '';
   renderSummary(); renderChart(); renderBOM(); renderChecks(W);
 }
 function renderSummary() {
-  $('#sumList').innerHTML = RES.length ? RES.map(g => `
-    <div class="grp-t"><span style="flex:1">${esc(g.st.name)}</span><span class="kind">${esc(g.prof.name.split(' (')[0])}</span></div>
-    ${g.br.map((br, bi) => `<div class="beamrow ${g.st.id === state.sel.sid && bi === state.sel.bi ? 'sel' : ''}" data-sid="${g.st.id}" data-bi="${bi}" tabindex="0"><span class="nm">${br.bm.label} · ${fmt(br.bm.L, 1)} m</span>${ubar(br.maxU)}${pillFor(br.maxU)}</div>`).join('')}
-    ${g.hoists.map(h => `<div class="beamrow" style="cursor:default"><span class="nm hint">Pa lăng #${h.i + 1}: ${fmt(h.kg)} / ${fmt(g.st.wll)} kg</span>${ubar(h.util)}${pillFor(h.util)}</div>`).join('')}
+  const df = state.venue.df;
+  $('#sumList').innerHTML = RES.length ? RES.map(g => {
+    const st = g.st, nh = g.hoists.length, sugg = [];
+    if (nh) sugg.push(`Pa lăng${st.kind === 'grid' ? ' nâng lồng' : ''}: <b>${nh} × ${tons(g.wll)}</b>${st.wll > 0 ? '' : ' (tự đề xuất)'} · điểm nặng nhất ${fmt(Math.max(...g.hoists.map(h => h.kg / df)))} kg tĩnh`);
+    if (g.towerRes.length) { const r = Math.max(...g.towerRes.map(t => t.reach)), bl = Math.max(...g.towerRes.map(t => t.ballast)); sugg.push(`Chân choãi: <b>4 × ${fmtL(r)} m</b> mỗi tháp (tính cần ${fmt(Math.max(...g.towerRes.map(t => t.need)), 2)} m)${bl > 0 ? ` + <b>${fmt(Math.ceil(bl / 10) * 10)} kg ballast</b>` : ''}`); }
+    return `<div class="grp-t"><span style="flex:1">${esc(st.name)}</span><span class="kind">${esc(g.sys.short)}</span></div>
+    ${g.br.map((br, bi) => `<div class="beamrow ${st.id === state.sel.sid && bi === state.sel.bi ? 'sel' : ''}" data-sid="${st.id}" data-bi="${bi}" tabindex="0"><span class="nm">${br.bm.label} · ${fmt(br.bm.L, 1)} m</span>${ubar(br.maxU)}${pillFor(br.maxU)}</div>`).join('')}
+    ${g.hoists.map(h => `<div class="beamrow" style="cursor:default"><span class="nm hint">${h.inTower ? 'Pa lăng lồng' : 'Pa lăng'} #${h.i + 1}: ${fmt(h.kg)} / ${fmt(g.wll)} kg</span>${ubar(h.util)}${pillFor(h.util)}</div>`).join('')}
     ${g.towerRes.map(t => `<div class="beamrow" style="cursor:default"><span class="nm hint">Tháp #${t.ti + 1}: ${fmt(t.kg)} / ${fmt(t.cap)} kg</span>${ubar(t.util)}${pillFor(t.util)}</div>`).join('')}
-  `).join('') : '<div class="hint">Chưa có khung nào.</div>';
+    ${sugg.length ? `<div class="sugg">${sugg.join('<br>')}</div>` : ''}`;
+  }).join('') : '<div class="hint">Chưa có khung nào.</div>';
 }
 $('#sumList').addEventListener('click', e => {
   const r = e.target.closest('[data-bi]'); if (!r) return;
   const ch = state.sel.sid !== r.dataset.sid;
   const g = RES.find(x => x.st.id === r.dataset.sid); const bm = g.beams[+r.dataset.bi];
   state.sel = { sid: r.dataset.sid, bi: +r.dataset.bi, x: g.br[+r.dataset.bi].at || bm.L / 2 };
-  if (ch) renderLeft(); else updateCardSel();
-  renderSummary(); renderChart(); updateMarker(); if (ch) rebuildScene(); saveState();
+  if (ch) { renderLeft(); rebuildScene(); } else updateCardSel();
+  renderSummary(); renderChart(); updateMarker(); saveState();
 });
 $('#sumList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.bi) e.target.click(); });
 
@@ -1150,39 +1469,36 @@ function renderChart() {
   if (!g || !br) { svg.innerHTML = ''; $('#chartHead').innerHTML = '<div class="hint">Chọn một thanh truss.</div>'; $('#readout').innerHTML = ''; return; }
   const bm = br.bm, L = bm.L, px = x => CH.l + x / L * (CH.w - CH.l - CH.r);
   $('#chartHead').innerHTML = `<div class="row" style="justify-content:space-between"><h3>${esc(g.st.name)} · ${bm.label}</h3>${pillFor(br.maxU)}</div>
-    <div class="hint">${esc(g.prof.name)} · ${esc(g.mat.name)} · ${esc(g.conn.name)} · ${bm.pieces.length} đoạn: ${bm.pieces.map(p => fmt(p, 1)).join(' + ')} m</div>`;
+    <div class="hint">${esc(g.sys.name)} · ${esc(g.mat.name)} · ${esc(g.conn.name)} · ${bm.pieces.length} cây: ${bm.pieces.map(p => fmtL(p)).join(' + ')} m</div>`;
   const sl = $('#xSlider'); sl.max = L; sl.value = clamp(state.sel.x, 0, L);
   let s = '';
   const ink = 'var(--ink)', mu = 'var(--muted)';
-  // tải
   const maxP = Math.max(1, ...br.pts.filter(p => p.src === 'eq').map(p => p.kg));
   br.udls.forEach(u => { if (u.src === 'self') return; s += `<rect x="${px(u.a)}" y="${CH.beamY - 26}" width="${Math.max(1, px(u.b) - px(u.a))}" height="16" fill="var(--accent)" opacity="0.22"></rect><line x1="${px(u.a)}" x2="${px(u.b)}" y1="${CH.beamY - 26}" y2="${CH.beamY - 26}" stroke="var(--accent)"></line>`; });
   br.pts.filter(p => p.src === 'eq').forEach(p => { const h = 8 + 22 * p.kg / maxP; s += `<line x1="${px(p.x)}" x2="${px(p.x)}" y1="${CH.beamY - 8 - h}" y2="${CH.beamY - 8}" stroke="var(--accent)" stroke-width="1.5"></line><path d="M${px(p.x) - 3.5} ${CH.beamY - 12} L${px(p.x) + 3.5} ${CH.beamY - 12} L${px(p.x)} ${CH.beamY - 7} Z" fill="var(--accent)"></path>`; });
-  // thanh + mối nối
-  s += `<rect x="${px(0)}" y="${CH.beamY - 5}" width="${px(L) - px(0)}" height="10" fill="var(--panel-2)" stroke="${mu}"></rect>`;
+  s += `<rect x="${px(bm.c0)}" y="${CH.beamY - 5}" width="${px(bm.c1) - px(bm.c0)}" height="10" fill="var(--panel-2)" stroke="${mu}"></rect>`;
+  if (bm.c0 > 0.01) [[0, bm.c0], [bm.c1, L]].forEach(([a, b2]) => s += `<rect x="${px(a)}" y="${CH.beamY - 7}" width="${px(b2) - px(a)}" height="14" fill="var(--steel)"></rect>`);
   bm.joints.forEach(x => s += `<line x1="${px(x)}" x2="${px(x)}" y1="${CH.beamY - 7}" y2="${CH.beamY + 7}" stroke="${ink}" stroke-width="1.5"></line>`);
   bm.sups.forEach((sp, i) => {
     const X = px(sp.x);
-    if (sp.kind === 'hoist') { s += `<line x1="${X}" x2="${X}" y1="${CH.beamY - 5}" y2="6" stroke="${ink}" stroke-dasharray="3 2"></line><rect x="${X - 4}" y="2" width="8" height="8" fill="${ink}"></rect>`; }
+    if (sp.kind === 'hoist') s += `<line x1="${X}" x2="${X}" y1="${CH.beamY - 5}" y2="6" stroke="${ink}" stroke-dasharray="3 2"></line><rect x="${X - 4}" y="2" width="8" height="8" fill="${ink}"></rect>`;
     else s += `<path d="M${X} ${CH.beamY + 6} L${X - 7} ${CH.beamY + 18} L${X + 7} ${CH.beamY + 18} Z" fill="${ink}"></path>`;
     const r = br.sol ? br.sol.R[i] : null;
-    if (r) s += `<text x="${X}" y="${CH.beamY + 30}" font-size="12" text-anchor="middle" fill="${mu}" font-family="IBM Plex Mono, monospace">${fmt(r.kg)} kg</text>`;
+    if (r) s += `<text x="${clamp(X, CH.l + 16, CH.w - CH.r - 16)}" y="${CH.beamY + 32}" font-size="12" text-anchor="middle" fill="${mu}" font-family="IBM Plex Mono, monospace">${fmt(r.kg)} kg</text>`;
   });
-  // biểu đồ tận dụng
   if (br.sol) {
     const ymax = Math.max(1.25, br.maxU * 1.1), py = u => CH.uBot - u / ymax * (CH.uBot - CH.uTop);
-    [0, 0.5, 1].forEach(t => { s += `<line x1="${CH.l}" x2="${CH.w - CH.r}" y1="${py(t)}" y2="${py(t)}" stroke="${t === 1 ? 'var(--crit)' : 'var(--line)'}" ${t === 1 ? 'stroke-dasharray="4 3"' : ''}></line><text x="${CH.l - 6}" y="${py(t) + 3.5}" font-size="12" text-anchor="end" fill="${mu}" font-family="IBM Plex Mono, monospace">${t * 100}%</text>`; });
+    [0, 0.5, 1].forEach(t => { s += `<line x1="${CH.l}" x2="${CH.w - CH.r}" y1="${py(t)}" y2="${py(t)}" stroke="${t === 1 ? 'var(--crit)' : 'var(--line)'}" ${t === 1 ? 'stroke-dasharray="4 3"' : ''}></line><text x="${CH.l - 6}" y="${py(t) + 4}" font-size="12" text-anchor="end" fill="${mu}" font-family="IBM Plex Mono, monospace">${t * 100}%</text>`; });
     const sol = br.sol, step = Math.max(1, Math.round(0.1 / sol.h));
     for (let j = 0; j < sol.n; j += step) {
       const j2 = Math.min(sol.n, j + step); let u = 0; for (let k = j; k <= j2; k++) u = Math.max(u, br.u[k]);
-      const c = '#' + utilColor(u).getHexString();
-      s += `<rect x="${px(sol.xs[j])}" y="${py(Math.min(u, ymax))}" width="${Math.max(0.5, px(sol.xs[j2]) - px(sol.xs[j]) + 0.4)}" height="${CH.uBot - py(Math.min(u, ymax))}" fill="${c}" opacity="0.75"></rect>`;
+      s += `<rect x="${px(sol.xs[j])}" y="${py(Math.min(u, ymax))}" width="${Math.max(0.5, px(sol.xs[j2]) - px(sol.xs[j]) + 0.4)}" height="${CH.uBot - py(Math.min(u, ymax))}" fill="#${utilColor(u).getHexString()}" opacity="0.75"></rect>`;
     }
     let d = ''; for (let j = 0; j <= sol.n; j++) d += (j ? 'L' : 'M') + px(sol.xs[j]).toFixed(1) + ' ' + py(Math.min(br.u[j], ymax)).toFixed(1);
     s += `<path d="${d}" fill="none" stroke="${ink}" stroke-width="1"></path>`;
-    s += `<text x="${CH.l}" y="${CH.uTop - 8}" font-size="12" fill="${mu}">Tận dụng (max của mô men và lực cắt)</text>`;
+    s += `<text x="${CH.l}" y="${CH.uTop - 10}" font-size="12" fill="${mu}">Tận dụng (max của mô men, lực cắt)</text>`;
   }
-  [0, L / 2, L].forEach(x => s += `<text x="${px(x)}" y="${CH.uBot + 16}" font-size="12" text-anchor="${x === 0 ? 'start' : x === L ? 'end' : 'middle'}" fill="${mu}" font-family="IBM Plex Mono, monospace">${fmt(x, 1)} m</text>`);
+  [0, L / 2, L].forEach(x => s += `<text x="${px(x)}" y="${CH.uBot + 18}" font-size="12" text-anchor="${x === 0 ? 'start' : x === L ? 'end' : 'middle'}" fill="${mu}" font-family="IBM Plex Mono, monospace">${fmt(x, 1)} m</text>`);
   const cx = px(clamp(state.sel.x, 0, L));
   s += `<g id="cur"><line x1="${cx}" x2="${cx}" y1="${CH.beamY - 34}" y2="${CH.uBot}" stroke="var(--accent)" stroke-width="1.5"></line><circle cx="${cx}" cy="${CH.beamY}" r="5" fill="var(--accent)"></circle></g>`;
   svg.innerHTML = s.replace(/var\((--[\w-]+)\)/g, (_, n) => css(n));
@@ -1192,8 +1508,7 @@ function moveCursor() {
   const br = curBR(); if (!br) return;
   const L = br.bm.L, cx = CH.l + clamp(state.sel.x, 0, L) / L * (CH.w - CH.l - CH.r);
   const c = $('#cur'); if (c) { c.querySelector('line').setAttribute('x1', cx); c.querySelector('line').setAttribute('x2', cx); c.querySelector('circle').setAttribute('cx', cx); }
-  $('#xSlider').value = state.sel.x;
-  renderReadout(); updateMarker();
+  $('#xSlider').value = state.sel.x; renderReadout(); updateMarker();
 }
 function renderReadout() {
   const g = curG(), br = curBR(); if (!g || !br || !br.sol) { $('#readout').innerHTML = br && !br.sol ? '<div class="big"><span class="lbl">Không tính được</span><span class="v">Cần ≥ 2 gối đỡ</span></div>' : ''; return; }
@@ -1202,92 +1517,112 @@ function renderReadout() {
   const M = sol.M[j], Vv = sol.V[j], dv = sol.v[j];
   const uM = M >= 0 ? M / c.Mpos : -M / c.Mneg, uV = Math.abs(Vv) / c.V;
   const add = addableAt(g, br, sol.xs[j]);
-  const df = state.venue.df;
+  const piece = br.bm.spans.find(sp => x >= sp.x0 - 1e-6 && x <= sp.x1 + 1e-6);
+  const where = piece ? `cây ${fmtL(piece.len)} m` : (x < br.bm.c0 || x > br.bm.c1) ? (g.st.kind === 'grid' ? 'lồng' : g.st.kind === 'flown' ? '—' : 'cube') : '—';
   $('#readout').innerHTML = `
-    <div class="big"><span class="lbl">Có thể treo thêm tại x = ${fmt(x, 2)} m</span><span class="v" style="color:${add <= 0 ? 'var(--crit)' : add < 50 ? 'var(--warn)' : 'var(--ink)'}">${add <= 0 ? 'Đã hết tải' : '≈ ' + fmt(Math.floor(add / 5) * 5) + ' kg'}</span><span class="hint">Một tải điểm thực tế (đã chia hệ số động ${fmt(df, 2)}), xét cả thanh, ${g.st.kind === 'flown' ? 'pa lăng' : 'tháp'} và mối nối.</span></div>
+    <div class="big"><span class="lbl">Có thể treo thêm tại x = ${fmt(x, 2)} m</span><span class="v" style="color:${add <= 0 ? css('--crit') : add < 50 ? css('--warn') : css('--ink')}">${add <= 0 ? 'Đã hết tải' : '≈ ' + fmt(Math.floor(add / 5) * 5) + ' kg'}</span><span class="hint">Một tải điểm thực tế (đã chia hệ số động ${fmt(state.venue.df, 2)}), xét cả thanh, mối nối, ${g.st.kind === 'goal' ? 'tháp' : 'pa lăng'}.</span></div>
+    <div><span class="lbl">Đang ở</span><span class="v">${where}</span></div>
+    <div><span class="lbl">Mối nối tại đây</span><span class="v">${c.joint ? `Có · ${fmt(g.conn.eff * 100)}%` : 'Không'}</span></div>
     <div><span class="lbl">Mô men M</span><span class="v">${fmt(M)} kg·m</span></div>
     <div><span class="lbl">Khả năng M ${M >= 0 ? '(võng xuống)' : '(trên gối)'}</span><span class="v">${fmt(M >= 0 ? c.Mpos : c.Mneg)} kg·m</span></div>
     <div><span class="lbl">Lực cắt V</span><span class="v">${fmt(Vv)} kg</span></div>
     <div><span class="lbl">Khả năng V</span><span class="v">${fmt(c.V)} kg</span></div>
     <div><span class="lbl">Tận dụng M / V</span><span class="v">${fmt(uM * 100)}% / ${fmt(uV * 100)}%</span></div>
     <div><span class="lbl">Võng tại điểm</span><span class="v">${fmt(dv * 1000, 1)} mm</span></div>
-    <div><span class="lbl">Mối nối tại đây</span><span class="v">${c.joint ? `Có · ${fmt(g.conn.eff * 100)}%` : 'Không'}</span></div>
-    <div><span class="lbl">Võng max / cho phép</span><span class="v" style="color:${br.dmax > br.dlim ? 'var(--warn)' : 'inherit'}">${fmt(br.dmax * 1000)} / ${fmt(br.dlim * 1000)} mm</span></div>
-    <div><span class="lbl">Tự trọng truss</span><span class="v">${fmt(g.P.wkg, 1)} kg/m</span></div>
+    <div><span class="lbl">Võng max / cho phép</span><span class="v" style="color:${br.dmax > br.dlim ? css('--warn') : 'inherit'}">${fmt(br.dmax * 1000)} / ${fmt(br.dlim * 1000)} mm</span></div>
     <div><span class="lbl">Tổng tải trên thanh</span><span class="v">${fmt(sol.R.reduce((a, r) => a + r.kg, 0))} kg</span></div>`;
 }
 const svgX = e => { const svg = $('#chart'), r = svg.getBoundingClientRect(); const vx = (e.clientX - r.left) / r.width * CH.w; const br = curBR(); return clamp((vx - CH.l) / (CH.w - CH.l - CH.r), 0, 1) * (br ? br.bm.L : 0); };
 let dragging = false;
 $('#chart').addEventListener('pointerdown', e => { dragging = true; $('#chart').setPointerCapture(e.pointerId); state.sel.x = svgX(e); moveCursor(); });
-$('#chart').addEventListener('pointermove', e => { if (!dragging && e.pointerType !== 'mouse') return; if (!dragging && e.buttons === 0 && e.pointerType === 'mouse') { state.sel.x = svgX(e); moveCursor(); return; } if (dragging) { state.sel.x = svgX(e); moveCursor(); } });
+$('#chart').addEventListener('pointermove', e => { if (dragging || (e.pointerType === 'mouse' && e.buttons === 0)) { state.sel.x = svgX(e); moveCursor(); } });
 $('#chart').addEventListener('pointerup', () => { dragging = false; saveState(); });
 $('#xSlider').addEventListener('input', e => { state.sel.x = parseFloat(e.target.value); moveCursor(); });
 
+function bomCSV(items, sep = '\t') {
+  const q = v => sep === ',' ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  return [['Nhóm', 'Hạng mục', 'Quy cách', 'Số lượng', 'Khối lượng (kg)'].map(q).join(sep), ...items.map(i => [i.grp, i.name, i.spec, String(i.qty).replace('.', ','), i.kg ? Math.round(i.kg) : ''].map(q).join(sep))].join('\n');
+}
 function renderBOM() {
   const items = buildBOM();
-  let truss = 0, eqkg = 0; items.forEach(i => { if (i.grp.startsWith('1.')) truss += i.kg; if (i.grp.startsWith('6.')) eqkg += i.kg; });
-  const pieces = items.filter(i => i.grp.startsWith('1.')).reduce((a, i) => a + i.qty, 0);
+  let frame = 0, eqkg = 0, pieces = 0, cubes = 0, sleeves = 0;
+  items.forEach(i => { if (i.grp.startsWith('1.')) pieces += i.qty; if (i.grp.startsWith('1.') || i.grp.startsWith('2.')) frame += i.kg; if (i.grp.startsWith('6.')) eqkg += i.kg; if (i.key?.startsWith('cube')) cubes += i.qty; if (i.key?.startsWith('sleeve')) sleeves += i.qty; });
   let rows = '', last = '';
   items.forEach(i => { if (i.grp !== last) { rows += `<tr class="gh"><td colspan="4">${esc(i.grp)}</td></tr>`; last = i.grp; } rows += `<tr><td>${esc(i.name)}</td><td>${esc(i.spec)}</td><td class="n">${fmt(i.qty, Number.isInteger(i.qty) ? 0 : 1)}</td><td class="n">${i.kg ? fmt(i.kg) : '—'}</td></tr>`; });
   $('#rp-bom').innerHTML = `
-    <div class="totals"><div><span class="lbl">Đoạn truss</span><span class="v">${fmt(pieces)}</span></div><div><span class="lbl">KL truss</span><span class="v">${fmt(truss)} kg</span></div><div><span class="lbl">KL thiết bị</span><span class="v">${fmt(eqkg)} kg</span></div></div>
-    <div class="row"><button class="btn primary sm" id="btnCsv">Sao chép CSV (dán vào Excel/Sheets)</button></div>
+    <div class="totals"><div><span class="lbl">Cây truss</span><span class="v">${fmt(pieces)}</span></div><div><span class="lbl">Cube / lồng</span><span class="v">${fmt(cubes)} / ${fmt(sleeves)}</span></div><div><span class="lbl">KL khung</span><span class="v">${fmt(frame)} kg</span></div></div>
+    <div class="row"><button class="btn primary sm" id="btnBung">${ui.explode ? 'Lắp lại khung' : 'Bung item trên 3D'}</button><button class="btn sm" id="btnCsv">Sao chép bảng</button><button class="btn sm" id="btnCsvDl">Tải CSV</button></div>
     <div class="tblwrap"><table><thead><tr><th>Hạng mục</th><th>Quy cách</th><th class="n">SL</th><th class="n">kg</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="hint">Bóc theo chiều dài đoạn có trong kho (tab Thư viện), ưu tiên đoạn dài để ít mối nối. Chưa đối chiếu tồn kho thực tế. Góc, sleeve, đế ghi theo loại truss đang chọn; kiểm lại theo catalogue ground support của nhà sản xuất.</div>`;
-  $('#btnCsv').onclick = () => {
-    const csv = ['Nhóm\tHạng mục\tQuy cách\tSố lượng\tKhối lượng (kg)', ...items.map(i => [i.grp, i.name, i.spec, String(i.qty).replace('.', ','), i.kg ? Math.round(i.kg) : ''].join('\t'))].join('\n');
-    copyText(csv, 'Đã sao chép bảng bóc item');
-  };
+    <div class="hint">Thiết bị trên khung: ${fmt(eqkg)} kg. Truss bóc theo chiều dài trong kho, ưu tiên cây dài để ít mối nối. Khối lượng cube, lồng, đế, choãi, pa lăng là số ước tính trong thư viện.</div>`;
+  $('#btnCsv').onclick = () => copyText(bomCSV(items), 'Đã sao chép bảng, dán vào Excel/Sheets');
+  $('#btnCsvDl').onclick = () => saveFile(`${fileBase()}_BocItem.csv`, '﻿' + bomCSV(items, ','));
+  $('#btnBung').onclick = () => setExplode(!ui.explode);
 }
 function renderChecks(W) {
-  const reac = [];
-  RES.forEach(g => { g.hoists.forEach(h => reac.push([g.st.name, `Pa lăng #${h.i + 1}`, h.kg / state.venue.df])); g.towerRes.forEach(t => reac.push([g.st.name, `Chân tháp #${t.ti + 1} (xuống sàn)`, t.kg / state.venue.df])); });
-  const ceilSum = reac.filter(r => r[1].startsWith('Pa')).reduce((a, r) => a + r[2], 0);
+  const reac = [], df = state.venue.df, lib = LIB();
+  RES.forEach(g => {
+    const hk = lib.hoists.find(x => x.wll == g.wll)?.kg || 0;
+    if (g.st.kind === 'flown' || g.st.kind === 'box') g.hoists.forEach(h => reac.push([g.st.name, `Điểm treo #${h.i + 1} (gồm thân pa lăng)`, h.kg / df + hk]));
+    g.towerRes.forEach(t => reac.push([g.st.name, `Chân tháp #${t.ti + 1} (xuống sàn)`, t.Wst + 4 * t.reach * lib.outrKgM + (g.st.kind === 'grid' ? hk : 0)]));
+  });
+  const ceilSum = reac.filter(r => r[1].startsWith('Điểm')).reduce((a, r) => a + r[2], 0);
+  const st = RES.filter(g => g.towerRes.length).map(g => g.towerRes.map(t => `<tr><td>${esc(g.st.name)} #${t.ti + 1}</td><td class="n">${fmt(t.Fh)}</td><td class="n">${fmt(t.Mot)}</td><td class="n">${fmt(t.need, 2)}</td><td class="n"><b>${fmtL(t.reach)}</b></td><td class="n">${t.ballast > 0 ? fmt(Math.ceil(t.ballast / 10) * 10) : '—'}</td></tr>`).join('')).join('');
   $('#rp-chk').innerHTML = `
     <h3>Cảnh báo</h3>
     ${W.length ? W.map(w => `<div class="warn-item ${w.lv}"><span>${esc(w.t)}</span></div>`).join('') : '<div class="warn-item info"><span>Không có cảnh báo với giả định hiện tại.</span></div>'}
-    <h3>Tải xuống điểm treo và sàn (để gửi venue)</h3>
+    ${st ? `<h3>Chân choãi chống lật</h3>
+    <div class="tblwrap"><table><thead><tr><th>Tháp</th><th class="n">Lực ngang kg</th><th class="n">M lật kg·m</th><th class="n">Cần (m)</th><th class="n">Chọn (m)</th><th class="n">Ballast kg</th></tr></thead><tbody>${st}</tbody></table></div>
+    <div class="hint">Chân choãi đo từ tâm tháp tới chân đế, 4 chân chéo 45°. Hệ số an toàn chống lật 1,5. Lực ngang = ${fmt(state.venue.hpct ?? 5, 1)}% tải đứng (tối thiểu 10 kg)${state.venue.wind > 0 ? ` + gió ${fmt(state.venue.wind)} m/s` : ', chưa có gió (trong nhà)'}. Lúc dựng tháp chưa có tải thì luôn chằng tạm.</div>` : ''}
+    <h3>Tải xuống điểm treo và sàn (gửi venue)</h3>
     <div class="tblwrap"><table><thead><tr><th>Khung</th><th>Điểm</th><th class="n">Tải tĩnh kg</th></tr></thead><tbody>${reac.map(r => `<tr><td>${esc(r[0])}</td><td>${r[1]}</td><td class="n">${fmt(r[2])}</td></tr>`).join('')}
     <tr><td colspan="2"><b>Tổng tải treo trần</b></td><td class="n"><b>${fmt(ceilSum)}</b></td></tr></tbody></table></div>
-    <div class="hint">Tải tĩnh = đã bỏ hệ số động. Venue cần xác nhận mỗi điểm treo chịu được giá trị này nhân hệ số an toàn của họ.</div>
+    <div class="hint">Tải tĩnh = đã bỏ hệ số động. Venue cần xác nhận mỗi điểm chịu được giá trị này nhân hệ số an toàn của họ.</div>
+    <h3>Cách đề xuất pa lăng</h3>
+    <div class="hint">Chọn cỡ nhỏ nhất có tải động (tải tĩnh × ${fmt(df, 2)}) không quá 80% WLL; một khung dùng chung một cỡ. Treo trên đầu người nên dùng pa lăng chuẩn D8+ hoặc C1.</div>
     <h3>Giả định của mô hình</h3>
     <ul class="assume">
-      <li>Mỗi thanh tính như dầm liên tục trên các gối (pa lăng hoặc tháp), phần tử hữu hạn bước 5 cm. Cạnh grid tính riêng từng cạnh, bỏ qua làm việc khung không gian.</li>
-      <li>Khả năng mô men = lực dọc ống chủ × cánh tay đòn; ống chủ chịu nén giảm 15% do ổn định. Khả năng cắt = thanh xiên 45° với hệ số ổn định 0,6.</li>
-      <li>Nhôm 6082-T6 lấy f thiết kế = fy × 0,5 (vùng ảnh hưởng nhiệt mối hàn) / 1,5. Thép f = fy / 1,5.</li>
-      <li>Tự trọng truss = ống chủ × 1,6 (gồm xiên và đầu nối). Mối nối cộng thêm tải điểm và giảm khả năng theo hiệu suất kiểu nối trong ±15 cm.</li>
-      <li>Tháp kiểm nén + ổn định tổng thể Euler (hệ số chiều dài K = 2 goalpost, 1,5 ground support, an toàn 2); ground support lấy thêm giới hạn WLL pa lăng nâng sleeve. Chưa tính gió, lệch tâm, tải ngang, sàn và ballast.</li>
-      <li>Tải thiết bị điểm cộng 0,6 kg mỗi kẹp; LED cộng 5% cho thanh treo và cáp. Hệ số động nhân vào toàn bộ tải.</li>
-      <li>Tiêu chuẩn tham chiếu khi chuyển sang tính chính thức: EN 17115 (thiết kế, chế tạo truss), ANSI E1.2, pa lăng theo D8 / D8+ / C1.</li>
+      <li>Mỗi thanh tính như dầm liên tục trên các gối (pa lăng, cube treo, tháp), phần tử hữu hạn bước 5 cm. Các cạnh khung tính riêng, bỏ qua làm việc không gian.</li>
+      <li>Khả năng mô men = lực dọc ống chủ × cánh tay đòn, ống chủ chịu nén giảm 15%. Khả năng cắt = thanh xiên 45° với hệ số ổn định 0,6.</li>
+      <li>Nhôm 6082-T6: f = fy × 0,5 (vùng hàn) / 1,5. Thép: f = fy / 1,5. Tự trọng = ống chủ × 1,6.</li>
+      <li>Ground support: lồng rộng hơn truss 20 cm, đầu tháp 1 m, tháp cao hơn đỉnh grid ≥ 30 cm cho lồng chạy. Grid khi hạ nằm ở ≈ 1,2 m để lắp.</li>
+      <li>Tháp kiểm nén + ổn định Euler (K = 2 goalpost, 1,5 ground support, an toàn 2). Chưa kiểm sàn, lệch tâm.</li>
+      <li>Tiêu chuẩn tham chiếu khi tính chính thức: EN 17115, ANSI E1.2, pa lăng D8 / D8+ / C1.</li>
     </ul>`;
 }
 
 /* ---------- chung ---------- */
-function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 1800); }
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+function openModal(title, html) { $('#mTitle').textContent = title; $('#mBody').innerHTML = html; $('#modal').hidden = false; }
 function copyText(text, msg) {
   try { navigator.clipboard.writeText(text).then(() => toast(msg), () => fallbackCopy(text)); } catch (e) { fallbackCopy(text); }
 }
-function fallbackCopy(text) { $('#jsonBox').value = text; $('#modal').hidden = false; $('#jsonBox').select(); $('#jsonMsg').textContent = 'Trình duyệt chặn sao chép tự động. Nội dung đã được chọn sẵn, bấm Ctrl/Cmd + C.'; }
-$('#btnExport').onclick = () => { $('#jsonBox').value = JSON.stringify({ venue: state.venue, lib: state.lib, structs: state.structs }, null, 1); $('#jsonMsg').textContent = ''; $('#modal').hidden = false; };
-$('#btnClose').onclick = () => { $('#modal').hidden = true; };
-$('#btnCopyJson').onclick = () => copyText($('#jsonBox').value, 'Đã sao chép');
-$('#btnLoadJson').onclick = () => {
-  try { const o = JSON.parse($('#jsonBox').value); if (!o.venue || !o.structs) throw 0; state.venue = o.venue; state.structs = o.structs; if (o.lib) state.lib = o.lib; state.sel = { sid: o.structs[0]?.id, bi: 0, x: 1 }; $('#modal').hidden = true; schedule(true); setView(curView); toast('Đã nạp dự án'); }
-  catch (e) { $('#jsonMsg').textContent = 'JSON không hợp lệ hoặc thiếu venue / structs.'; }
+function fallbackCopy(text) { openModal('Sao chép', `<div class="hint">Trình duyệt chặn sao chép tự động. Nội dung đã được chọn sẵn, bấm Ctrl/Cmd + C.</div><textarea id="cpBox">${esc(text)}</textarea>`); $('#cpBox').select(); }
+$('#btnExport').onclick = () => {
+  openModal('Dự án (JSON)', `<div class="hint">Lưu dự án để mở lại, gửi Hoon dựng file SketchUp, hoặc dán JSON dự án khác vào rồi bấm Nạp.</div>
+    <textarea id="jsonBox" spellcheck="false">${esc(JSON.stringify({ name: state.name, venue: state.venue, lib: state.lib, structs: state.structs }, null, 1))}</textarea>
+    <div class="row"><button class="btn primary" id="btnJsonDl">Tải file .json</button><button class="btn" id="btnCopyJson">Sao chép</button><button class="btn" id="btnLoadJson">Nạp JSON này</button></div><div class="hint" id="jsonMsg"></div>`);
+  $('#btnJsonDl').onclick = () => saveFile(`${fileBase()}.json`, $('#jsonBox').value);
+  $('#btnCopyJson').onclick = () => copyText($('#jsonBox').value, 'Đã sao chép');
+  $('#btnLoadJson').onclick = () => {
+    try { const o = JSON.parse($('#jsonBox').value); if (!o.venue || !o.structs) throw 0; state.name = o.name || state.name; state.venue = o.venue; state.structs = o.structs; if (o.lib?.systems) state.lib = o.lib; state.sel = { sid: o.structs[0]?.id, bi: 0, x: 1 }; $('#modal').hidden = true; schedule(true, true); setView(curView); toast('Đã nạp dự án'); }
+    catch (e) { $('#jsonMsg').textContent = 'JSON không hợp lệ hoặc thiếu venue / structs.'; }
+  };
 };
+$('#btnClose').onclick = () => { $('#modal').hidden = true; };
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') $('#modal').hidden = true; });
 let sampleArm = false;
 $('#btnSample').onclick = e => {
   if (!sampleArm) { sampleArm = true; e.target.textContent = 'Bấm lần nữa: thay dự án hiện tại'; setTimeout(() => { sampleArm = false; e.target.textContent = 'Nạp ví dụ'; }, 3000); return; }
-  sampleArm = false; e.target.textContent = 'Nạp ví dụ'; const ui = state.ui; state = sampleProject(); state.ui = ui; schedule(true); setView('persp');
+  sampleArm = false; e.target.textContent = 'Nạp ví dụ'; const u = state.ui; state = sampleProject(); state.ui = u; schedule(true, true); setExplode(false);
 };
-document.querySelectorAll('#vbar [data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+document.querySelectorAll('#vbar [data-view]').forEach(b => b.addEventListener('click', () => { if (ui.explode) setExplode(false); setView(b.dataset.view); }));
 const themeRefresh = () => { rebuildScene(); renderChart(); };
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', themeRefresh);
 new MutationObserver(themeRefresh).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
 analyze();
-if (!state.sel.sid && state.structs[0]) state.sel.sid = state.structs[0].id;
-renderLeft(); setRTab(state.ui.rtab || 'tai'); renderRight();
+renderLeft(); setRTab(state.ui.rtab || 'tai'); renderRight(); updateLiftUI();
 if (initGL()) { rebuildScene(); setView('persp'); }
 document.fonts?.ready?.then(() => rebuildScene());
+window.__tp = { state: () => state, RES: () => RES, buildDAE, buildBOM, setExplode };
 </script>

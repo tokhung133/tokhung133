@@ -20,6 +20,17 @@ Bản mô phỏng hiện tại: `truss-planner/index.html`.
 
 Về "đóng đinh": truss không dùng đinh. Đinh không chịu cắt lặp lại và không tháo lắp an toàn. Truss chỉ nối bằng **chốt (pin)** (khớp côn, ngàm chạc) hoặc **bu lông** (hay gặp ở truss sắt).
 
+## 1b. Bản v2 (thêm theo yêu cầu 25/10)
+
+- Dựng theo **từng item thật**: truss 30×30 / 40×40 / 52×52 / sắt 30, 40 theo từng chiều dài, cube, lồng (sleeve block), đầu tháp, đế, chân choãi, pa lăng, đèn, LED cabinet.
+- Thêm kiểu **khung vuông treo motor** (4 cube + 4 pa lăng).
+- **Ground support**: lồng ôm tháp, pa lăng trong đầu tháp kéo lồng; thanh "Nâng grid" mô phỏng kéo lên.
+- **Chân choãi**: tính chống lật (lực ngang % tải đứng + gió ngoài trời, hệ số 1,5), chọn chiều dài choãi trong kho, thiếu thì báo ballast.
+- **Đề xuất pa lăng**: cỡ nhỏ nhất có tải động ≤ 80% WLL, cùng cỡ cho cả khung.
+- **Bung item**: toàn bộ item bay ra bãi tập kết, xếp hàng theo loại, ghi số lượng và kg từng nhóm.
+- **Tra khối lượng thiết bị**: nhập .gdtf (đọc Weight), .mvr (đếm số đèn từng loại + đọc GDTF bên trong), .csv hoặc dán "Tên; kg; số lượng".
+- **Xuất SketchUp**: file .zip chứa .dae (COLLADA, mỗi loại item là một Component), bảng bóc item .csv và hướng dẫn import.
+
 ## 2. Giới hạn hiện tại (phải biết trước khi dùng)
 
 - Khả năng chịu tải **suy ra từ hình học ống và vật liệu**, không phải bảng tải nhà sản xuất. Chỉ dùng để lên phương án, không dùng làm hồ sơ an toàn.
