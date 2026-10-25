@@ -77,7 +77,7 @@ header.top > * { pointer-events: auto; }
 .dh h2 { margin: 0; flex: 1; font-family: var(--f-display); font-weight: 600; font-size: 16px; letter-spacing: .04em; text-transform: uppercase; }
 .scroll { overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1; }
 
-.dock { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; align-items: center; z-index: 5; max-width: calc(100% - 32px); }
+.dock { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; align-items: center; z-index: 7; max-width: calc(100% - 32px); }
 .liftbox { display: flex; align-items: center; gap: 6px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: var(--r); padding: 3px 9px; font-size: 12px; }
 .liftbox input { width: 100px; accent-color: var(--accent); }
 .pop { position: absolute; bottom: calc(100% + 8px); right: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; min-width: 210px; }
@@ -270,24 +270,65 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ascii = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/×/g, 'x');
 
 /* ---------- Thư viện mặc định. Số kg phụ kiện là ước tính: cân hàng thật trong kho rồi sửa ở tab Thư viện ---------- */
+function buildSystems(rows) {
+  const out = {};
+  rows.forEach(([id, brand, model, shape, depth, cd, ct, dd, dt, kgm, mat, conn, src, note, ref, refSrc]) => {
+    const cls = depth <= 230 ? [3, 15, 12, 6] : depth <= 310 ? [6, 22, 18, 12] : depth <= 410 ? [9, 30, 22, 16] : [14, 40, 28, 22];
+    const k = mat === 'steel' ? cls.map(v => v * 2) : cls;
+    const n = Math.round(depth / 100) * 10, size = shape === 'tri' ? `tam giác ${n}` : shape === 'lad' ? `thang ${n}` : `${n}×${n}`;
+    out[id] = { brand, model, name: `${brand} ${model} (${size})`, short: `${model} ${shape === 'sq' ? size : ''}`.trim(), shape, depth, cd, ct, dd, dt, kgm: kgm ? Math.round(kgm * 100) / 100 : null, mat, conn, src, note: note || '', ref: ref || null, refSrc: refSrc || src, kCube: k[0], kSleeve: k[1], kBase: k[2], kTop: k[3] };
+  });
+  return out;
+}
 const DEF_LIB = {
   materials: {
     alu: { name: 'Nhôm EN AW-6082 T6', E: 70000, rho: 2700, fy: 250, haz: 0.5, gamma: 1.5 },
     steel: { name: 'Thép Q235 / SS400', E: 210000, rho: 7850, fy: 235, haz: 1.0, gamma: 1.5 }
   },
-  systems: {
-    a30: { name: 'Truss nhôm 30×30', short: '30×30', shape: 'sq', depth: 290, cd: 50, ct: 2, dd: 20, dt: 2, mat: 'alu', kCube: 6, kSleeve: 22, kBase: 18, kTop: 12 },
-    a40: { name: 'Truss nhôm 40×40', short: '40×40', shape: 'sq', depth: 400, cd: 50, ct: 2, dd: 25, dt: 2, mat: 'alu', kCube: 9, kSleeve: 30, kBase: 22, kTop: 16 },
-    a52: { name: 'Truss nhôm 52×52 (heavy)', short: '52×52', shape: 'sq', depth: 520, cd: 50, ct: 3, dd: 30, dt: 2, mat: 'alu', kCube: 14, kSleeve: 40, kBase: 28, kTop: 22 },
-    t30: { name: 'Truss nhôm tam giác 30', short: 'tam giác 30', shape: 'tri', depth: 290, cd: 50, ct: 2, dd: 20, dt: 2, mat: 'alu', kCube: 5, kSleeve: 20, kBase: 15, kTop: 10 },
-    l30: { name: 'Truss nhôm thang 30', short: 'thang 30', shape: 'lad', depth: 290, cd: 50, ct: 2, dd: 20, dt: 2, mat: 'alu', kCube: 4, kSleeve: 18, kBase: 14, kTop: 8 },
-    s30: { name: 'Truss sắt 30×30', short: 'sắt 30×30', shape: 'sq', depth: 300, cd: 42, ct: 2, dd: 21, dt: 1.6, mat: 'steel', kCube: 14, kSleeve: 35, kBase: 25, kTop: 25 },
-    s40: { name: 'Truss sắt 40×40', short: 'sắt 40×40', shape: 'sq', depth: 400, cd: 48, ct: 2, dd: 21, dt: 1.6, mat: 'steel', kCube: 20, kSleeve: 45, kBase: 30, kTop: 32 }
-  },
+  // Thông số lấy từ trang/datasheet hãng (qua kết quả tìm kiếm, 10/2026). depth = cạnh ngoài mm; kgm = kg/m hãng công bố (null: tool tự ước tính).
+  // ref = điểm bảng tải hãng để đối chiếu (phải kiểm lại bản gốc). note = điểm chưa chắc chắn.
+  systems: buildSystems([
+    // id, hãng, model, dạng, cạnh ngoài, ống chủ Ø, dày, xiên Ø, dày, kg/m, vật liệu, khớp, nguồn, ghi chú, bảng tải
+    ['gt_f23', 'Global Truss', 'F23', 'tri', 220, 35, 1.6, 8, 4, 8.0 / 3, 'alu', 'conical', 'https://globaltruss.de/en/F23-300cm/F23300', 'Xiên là thanh đặc Ø8'],
+    ['gt_f24', 'Global Truss', 'F24', 'sq', 220, 35, 1.6, 8, 4, 8.8 / 3, 'alu', 'conical', 'https://globaltruss.de/en/F24-300cm/F24300', 'Thomann ghi ống dày 1,5 mm, xiên uốn liền'],
+    ['gt_f32', 'Global Truss', 'F32', 'lad', 290, 50, 2, 20, 2, 6.7 / 3, 'alu', 'conical', 'https://globaltruss.de/en/F32-300cm/F32300'],
+    ['gt_f33', 'Global Truss', 'F33', 'tri', 290, 50, 2, 20, 2, 12.7 / 3, 'alu', 'conical', 'https://globaltruss.de/en/F33-300cm/F33300'],
+    ['gt_f34', 'Global Truss', 'F34', 'sq', 290, 50, 2, 20, 2, 16.0 / 3, 'alu', 'conical', 'https://globaltruss.de/en/F34-300cm/F34300', 'Thomann ghi 17,5 kg / 3 m', [[6, 247, 649], [10, 85, 395]], 'https://dq.com.au/wp-content/uploads/2024/09/F34-2mm-square-truss-info.pdf'],
+    ['gt_f44', 'Global Truss', 'F44', 'sq', 400, 50, 2, 25, 3, 17.9 / 3, 'alu', 'conical', 'https://globaltruss.de/en/F44-300cm/F44300', 'Thomann ghi xiên Ø20'],
+    ['gt_f44p', 'Global Truss', 'F44P', 'sq', 400, 50, 3, 25, 3, 21.7 / 3, 'alu', 'conical', 'https://globaltruss.de/en/F44-P-300cm/F44300P'],
+    ['gt_f54', 'Global Truss', 'F54', 'sq', 520, 50, 4, 30, 3, null, 'alu', 'conical', 'https://globaltruss.de/en/F54-50cm/F54050', 'Khối lượng các nguồn mâu thuẫn, tool tự ước tính'],
+    ['pr_h30v', 'Prolyte', 'H30V', 'sq', 287, 48.3, 3, 16, 2, 5.1, 'alu', 'conical', 'https://www.prolyte.com/getmedia/d41813c5-e5c5-46cf-982f-76c17ddea6fb/Product-Data-Sheet-H30V.pdf.aspx', 'Tâm-tâm 239 mm; 5,1 kg/m lấy từ tài liệu tháp'],
+    ['pr_h30d', 'Prolyte', 'H30D', 'tri', 287, 48.3, 3, 16, 2, null, 'alu', 'conical', 'https://www.prolyte.com/products/aluminium-truss/triangular-truss/h30d-l100-triangle-30-length-100-cm-48x3'],
+    ['pr_h40v', 'Prolyte', 'H40V', 'sq', 387, 48.3, 3, 20, 2, 6.9, 'alu', 'conical', 'https://www.prolyte.com/getmedia/82fa815b-85bf-4f21-a8c8-8325c14057ad/Product-Data-Sheet-H40V.pdf.aspx', 'Tâm-tâm 339 mm'],
+    ['pr_h40d', 'Prolyte', 'H40D', 'tri', 387, 48.3, 3, 20, 2, 5.0, 'alu', 'conical', 'https://www.prolyte.com/getmedia/e6d63b66-ef51-452e-91b4-68a7b558d393/3Prolyte_Trusses_H40_User_manual_Part_2_issue-1_July-2023_1.pdf.aspx', 'Tâm-tâm 339 mm'],
+    ['pr_x30v', 'Prolyte', 'X30V', 'sq', 290, 51, 2, 16, 2, 5.1, 'alu', 'conical', 'https://www.prolyte.com/getmedia/61011118-1c4a-4384-9cb8-a8ee0d7c789f/Product-Data-Sheet-X30V.pdf.aspx', 'Chưa xác minh cạnh 290 mm (lấy theo dòng 30)'],
+    ['pr_x30d', 'Prolyte', 'X30D', 'tri', 290, 51, 2, 16, 2, 3.8, 'alu', 'conical', 'https://www.prolyte.com/getmedia/189b1102-2d0c-4eb3-bf5c-9a32e29723cc/Product-Data-Sheet-X30D.pdf.aspx', 'Chưa xác minh cạnh 290 mm (lấy theo dòng 30)'],
+    ['pr_s52v', 'Prolyte', 'S52V', 'sq', 520, 50, 4, 30, 3, 15, 'alu', 'conical', 'https://www.prolyte.com/getmedia/8146d0b2-115b-4149-a5ff-630da75046a2/9Prolyte_Trusses_S52_User_manual_Part_2_issue-1_July-2023_1.pdf.aspx', 'Tâm-tâm 470 mm'],
+    ['pr_s66v', 'Prolyte', 'S66V', 'sq', 660, 50, 4, 30, 3, 17, 'alu', 'conical', 'https://www.prolyte.com/getmedia/036cfd85-7a89-4ea5-8bb1-450d6772e81d/Product-Data-Sheet-S66V.pdf.aspx', 'Tâm-tâm 610 mm đọc từ bảng bị lỗi, cần kiểm'],
+    ['et_fd34', 'Eurotruss', 'FD34', 'sq', 290, 50, 2, 20, 2, 6, 'alu', 'conical', 'https://www.x-light.ch/wp-content/uploads/2023/09/Datenblatt-Eurotruss-HD-FD34.pdf', 'Bảng tải có thể bị lẫn cột với HD34', [[6, 224, 670], [10, 80, 385]]],
+    ['et_hd34', 'Eurotruss', 'HD34', 'sq', 290, 50, 3, 20, 2, 7.5, 'alu', 'conical', 'https://www.eurotruss.com/product/hd34-square-truss/', 'Nguồn khác ghi xiên dày 3 mm', [[6, 330, 990], [10, 114, 571]]],
+    ['et_hd24', 'Eurotruss', 'HD24', 'sq', 195, 50, 3, 20, 2, 5, 'alu', 'conical', 'https://www.fairlight.nl/eng/eurotruss-hd24'],
+    ['et_fd44', 'Eurotruss', 'FD44', 'sq', 400, 50, 2, 25, 2, 7.5, 'alu', 'conical', 'https://www.eurotruss.ch/sites/default/files/HD44_FD44.pdf'],
+    ['et_hd44', 'Eurotruss', 'HD44', 'sq', 400, 50, 3, 25, 2, 9.5, 'alu', 'conical', 'https://www.eurotruss.ch/sites/default/files/HD44_FD44.pdf', 'Nguồn khác ghi xiên dày 3 mm'],
+    ['mi_m290b', 'Milos', 'M290B', 'sq', 290, 50, 2, 16, 2, 5.05, 'alu', 'conical', 'https://www.milossystems.com/products/m290b-quatro-4m-length-truss'],
+    ['mi_m390', 'Milos', 'M390', 'sq', 390, 50, 2, 20, 2, 5.5, 'alu', 'conical', 'https://www.milos-systems.co.uk/getmedia/906a62fa-255c-45d9-ab4a-36aa03b6e634/M390-Regular.pdf.aspx?ext=.pdf'],
+    ['mi_m390l', 'Milos', 'M390L HD', 'sq', 388, 48, 3, 20, 2, 6.77, 'alu', 'conical', 'https://www.milossystems.com/products/m390l-quatro-3m-length-truss-hd'],
+    ['li_qx30sa', 'Litec', 'QX30SA', 'sq', 290, 50, 2, 18, 2, 21.2 / 4, 'alu', 'bolt', 'https://www.litectruss.com/products/end-plated-truss/qx30sa/', 'Nối bằng mặt bích bắt bu lông'],
+    ['li_qx40sa', 'Litec', 'QX40SA', 'sq', 400, 50, 2, 18, 2, 23.2 / 3, 'alu', 'bolt', 'https://www.litectruss.com/products/end-plated-truss/qx40sa/', 'Nối bằng mặt bích bắt bu lông'],
+    ['li_fx30sa', 'Litec', 'FX30SA', 'lad', 291, 50, 2, 18, 2, null, 'alu', 'bolt', 'https://www.4wall.com/rentals/9758841/litec-fx30sa-ladder-truss'],
+    ['tc_1212', 'Tomcat', 'LD 12×12', 'sq', 305, 50.8, 3.175, 25.4, 3.175, 28.1 / 3.048, 'alu', 'bolt', 'https://www.tomcatglobal.com/getmedia/b497b04c-e5cb-46c0-adf5-578204b583c4/TOMCAT-Light-Duty-12-x-12-Plated-Truss-Data-Sheet-L-Over-100-September-2024.pdf.aspx?ext=.pdf', 'Quy đổi từ inch / lb'],
+    ['tc_2020', 'Tomcat', 'MD 20.5×20.5', 'sq', 521, 50.8, 3.175, 25.4, 3.175, 42 / 3.048, 'alu', 'bolt', 'https://www.tomcatglobal.com/getmedia/e71aa5de-f80f-410e-83f3-4fe8573d9181/TOMCAT-Medium-Duty-20-5-x-20-5-Plated-Truss-Data-Sheet-L-Over-100-September-2024.pdf.aspx?ext=.pdf', 'Quy đổi từ inch / lb'],
+    ['jt_gp2020', 'James Thomas', 'GP 20.5×20.5', 'sq', 521, 50.8, 3.175, 25.4, 3.175, 39.9 / 3.048, 'alu', 'bolt', 'https://www.jthomaseng.com/getmedia/f0c99420-dc4f-4527-ab37-47cd5baec49d/General-Purpose-20-5-%C3%97-20-5_1.pdf.aspx?ext=.pdf', 'Quy đổi từ inch / lb'],
+    ['cn_honor300', 'Honor Truss (TQ)', 'Spigot 300×300', 'sq', 300, 50, 3, 20, 2, 7.85, 'alu', 'spigot', 'https://honortruss.com/square-spigot-truss-300300mm-p00080p1.html'],
+    ['cn_xy300', 'XY Stage (TQ)', '300×300', 'sq', 300, 50, 3, 25, 2, 7.5, 'alu', 'conical', 'https://xystagetruss.com/product/300x300-SQUARE-TRUSS.html', 'Chưa ghi kiểu khớp; hợp kim 6061 hoặc 6082'],
+    ['vn_s30', 'Truss sắt VN', 'Sắt 30×30', 'sq', 300, 42, 1.4, 21, 1.4, null, 'steel', 'bolt', 'https://www.firstsound.vn/cho-thue-khung-truss-san-khau.html', 'Nguồn chỉ ghi ống 34 hoặc 42, dày 1,2–1,4. Xiên là giả định. Đo hàng thật'],
+    ['vn_s40', 'Truss sắt VN', 'Sắt 40×40', 'sq', 400, 42, 1.4, 21, 1.4, null, 'steel', 'bolt', 'https://www.firstsound.vn/cho-thue-khung-truss-san-khau.html', 'Nguồn chỉ ghi ống 34 hoặc 42, dày 1,2–1,4. Xiên là giả định. Đo hàng thật']
+  ]),
   conns: {
     conical: { name: 'Khớp côn + chốt côn + R-clip', eff: 1.0, kgChord: 0.30, parts: [['Côn nối (conical coupler)', 1], ['Chốt côn (spigot pin)', 2], ['Chốt an toàn R-clip', 2]] },
     fork: { name: 'Ngàm chạc (fork) + chốt + R-clip', eff: 1.0, kgChord: 0.20, parts: [['Chốt ngàm (fork pin)', 1], ['Chốt an toàn R-clip', 1]] },
-    bolt: { name: 'Tai / bích bắt bu lông M12', eff: 0.85, kgChord: 0.25, parts: [['Bu lông M12 cấp 8.8', 1], ['Đai ốc M12', 1], ['Long đền M12', 2]] }
+    bolt: { name: 'Mặt bích / tai bắt bu lông', eff: 0.85, kgChord: 0.25, parts: [['Bu lông cấp 8.8 (theo hãng)', 1], ['Đai ốc', 1], ['Long đền', 2]] },
+    spigot: { name: 'Spigot + chốt + R-clip', eff: 1.0, kgChord: 0.30, parts: [['Spigot (đầu nối)', 1], ['Chốt spigot', 2], ['Chốt an toàn R-clip', 2]] }
   },
   hoists: [{ wll: 250, kg: 18 }, { wll: 500, kg: 24 }, { wll: 1000, kg: 35 }, { wll: 2000, kg: 55 }],
   outr: [1, 1.5, 2, 2.5, 3],
@@ -314,13 +355,13 @@ function sampleProject() {
     venue: { W: 24, D: 18, H: 8, ceiling: true, df: 1.2, defl: 200, hpct: 5, wind: 0, stage: { w: 12, d: 6, h: 1.2, x: 12, z: 14 } },
     lib: clone(DEF_LIB),
     structs: [
-      { id: uid(), name: 'Grid sân khấu', kind: 'grid', sys: 'a40', conn: 'conical', L: 11.6, W: 7.6, H: 6, x: 12, z: 13.5, rot: 0, hoists: 2, inset: 0.5, wll: 0,
+      { id: uid(), name: 'Grid sân khấu', kind: 'grid', sys: 'gt_f44', conn: 'conical', L: 11.6, W: 7.6, H: 6, x: 12, z: 13.5, rot: 0, hoists: 2, inset: 0.5, wll: 0,
         eq: [E('led', 1, 3.3, 1, { w: 5, h: 3 }), ...[1.3, 3.1, 4.9, 6.7, 8.5, 10.3].map(x => E('mh_spot', 0, x)), ...[1.4, 3.8, 6.2].map(x => E('par', 2, x, 2)), ...[1.4, 3.8, 6.2].map(x => E('par', 3, x, 2))] },
-      { id: uid(), name: 'Truss treo mặt tiền', kind: 'flown', sys: 'a30', conn: 'conical', L: 14, W: 0, H: 6, x: 12, z: 8.5, rot: 0, hoists: 3, inset: 0.5, wll: 0,
+      { id: uid(), name: 'Truss treo mặt tiền', kind: 'flown', sys: 'gt_f34', conn: 'conical', L: 14, W: 0, H: 6, x: 12, z: 8.5, rot: 0, hoists: 3, inset: 0.5, wll: 0,
         eq: [...[1, 2.7, 4.4, 6.1, 7.9, 9.6, 11.3, 13].map(x => E('mh_beam', 0, x)), E('cable', 0, 0, 1, { len: 14 })] },
-      { id: uid(), name: 'Khung vuông khán giả', kind: 'box', sys: 'a30', conn: 'conical', L: 6.58, W: 4.58, H: 5.5, x: 12, z: 4.2, rot: 0, hoists: 4, inset: 0.5, wll: 0,
+      { id: uid(), name: 'Khung vuông khán giả', kind: 'box', sys: 'gt_f34', conn: 'conical', L: 6.58, W: 4.58, H: 5.5, x: 12, z: 4.2, rot: 0, hoists: 4, inset: 0.5, wll: 0,
         eq: [...[1.3, 3.3, 5.3].map(x => E('par', 0, x)), ...[1.3, 3.3, 5.3].map(x => E('par', 1, x))] },
-      { id: uid(), name: 'Goalpost cánh trái', kind: 'goal', sys: 'a30', conn: 'conical', L: 5.58, W: 0, H: 4.82, x: 2.5, z: 8, rot: 90, hoists: 2, inset: 0.5, wll: 0,
+      { id: uid(), name: 'Goalpost cánh trái', kind: 'goal', sys: 'gt_f34', conn: 'conical', L: 5.58, W: 0, H: 4.82, x: 2.5, z: 8, rot: 90, hoists: 2, inset: 0.5, wll: 0,
         eq: [...[0.9, 2.2, 3.4, 4.7].map(x => E('par', 0, x)), ...[1.6, 4].map(x => E('blinder', 0, x))] }
     ],
     sel: { sid: null, bi: 0, x: 6 },
@@ -328,7 +369,7 @@ function sampleProject() {
   };
 }
 
-const STORE_KEY = 'truss-planner-v2';
+const STORE_KEY = 'truss-planner-v3';
 function loadState() {
   try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s && s.venue && s.structs && s.lib && s.lib.systems) return s; } catch (e) {}
   return null;
@@ -361,7 +402,7 @@ function props(sys, mat) {
     Mpos: Math.min(top * NA * chi, bot * NA) * lever / G,
     Mneg: Math.min(bot * NA * chi, top * NA) * lever / G,
     Vcap: planes * Ad * fd * 0.707 * 0.6 * angF / G,
-    wkg: n * A * 1e-6 * mat.rho * 1.6,
+    wkg: sys.kgm || n * A * 1e-6 * mat.rho * 1.6,
     EI: mat.E * I * 1e-6,
     Ncap: n * NA * chi / G
   };
@@ -1195,6 +1236,10 @@ function showImportResults(res) {
 
 /* ---------- UI trái ---------- */
 const left = $('#leftBody');
+function sysOpts(sel) {
+  const by = {}; Object.entries(LIB().systems).forEach(([k, v]) => (by[v.brand || 'Khác'] ||= []).push([k, v]));
+  return Object.entries(by).map(([b, list]) => `<optgroup label="${esc(b)}">${list.map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(v.model || v.name)} · ${v.shape === 'tri' ? 'tam giác' : v.shape === 'lad' ? 'thang' : 'vuông'} ${v.depth}</option>`).join('')}</optgroup>`).join('');
+}
 function opt(map, sel) { return Object.entries(map).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(v.name || v)}</option>`).join(''); }
 function num(k, val, lab, unit = '', step = 0.1, extra = '') { return `<div class="f ${extra}"><label for="i_${k}">${lab}${unit ? ` <span class="unit">(${unit})</span>` : ''}</label><input id="i_${k}" type="number" step="${step}" value="${val}" data-k="${k}"></div>`; }
 function pillFor(u) { if (!Number.isFinite(u)) return '<span class="pill na">—</span>'; const c = u > 1 ? 'crit' : u > 0.75 ? 'warn' : 'ok'; return `<span class="pill ${c}">${fmt(u * 100)}%</span>`; }
@@ -1245,7 +1290,7 @@ function khungHTML() {
         <div class="fields">
           <div class="f wide"><label for="i_nm${i}">Tên khung</label><input id="i_nm${i}" value="${esc(st.name)}" data-k="structs.${i}.name" data-text="1"></div>
           <div class="f"><label for="i_k${i}">Kiểu lắp</label><select id="i_k${i}" data-k="structs.${i}.kind" data-rr="1">${opt(KINDS, st.kind)}</select></div>
-          <div class="f"><label for="i_p${i}">Hệ truss</label><select id="i_p${i}" data-k="structs.${i}.sys" data-rr="1">${opt(lib.systems, st.sys)}</select></div>
+          <div class="f"><label for="i_p${i}">Hệ truss</label><select id="i_p${i}" data-k="structs.${i}.sys" data-rr="1">${sysOpts(st.sys)}</select></div>
           <div class="f wide"><label for="i_c${i}">Cách nối</label><select id="i_c${i}" data-k="structs.${i}.conn" data-rr="1">${opt(lib.conns, st.conn)}</select></div>
           ${num(`structs.${i}.L`, st.L, lbL, 'm', 0.5)}
           ${st.kind === 'grid' || st.kind === 'box' ? num(`structs.${i}.W`, st.W, lbW, 'm', 0.5) : ''}
@@ -1312,14 +1357,35 @@ function tbHTML() {
 }
 function libHTML() {
   const lib = LIB();
-  const sy = Object.entries(lib.systems).map(([k, p]) => {
-    const P = props(p, lib.materials[p.mat] || lib.materials.alu);
-    return `<tr><td><input class="w" value="${esc(p.name)}" data-k="lib.systems.${k}.name" data-text="1" aria-label="tên"></td><td>${p.shape === 'sq' ? 'Vuông' : p.shape === 'tri' ? 'Tam giác' : 'Thang'}</td>
-      ${['depth', 'cd', 'ct', 'dd', 'dt'].map(f => `<td class="n"><input type="number" step="${f.endsWith('t') ? 0.1 : 1}" value="${p[f]}" data-k="lib.systems.${k}.${f}" aria-label="${f}"></td>`).join('')}
-      <td><select data-k="lib.systems.${k}.mat" aria-label="vật liệu">${opt(lib.materials, p.mat)}</select></td>
-      ${['kCube', 'kSleeve', 'kBase', 'kTop'].map(f => `<td class="n"><input type="number" step="0.5" value="${p[f]}" data-k="lib.systems.${k}.${f}" aria-label="${f}"></td>`).join('')}
-      <td class="n">${fmt(P.wkg, 1)}</td><td class="n">${fmt(P.Mpos)}</td><td class="n">${fmt(P.Vcap)}</td></tr>`;
-  }).join('');
+  const sk = lib.systems[ui.libSys] ? ui.libSys : (curG()?.st.sys in lib.systems ? curG().st.sys : Object.keys(lib.systems)[0]);
+  const p = lib.systems[sk], P = props(p, lib.materials[p.mat] || lib.materials.alu);
+  const udl = L => Math.max(0, Math.min(8 * P.Mpos / (L * L), 2 * P.Vcap / L) - P.wkg), cpl = L => Math.min(4 * P.Mpos / L, P.Vcap * 2) - P.wkg * L / 2;
+  const nf = (f, lab, unit, step) => `<div class="f"><label for="ls_${f}">${lab}${unit ? ` <span class="unit">(${unit})</span>` : ''}</label><input id="ls_${f}" type="number" step="${step}" value="${p[f] ?? ''}" data-k="lib.systems.${sk}.${f}"></div>`;
+  const sy = `
+  <div class="f"><label for="libSys">Chọn hệ truss (${Object.keys(lib.systems).length} dòng)</label><select id="libSys">${sysOpts(sk)}</select></div>
+  <div class="card"><div class="card-b" style="padding-top:10px">
+    <div class="row" style="justify-content:space-between"><b>${esc(p.name)}</b><span class="kind">${p.shape === 'sq' ? 'Vuông' : p.shape === 'tri' ? 'Tam giác' : 'Thang'} · ${esc(lib.materials[p.mat]?.name || p.mat)}</span></div>
+    <div class="fields">
+      ${nf('depth', 'Cạnh ngoài', 'mm', 1)}${nf('kgm', 'Khối lượng hãng', 'kg/m', 0.1)}
+      ${nf('cd', 'Ống chủ Ø', 'mm', 0.1)}${nf('ct', 'Ống chủ dày', 'mm', 0.1)}
+      ${nf('dd', 'Thanh xiên Ø', 'mm', 0.1)}${nf('dt', 'Thanh xiên dày', 'mm', 0.1)}
+      ${nf('kCube', 'Cube', 'kg ước tính', 0.5)}${nf('kSleeve', 'Lồng', 'kg ước tính', 0.5)}
+      ${nf('kBase', 'Đế', 'kg ước tính', 0.5)}${nf('kTop', 'Đầu tháp', 'kg ước tính', 0.5)}
+    </div>
+    <div class="readout">
+      <div><span class="lbl">Tự trọng dùng tính</span><span class="v">${fmt(P.wkg, 2)} kg/m${p.kgm ? '' : ' (ước tính)'}</span></div>
+      <div><span class="lbl">Khớp mặc định</span><span class="v" style="font-family:var(--f-body);font-size:12.5px">${esc(lib.conns[p.conn]?.name || '—')}</span></div>
+      <div><span class="lbl">Khả năng M (tool)</span><span class="v">${fmt(P.Mpos)} kg·m</span></div>
+      <div><span class="lbl">Khả năng V (tool)</span><span class="v">${fmt(P.Vcap)} kg</span></div>
+    </div>
+    <div class="tblwrap"><table><thead><tr><th>Nhịp</th><th class="n">UDL tool</th><th class="n">UDL hãng</th><th class="n">Tải giữa tool</th><th class="n">Tải giữa hãng</th></tr></thead><tbody>
+      ${(p.ref && p.ref.length ? p.ref : [[6], [10]]).map(([L, u, c]) => `<tr><td class="n">${L} m</td><td class="n">${fmt(udl(L))}</td><td class="n">${u ?? '—'}</td><td class="n">${fmt(cpl(L))}</td><td class="n">${c ?? '—'}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="hint">UDL: tải phân bố đều cho phép (kg/m), nhịp tựa đơn. ${p.ref ? 'Số của hãng đọc từ bảng tải qua trích dẫn, cần kiểm lại bản gốc trước khi dựa vào.' : 'Chưa có bảng tải hãng để đối chiếu.'}</div>
+    ${p.note ? `<div class="warn-item warn"><span>${esc(p.note)}</span></div>` : ''}
+    <div class="src">Nguồn: <a href="${esc(p.src || '#')}" target="_blank" rel="noopener">${esc((p.src || '').replace(/^https?:\/\//, '').slice(0, 60))}…</a>${p.ref && p.refSrc && p.refSrc !== p.src ? ` · bảng tải: <a href="${esc(p.refSrc)}" target="_blank" rel="noopener">${esc(p.refSrc.replace(/^https?:\/\//, '').slice(0, 40))}…</a>` : ''}</div>
+    <div class="row"><button class="btn sm" data-act="sys-dup" data-k="${sk}">Nhân bản thành hàng kho AZ</button>${sk.startsWith('az_') ? `<button class="btn sm danger" data-act="sys-del" data-k="${sk}">Xoá</button>` : ''}</div>
+  </div></div>`;
   const mt = Object.entries(lib.materials).map(([k, m]) => `<tr><td>${esc(m.name)}</td>${['E', 'rho', 'fy', 'haz', 'gamma'].map(f => `<td class="n"><input type="number" step="${f === 'haz' || f === 'gamma' ? 0.05 : 1}" value="${m[f]}" data-k="lib.materials.${k}.${f}" aria-label="${f}"></td>`).join('')}<td class="n">${fmt(m.fy * m.haz / m.gamma, 1)}</td></tr>`).join('');
   const cn = Object.entries(lib.conns).map(([k, c]) => `<tr><td>${esc(c.name)}</td><td class="n"><input type="number" step="0.05" value="${c.eff}" data-k="lib.conns.${k}.eff" aria-label="hiệu suất"></td><td class="n"><input type="number" step="0.05" value="${c.kgChord}" data-k="lib.conns.${k}.kgChord" aria-label="kg mỗi ống"></td><td>${c.parts.map(p => `${p[1]}× ${esc(p[0])}`).join('<br>')}</td></tr>`).join('');
   const ho = lib.hoists.map((h, i) => `<tr><td class="n">${tons(h.wll)}</td><td class="n"><input type="number" step="1" value="${h.kg}" data-k="lib.hoists.${i}.kg" aria-label="kg pa lăng"></td></tr>`).join('');
@@ -1327,7 +1393,7 @@ function libHTML() {
   return `
   <div class="hint">Số trong thư viện là giá trị tham khảo. Sửa theo hàng thật trong kho AZ (cân cube, lồng, đế, đầu tháp), bảng tải nhà sản xuất và datasheet thiết bị trước khi dùng cho show.</div>
   <h3>Hệ truss</h3>
-  <div class="tblwrap"><table class="lib"><thead><tr><th>Tên</th><th>Dạng</th><th class="n">Cạnh mm</th><th class="n">Ống chủ Ø</th><th class="n">dày</th><th class="n">Xiên Ø</th><th class="n">dày</th><th>Vật liệu</th><th class="n">Cube kg</th><th class="n">Lồng kg</th><th class="n">Đế kg</th><th class="n">Đầu tháp kg</th><th class="n">kg/m</th><th class="n">M kg·m</th><th class="n">V kg</th></tr></thead><tbody>${sy}</tbody></table></div>
+  ${sy}
   <h3>Chiều dài có trong kho</h3>
   <div class="f"><label for="i_stock">Truss thẳng, cách nhau bởi dấu phẩy (m)</label><input id="i_stock" value="${lib.stock.join(', ')}" data-special="stock"></div>
   <div class="fields">
@@ -1352,7 +1418,7 @@ function setPath(path, el) {
   let v;
   if (el.type === 'checkbox') v = el.checked;
   else if (el.dataset.text) v = el.value;
-  else if (el.type === 'number' || el.dataset.num) { v = parseFloat(String(el.value).replace(',', '.')); if (!Number.isFinite(v)) return false; }
+  else if (el.type === 'number' || el.dataset.num) { v = parseFloat(String(el.value).replace(',', '.')); if (!Number.isFinite(v)) { if (k === 'kgm' && el.value === '') { o[k] = null; return true; } return false; } }
   else v = el.value;
   o[k] = v; return true;
 }
@@ -1380,10 +1446,12 @@ left.addEventListener('input', e => {
 });
 left.addEventListener('change', async e => {
   const el = e.target;
+  if (el.id === 'libSys') { ui.libSys = el.value; renderLeft(); return; }
   if (el.id === 'impFile' && el.files.length) { const res = await importFiles([...el.files]); el.value = ''; schedule(true); showImportResults(res); return; }
   if (el.dataset.k && el.dataset.k.startsWith('lib.') && el.tagName === 'INPUT' && el.type !== 'checkbox') { renderLeft(); return; }
   if (!el.dataset.k || !(el.tagName === 'SELECT' || el.type === 'checkbox')) return;
   if (setPath(el.dataset.k, el)) {
+    if (/^structs\.\d+\.sys$/.test(el.dataset.k)) { const st = state.structs[+el.dataset.k.split('.')[1]], sy = state.lib.systems[st.sys]; if (sy?.conn && state.lib.conns[sy.conn]) st.conn = sy.conn; }
     if (/^structs\.\d+\.kind$/.test(el.dataset.k)) { const st = state.structs[+el.dataset.k.split('.')[1]]; if ((st.kind === 'grid' || st.kind === 'box') && !(st.W > 1)) st.W = 6; if (st.kind === 'flown' || st.kind === 'goal') st.eq.forEach(q => q.beam = 0); state.sel.bi = 0; }
     schedule(!!el.dataset.rr || el.dataset.k.startsWith('lib.'), el.dataset.k.startsWith('lib.'));
   }
@@ -1398,7 +1466,7 @@ left.addEventListener('click', e => {
   if (act === 'sel') { state.sel = { sid: b.dataset.sid, bi: 0, x: 1 }; renderLeft(); renderRight(); rebuildScene(); saveState(); return; }
   if (act === 'add') {
     const k = b.dataset.kind;
-    const st = { id: uid(), name: `${KINDS[k]} ${state.structs.length + 1}`, kind: k, sys: 'a30', conn: 'conical', L: k === 'grid' ? 8.49 : k === 'box' ? 6.58 : 8, W: k === 'grid' ? 6.49 : k === 'box' ? 4.58 : 0, H: k === 'flown' || k === 'box' ? Math.max(3, V.H - 2.5) : Math.min(5, V.H - 1.5), x: V.W / 2, z: V.D / 2, rot: 0, hoists: 2, inset: 0.5, wll: 0, eq: [] };
+    const st = { id: uid(), name: `${KINDS[k]} ${state.structs.length + 1}`, kind: k, sys: 'gt_f34', conn: 'conical', L: k === 'grid' ? 8.49 : k === 'box' ? 6.58 : 8, W: k === 'grid' ? 6.49 : k === 'box' ? 4.58 : 0, H: k === 'flown' || k === 'box' ? Math.max(3, V.H - 2.5) : Math.min(5, V.H - 1.5), x: V.W / 2, z: V.D / 2, rot: 0, hoists: 2, inset: 0.5, wll: 0, eq: [] };
     state.structs.push(st); state.sel = { sid: st.id, bi: 0, x: st.L / 2 }; schedule(true); return;
   }
   if (act === 'dup') { const o = state.structs.find(s => s.id === b.dataset.sid); const c = clone(o); c.id = uid(); c.name = o.name + ' (bản sao)'; c.x = clamp(o.x + 2, 0, V.W); c.eq.forEach(q => q.id = uid()); state.structs.push(c); state.sel = { sid: c.id, bi: 0, x: 1 }; schedule(true); return; }
@@ -1427,6 +1495,15 @@ left.addEventListener('click', e => {
     state.sel.bi = beam; schedule(true); toast('Đã thêm thiết bị'); return;
   }
   if (act === 'eq-del') { const st = state.structs.find(s => s.id === state.sel.sid); st.eq.splice(+b.dataset.ei, 1); schedule(true); return; }
+  if (act === 'sys-dup') {
+    const src = state.lib.systems[b.dataset.k], id = 'az_' + uid();
+    state.lib.systems[id] = { ...clone(src), brand: 'Kho AZ', model: `${src.model} (AZ)`, name: `Kho AZ ${src.model} – sửa theo hàng thật`, src: '', ref: null, note: 'Bản sao để nhập số đo và khối lượng cân thật của AZ' };
+    ui.libSys = id; schedule(true, true); toast('Đã tạo hệ truss kho AZ, sửa số theo hàng thật'); return;
+  }
+  if (act === 'sys-del') {
+    if (state.structs.some(st => st.sys === b.dataset.k)) { toast('Đang có khung dùng hệ này, đổi hệ cho khung trước khi xoá'); return; }
+    delete state.lib.systems[b.dataset.k]; ui.libSys = null; schedule(true, true); return;
+  }
   if (act === 'imp-text') { const res = parseList($('#impText').value, 'dán tay'); schedule(true); showImportResults(res); return; }
   if (act === 'lib-reset') {
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Bấm lần nữa: mất mọi chỉnh sửa thư viện'; return; }
