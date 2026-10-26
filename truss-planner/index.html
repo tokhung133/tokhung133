@@ -2165,7 +2165,7 @@ $('#btnRedo').addEventListener('click', () => histGo(1));
 function syncOpts() {
   document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeSet === PREF.theme)));
   $('#unitSel').value = PREF.unit;
-  document.querySelectorAll('[data-dock]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dock === PREF.dock)));
+  document.querySelectorAll('button[data-dock]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dock === PREF.dock)));
 }
 document.querySelectorAll('[data-theme-set]').forEach(b => b.addEventListener('click', () => {
   PREF.theme = b.dataset.themeSet; savePref(); syncOpts();
@@ -2188,7 +2188,7 @@ function setDock(d) {
   const op = $('#optPop'); if (!op.hidden) requestAnimationFrame(() => placePop($('#btnOpt'), op));
   $('#visPop').hidden = true; if (popOpen) openPop(popOpen);
 }
-document.querySelectorAll('[data-dock]').forEach(b => b.addEventListener('click', () => setDock(b.dataset.dock)));
+document.querySelectorAll('button[data-dock]').forEach(b => b.addEventListener('click', () => setDock(b.dataset.dock)));
 new ResizeObserver(() => { const t = $('#tools'), rs = document.documentElement.style; rs.setProperty('--tbw', t.offsetWidth + 'px'); rs.setProperty('--tbh', t.offsetHeight + 'px'); }).observe($('#tools'));
 const dockEdge = (x, y) => { const W = innerWidth, H = innerHeight, c = { left: x / W, right: (W - x) / W, top: y / H, bottom: (H - y) / H }; return Object.keys(c).reduce((a, b) => c[b] < c[a] ? b : a); };
 function dockZoneRect(d) {
