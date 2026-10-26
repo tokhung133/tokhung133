@@ -117,6 +117,8 @@ kbd { font-family: var(--f-mono); font-size: 11px; color: var(--muted); border: 
 .rz:hover, .rz.on { background: color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 4px; }
 .drawer.float .rz, .drawer.full .rz { display: none; }
 .keys td { vertical-align: middle; }
+tr.clash td { background: var(--crit-bg); }
+tr.clash input { border-color: var(--crit) !important; }
 .keys .btn.wait { border-color: var(--warn); color: var(--warn); }
 @media (min-width: 901px) {
   :root[data-dock="right"] { --dwL: 0px; --dwR: calc(var(--tbw) + 12px); }
@@ -490,6 +492,7 @@ const DEF_LIB = {
   duckH: 0.15,   // mỏ vịt cao 10–20 cm
   kDuck: 8,      // kg mỏ vịt, ước tính
   hoistDrop: 0.7, // chiều dài pa lăng + móc + sling thòng dưới mỏ vịt (m), giả định
+  eqGap: 0.05,    // khe hở tối thiểu giữa 2 thiết bị dọc thanh (m)
   equip: {
     mh_beam: { name: 'Moving head Beam (chung)', kg: 18, kind: 'point', clamps: 0, hang: 'Omega + cùm kèm sẵn', cat: 'light', src: 'mẫu' },
     katana: { name: 'Katana (thanh LED quay)', kg: 0, kind: 'point', clamps: 2, hang: 'Cùm', cat: 'light', src: 'nhập kg' },
@@ -503,8 +506,25 @@ const DEF_LIB = {
     led: { name: 'Màn LED cabinet 500×500', kg: 30, kind: 'area', clamps: 0, cat: 'led', src: 'mẫu' },
     cable: { name: 'Cáp nguồn + tín hiệu trên truss', kg: 2, kind: 'line', clamps: 0, cat: 'cable', src: 'mẫu' }
   },
+  // Kích thước thiết bị [dọc thanh, sâu, cao] (m) + kiểu mô hình 3D. Số là ước lượng cỡ phổ biến, sửa theo datasheet đèn/loa thật ở tab Library
+
   stock: [3, 2.5, 2, 1.5, 1, 0.5]
 };
+// Kích thước mặc định theo loại (ước lượng cỡ phổ biến, KHÔNG phải số hãng): [dọc thanh, sâu, cao] m
+const SHAPES = { mh: 'Moving head', par: 'Par', blinder: 'Blinder', bar: 'Bar / batten', la: 'Loa line array', bumper: 'Bumper loa', box: 'Hộp' };
+const EQ_DIM = { mh_beam: ['mh', [0.33, 0.25, 0.52]], mh_spot: ['mh', [0.42, 0.3, 0.68]], katana: ['bar', [1.0, 0.2, 0.3]], pixelbar: ['bar', [1.0, 0.1, 0.1]], par: ['par', [0.25, 0.25, 0.3]], blinder: ['blinder', [0.55, 0.2, 0.55]], strobe: ['bar', [1.0, 0.2, 0.15]], la_box: ['la', [1.1, 0.45, 0.35]], la_frame: ['bumper', [1.1, 0.5, 0.15]], led: ['led', [0.5, 0.08, 0.5]], cable: ['cable', [0, 0, 0]] };
+function eqDimDef(k, e) {
+  if (EQ_DIM[k]) return { shape: EQ_DIM[k][0], dim: EQ_DIM[k][1].slice() };
+  if (e.kind === 'area') return { shape: 'led', dim: [0.5, 0.08, 0.5] };
+  if (e.kind === 'line') return { shape: 'cable', dim: [0, 0, 0] };
+  const n = ascii(e.name || '').toLowerCase();
+  if (e.cat === 'audio') return /bumper|frame|khung/.test(n) ? { shape: 'bumper', dim: [1.1, 0.5, 0.15] } : { shape: 'la', dim: [1.1, 0.45, 0.35] };
+  if (/par\b|par /.test(n)) return { shape: 'par', dim: [0.25, 0.25, 0.3] };
+  if (/blind|molefay/.test(n)) return { shape: 'blinder', dim: [0.55, 0.2, 0.55] };
+  if (/bar|batten|strobe|katana/.test(n)) return { shape: 'bar', dim: [1.0, 0.15, 0.15] };
+  return { shape: 'mh', dim: [0.38, 0.28, 0.6] };
+}
+Object.entries(DEF_LIB.equip).forEach(([k, e]) => Object.assign(e, eqDimDef(k, e), { dimSrc: 'ước lượng' }));
 const KINDS = { flown: 'Thanh treo motor', box: 'Khung vuông treo motor', goal: 'Goalpost 2 chân', grid: 'Ground support 4 chân' };
 
 function sampleProject() {
@@ -558,12 +578,13 @@ let state = loadState() || sampleProject();
 // bổ sung mục thư viện mới cho dự án đã lưu
 (function migrate() {
   state.notes = state.notes || []; state.views = state.views || [];
-  ['baseH', 'duckH', 'kDuck', 'hoistDrop'].forEach(k => { if (state.lib[k] === undefined) state.lib[k] = DEF_LIB[k]; });
+  ['baseH', 'duckH', 'kDuck', 'hoistDrop', 'eqGap'].forEach(k => { if (state.lib[k] === undefined) state.lib[k] = DEF_LIB[k]; });
   const eq = state.lib.equip, HANG = { area: 'Thanh treo + cùm', line: 'Dây rút' };
   Object.entries(DEF_LIB.equip).forEach(([k, v]) => { if (!eq[k]) eq[k] = clone(v); });
   Object.entries(DEF_LIB.systems).forEach(([k, v]) => { if (!state.lib.systems[k]) state.lib.systems[k] = clone(v); });
   if (eq.mh_beam && eq.mh_beam.src === 'mẫu' && !eq.mh_beam.hang) Object.assign(eq.mh_beam, { clamps: 0, hang: 'Omega + cùm kèm sẵn' });
   Object.values(eq).forEach(e => { if (!e.hang) e.hang = HANG[e.kind] || (e.cat === 'audio' ? 'Bumper + ma ní' : 'Cùm'); });
+  Object.entries(eq).forEach(([k, e]) => { if (!e.dim || !e.shape) { const d = eqDimDef(k, e); e.dim = e.dim || d.dim; e.shape = e.shape || d.shape; e.dimSrc = e.dimSrc || 'ước lượng'; } });
 })();
 HIST.cur = histSnap();
 const LIB = () => state.lib;
@@ -766,6 +787,148 @@ function geom(st) {
 
 /* ---------- Phân tích toàn dự án ---------- */
 let RES = [];
+/* ---------- Thiết bị trên thanh: ray treo, kích thước thật, va chạm, tự sắp ----------
+   Mỗi cạnh có các ray: 0 = ống dưới phía ngoài, 1 = ống dưới phía trong, 2 = đứng trên mặt truss (thang: chỉ dưới / trên).
+   Thiết bị chiếm hộp [dọc thanh × sâu × cao]; hai thiết bị đè nhau khi hộp chồng lên nhau (dọc thanh tính thêm khe hở tối thiểu). */
+const CLAMP_DROP = 0.06; // cùm + omega dưới ống
+function railsOf(g, bm) {
+  const P = bm.P, two = bm.sys.shape !== 'lad', fl = g.st.kind === 'flown';
+  const yb = bm.yc - P.s / 2 - P.r, yt = bm.yc + P.s / 2 + P.r, o = two ? P.sw / 2 : 0;
+  return two ? [{ id: 0, name: fl ? 'Dưới trước' : 'Dưới ngoài', off: o, y: yb }, { id: 1, name: fl ? 'Dưới sau' : 'Dưới trong', off: -o, y: yb }, { id: 2, name: 'Trên', off: 0, y: yt, top: true }]
+    : [{ id: 0, name: 'Dưới', off: 0, y: yb }, { id: 2, name: 'Trên', off: 0, y: yt, top: true }];
+}
+const railOf = (rails, r) => rails.find(x => x.id === (r || 0)) || rails[0];
+function beamOut(g, bm) {
+  // pháp tuyến ngang hướng ra ngoài khung (thanh treo đơn: phía trước = -n0)
+  const n0 = { x: -bm.a.z, z: bm.a.x }, mx = bm.o.x + bm.a.x * bm.L / 2 - g.st.x, mz = bm.o.z + bm.a.z * bm.L / 2 - g.st.z, d = mx * n0.x + mz * n0.z;
+  return Math.abs(d) < 1e-3 ? -1 : Math.sign(d);
+}
+const eqDim = it => it?.dim || [0.35, 0.3, 0.5];
+function eqInstOf(g, bm, e, it, x = e.x) {
+  const rails = railsOf(g, bm), sg = beamOut(g, bm), [w, d, h] = eqDim(it), gap = LIB().eqGap ?? 0.05, out = [];
+  if (it.kind === 'area') {
+    const yb = rails[0].y, ww = e.w || 1, hh = e.h || 1, half = bm.P.sw / 2 + 0.08;
+    out.push({ k: 0, x: x + ww / 2, x0: x, x1: x + ww, p0: -half, p1: half, y0: yb - 0.1 - hh, y1: yb, rail: -1, area: true });
+  } else if (it.kind === 'point') {
+    const rl = railOf(rails, e.rail), off = rl.off * sg, q = Math.max(1, e.qty || 1), pitch = w + gap;
+    for (let k = 0; k < q; k++) {
+      const xc = x + (k - (q - 1) / 2) * pitch;
+      out.push({ k, x: xc, x0: xc - w / 2, x1: xc + w / 2, p0: off - d / 2, p1: off + d / 2, off, y0: rl.top ? rl.y : rl.y - CLAMP_DROP - h, y1: rl.top ? rl.y + CLAMP_DROP + h : rl.y, rail: rl.id, top: !!rl.top, my: rl.y, face: sg });
+    }
+  }
+  return out;
+}
+const PERP_TOL = 0.02;
+function instHit(a, b, gap) {
+  return a.y0 < b.y1 - 1e-4 && b.y0 < a.y1 - 1e-4 && a.p0 < b.p1 - PERP_TOL && b.p0 < a.p1 - PERP_TOL && a.x0 < b.x1 + gap - 1e-4 && b.x0 < a.x1 + gap - 1e-4;
+}
+// Vùng cấm trên thanh: điểm móc pa lăng / spanset (mọi ray), chỗ gác gối (mọi ray), khớp nối truss (không đặt cùm đúng khớp)
+function keepouts(g, bm) {
+  const K = [];
+  bm.sups.forEach(sp => { if (sp.kind === 'hoist' && sp.x > bm.c0 - 0.2 && sp.x < bm.c1 + 0.2) K.push({ a: sp.x - 0.15, b: sp.x + 0.15, why: 'điểm treo pa lăng' }); });
+  (bm.stubEnds || []).forEach(en => en.xs.forEach(x => K.push({ a: x - 0.12, b: x + 0.12, why: 'chỗ cùm gối' })));
+  const J = (bm.joints || []).filter(j => j > bm.c0 + 0.01 && j < bm.c1 - 0.01).map(j => ({ a: j - 0.06, b: j + 0.06, why: 'khớp nối truss', clampOnly: true }));
+  return K.concat(J);
+}
+function instBad(bm, K, it, I) {
+  // trả về lý do nếu vị trí không hợp lệ (ra ngoài thanh, vào vùng cấm)
+  if (I.x0 < bm.c0 - 1e-3 || I.x1 > bm.c1 + 1e-3) return 'ra ngoài đoạn truss';
+  for (const k of K) {
+    if (k.clampOnly) { if (!I.area && I.x > k.a && I.x < k.b) return k.why; }
+    else if (I.x1 > k.a && I.x0 < k.b) return k.why;
+  }
+  return null;
+}
+// Bố trí cả khung: danh sách hộp từng thiết bị + các cặp đè nhau
+function eqLayout(g) {
+  const lib = LIB(), gap = lib.eqGap ?? 0.05, issues = [], clash = new Set();
+  const per = g.beams.map(() => []);
+  g.st.eq.forEach((e, ei) => {
+    const it = lib.equip[e.lib], bm = g.beams[e.beam || 0]; if (!it || !bm) return;
+    eqInstOf(g, bm, e, it).forEach(I => per[e.beam || 0].push({ ...I, ei, lib: e.lib }));
+  });
+  per.forEach((L, bi) => {
+    const bm = g.beams[bi], K = keepouts(g, bm), nm = `${g.st.name} · ${bm.label}`;
+    L.forEach(I => { const why = instBad(bm, K, lib.equip[I.lib], I); if (why) { I.bad = why; clash.add(I.ei); issues.push({ lv: 'warn', ei: I.ei, t: `${nm}: ${lib.equip[I.lib].name} ở x = ${fmt(I.x, 2)} m đè ${why}.` }); } });
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const A = L[i], B = L[j]; if (A.ei === B.ei && A.k === B.k) continue;
+      if (instHit(A, B, gap)) {
+        A.clash = B.clash = true; clash.add(A.ei); clash.add(B.ei);
+        const ov = Math.min(A.x1, B.x1) - Math.max(A.x0, B.x0);
+        issues.push({ lv: 'crit', ei: A.ei, t: `${nm}: ${lib.equip[A.lib].name} (x ${fmt(A.x, 2)}) đè ${lib.equip[B.lib].name} (x ${fmt(B.x, 2)})${ov > 0 ? `, chồng ${fmt(ov * 100)} cm` : `, hở < ${fmt(gap * 100)} cm`}.` });
+      }
+    }
+  });
+  return { per, issues, clash };
+}
+// Tìm vị trí trống gần x mong muốn nhất (bước 1 cm) cho thiết bị e trên cạnh bm, tránh các hộp đã có
+function nearestFree(g, bm, e, it, want, fixed, K, gap, pref = 0) {
+  const span = bm.c1 - bm.c0, ok = x => { const I = eqInstOf(g, bm, e, it, x); return I.every(a => !instBad(bm, K, it, a) && !fixed.some(b => instHit(a, b, gap))) ? I : null; };
+  for (let s = 0; s <= span + 0.01; s += 0.01) {
+    const c = s === 0 ? [want] : pref > 0 ? [want + s, want - s] : [want - s, want + s];
+    for (const x of c) { const xr = Math.round(x * 100) / 100, I = ok(xr); if (I) return { x: xr, I }; }
+  }
+  return null;
+}
+/* Tự sắp: mode 'even' rải đều cả thanh · 'center' dồn giữa theo bước · 'fix' chỉ gỡ chỗ đè (giữ gần chỗ cũ nhất)
+   order 'keep' giữ thứ tự hiện tại · 'alt' xen kẽ các loại. Mỗi ray xếp riêng; thiết bị không chọn giữ nguyên làm vật cản. */
+function autoLayout(st, { beams = 'all', lib: only = '*', mode = 'even', pitch = 0, order = 'keep' } = {}) {
+  analyze(); const g = RES.find(r => r.st.id === st.id), L = LIB(), gap = L.eqGap ?? 0.05;
+  let moved = 0, fail = 0;
+  // tách số lượng > 1 thành từng vị trí riêng để sắp được
+  const expand = [];
+  st.eq.forEach(e => { const it = L.equip[e.lib]; if (it?.kind === 'point' && (e.qty || 1) > 1 && (beams === 'all' || (e.beam || 0) === +beams) && (only === '*' || e.lib === only)) { const I = eqInstOf(g, g.beams[e.beam || 0], e, it); I.forEach((a, k) => expand.push(k ? { ...e, id: uid(), qty: 1, x: Math.round(a.x * 100) / 100 } : Object.assign(e, { qty: 1, x: Math.round(a.x * 100) / 100 }))); } });
+  expand.forEach(e => { if (!st.eq.includes(e)) st.eq.push(e); });
+  g.beams.forEach((bm, bi) => {
+    if (beams !== 'all' && bi !== +beams) return;
+    const K = keepouts(g, bm), mine = st.eq.filter(e => (e.beam || 0) === bi && L.equip[e.lib]);
+    const movable = e => L.equip[e.lib].kind === 'point' && (only === '*' || e.lib === only);
+    const fixed = [];
+    mine.filter(e => !movable(e)).forEach(e => fixed.push(...eqInstOf(g, bm, e, L.equip[e.lib])));
+    const rails = [...new Set(mine.filter(movable).map(e => railOf(railsOf(g, bm), e.rail).id))];
+    rails.forEach(rid => {
+      let M = mine.filter(e => movable(e) && railOf(railsOf(g, bm), e.rail).id === rid).sort((a, b) => a.x - b.x);
+      if (order === 'alt') { const by = new Map(); M.forEach(e => { if (!by.has(e.lib)) by.set(e.lib, []); by.get(e.lib).push(e); }); const Q = [...by.values()]; M = []; for (let i = 0; Q.some(q => q.length); i++) { const q = Q[i % Q.length]; if (q.length) M.push(q.shift()); } }
+      const W = M.map(e => eqDim(L.equip[e.lib])[0]), n = M.length; if (!n) return;
+      let want;
+      if (mode === 'fix') want = M.map(e => e.x);
+      else if (mode === 'even') {
+        const U = bm.c1 - bm.c0, sp = Math.max(gap, (U - W.reduce((a, b) => a + b, 0)) / n);
+        let x = bm.c0 + sp / 2; want = W.map(w => { const c = x + w / 2; x += w + sp; return c; });
+      } else {
+        const C = [0]; for (let i = 1; i < n; i++) C.push(C[i - 1] + Math.max(pitch || 0, (W[i - 1] + W[i]) / 2 + gap));
+        const mid = (bm.c0 + bm.c1) / 2 - C[n - 1] / 2; want = C.map(c => mid + c);
+      }
+      // 'fix': ai không đè thì đứng yên, chỉ dời người bị đè
+      const placed = fixed.slice();
+      const idx = M.map((e, i) => i);
+      if (mode === 'fix') {
+        const lay = eqLayout(g);
+        idx.sort((a, b) => (lay.clash.has(st.eq.indexOf(M[a])) ? 1 : 0) - (lay.clash.has(st.eq.indexOf(M[b])) ? 1 : 0) || want[a] - want[b]);
+      }
+      const mid = (bm.c0 + bm.c1) / 2;
+      idx.forEach(i => {
+        const e = M[i], it = L.equip[e.lib], r = nearestFree(g, bm, e, it, want[i], placed, K, gap, want[i] >= mid ? 1 : -1);
+        if (!r) { fail++; placed.push(...eqInstOf(g, bm, e, it, want[i])); return; }
+        if (Math.abs(r.x - e.x) > 0.004) moved++;
+        e.x = r.x; placed.push(...r.I);
+      });
+    });
+  });
+  return { moved, fail };
+}
+// Thêm n vị trí rải từ a tới b, mỗi cái né thiết bị đã có; trả về số đặt được
+function addSpread(st, bi, libKey, n, a, b, qty = 1, rail = 0) {
+  analyze(); const g = RES.find(r => r.st.id === st.id), bm = g.beams[bi], L = LIB(), it = L.equip[libKey], gap = L.eqGap ?? 0.05, K = keepouts(g, bm);
+  const placed = []; st.eq.filter(e => (e.beam || 0) === bi && L.equip[e.lib]).forEach(e => placed.push(...eqInstOf(g, bm, e, L.equip[e.lib])));
+  let ok = 0;
+  for (let k = 0; k < n; k++) {
+    const want = n === 1 ? (a + b) / 2 : a + k * (b - a) / (n - 1), e = { id: uid(), lib: libKey, beam: bi, x: want, qty, rail };
+    const r = nearestFree(g, bm, e, it, want, placed, K, gap); if (!r) continue;
+    e.x = r.x; placed.push(...r.I); st.eq.push(e); ok++;
+  }
+  return ok;
+}
 function beamLoads(g, bm, bi) {
   const df = state.venue.df || 1, P = bm.P, lib = LIB();
   const pts = [], udls = [];
@@ -776,7 +939,7 @@ function beamLoads(g, bm, bi) {
     if ((e.beam || 0) !== bi) continue;
     const it = lib.equip[e.lib]; if (!it) continue;
     const qty = Math.max(0, e.qty || 1);
-    if (it.kind === 'point') pts.push({ x: clamp(e.x, 0, bm.L), kg: (it.kg + 0.6 * it.clamps) * qty * df, src: 'eq' });
+    if (it.kind === 'point') eqInstOf(g, bm, e, it).forEach(I => pts.push({ x: clamp(I.x, 0, bm.L), kg: (it.kg + 0.6 * it.clamps) * df, src: 'eq' }));
     else if (it.kind === 'area') { const a = clamp(e.x, 0, bm.L), b2 = clamp(e.x + (e.w || 1), 0, bm.L); if (b2 > a) udls.push({ a, b: b2, kg: it.kg * (e.h || 1) * (e.w || 1) / (b2 - a) * qty * df * 1.05, src: 'eq' }); }
     else { const a = clamp(e.x, 0, bm.L), b2 = clamp(e.x + (e.len || bm.L), 0, bm.L); if (b2 > a) udls.push({ a, b: b2, kg: it.kg * qty * df, src: 'eq' }); }
   }
@@ -798,7 +961,7 @@ function windKg(g) {
 function analyze() {
   const df = state.venue.df || 1, lib = LIB(), V = state.venue;
   RES = state.structs.map(st => {
-    const g = geom(st);
+    const g = geom(st); g.lay = eqLayout(g);
     g.br = g.beams.map((bm, bi) => {
       const { pts, udls } = beamLoads(g, bm, bi);
       const sol = solveBeam(bm.L, bm.sups, pts, udls, bm.P.EI);
@@ -958,11 +1121,17 @@ function buildParts(g) {
         const w = e.w || 1, h = e.h || 1, nx = Math.max(1, Math.round(w / 0.5)), ny = Math.max(1, Math.round(h / 0.5));
         for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
           const p = at(clamp(e.x + (i + 0.5) * w / nx, 0, bm.L)); p.y = yb - 0.1 - (j + 0.5) * h / ny;
-          add(`ledcab|${e.lib}`, p, qYaw(yaw), { drop, bi, ei: g.st.eq.indexOf(e) });
+          add(`ledcab|${e.lib}`, p, qYaw(yaw), { drop, bi, ei: g.st.eq.indexOf(e), clash: g.lay?.clash.has(g.st.eq.indexOf(e)) });
         }
       } else if (it.kind === 'point') {
-        const q = Math.max(1, e.qty || 1);
-        for (let i = 0; i < q; i++) { const p = at(clamp(e.x + (i - (q - 1) / 2) * 0.35, 0, bm.L)); p.y = yb - (it.cat === 'audio' ? 0.25 : 0.28); add(`eq|${e.lib}`, p, qYaw(yaw), { drop, bi, fx: it.cat, ei: g.st.eq.indexOf(e) }); }
+        // treo dưới ống (hoặc đứng trên mặt truss), quay mặt đèn ra phía ngoài khung
+        const ei = g.st.eq.indexOf(e), n0x = -bm.a.z, n0z = bm.a.x;
+        eqInstOf(g, bm, e, it).forEach(I => {
+          const p = at(clamp(I.x, 0, bm.L)); p.x += n0x * I.off; p.z += n0z * I.off; p.y = I.my;
+          let q = qYaw(yaw + (I.face < 0 ? Math.PI : 0) + (I.top ? Math.PI : 0));
+          if (I.top) q = q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI));
+          add(`eq|${e.lib}`, p, q, { drop, bi, fx: it.cat, ei, clash: g.lay?.clash.has(ei) });
+        });
       }
     });
   });
@@ -1073,6 +1242,7 @@ function warnings() {
       out.push({ lv: 'crit', t: `${nm}: tháp ${fmtL(st.towerH)} m không đủ cho lồng lên tới ${fmt(g.sleeveY, 2)} m (tối đa ${fmt(g.towers[0].sleeveMax, 2)} m). Hạ cao đỉnh khung xuống ≤ ${fmt(st.H - (g.sleeveY - g.towers[0].sleeveMax), 2)} m hoặc nối thêm truss đứng.` });
     g.towers.forEach((t, ti) => { if (t.rest > 0.01) out.push({ lv: 'warn', t: `${nm}: chân tháp #${ti + 1} hụt ${fmt(t.rest * 100)} cm. Bấm "Làm tròn theo kho".` }); });
     st.eq.forEach(e => { const bm = g.beams[e.beam || 0]; if (!bm) out.push({ lv: 'warn', t: `${nm}: có thiết bị gắn vào cạnh không còn tồn tại.` }); else if (e.x < bm.c0 - 0.01 || e.x > bm.c1 + 0.01) out.push({ lv: 'warn', t: `${nm} · ${bm.label}: thiết bị ở x = ${fmt(e.x, 2)} m nằm ngoài đoạn truss (${fmt(bm.c0, 2)}–${fmt(bm.c1, 2)} m).` }); });
+    if (g.lay) { const seen = new Set(); g.lay.issues.forEach(it => { if (!seen.has(it.t)) { seen.add(it.t); out.push({ lv: it.lv, t: it.t + (it.lv === 'crit' ? ' Equipment › Auto layout › Fix overlaps.' : '') }); } }); }
     g.hoists.forEach(h => {
       const lb = h.inTower ? `pa lăng nâng lồng tháp #${h.i + 1}` : `pa lăng #${h.i + 1}`;
       if (h.kg < 0) out.push({ lv: 'warn', t: `${nm}: ${lb} bị nhấc (phản lực âm ${fmt(h.kg)} kg). Dời vị trí hoặc bớt motor.` });
@@ -1191,6 +1361,54 @@ function outrGeo(r, sys) {
   const d = sys.depth / 1000, dh = d / 2 + 0.03, V3 = (x, y, z) => new THREE.Vector3(x, y, z);
   return merge([cyl(V3(dh, r, 0), V3(r, 0.08, 0), 0.024, 8), boxAt(0.05, 0.08, 0.07, dh, r, 0), cyl(V3(r, 0.02, 0), V3(r, 0.12, 0), 0.016, 6), boxAt(0.16, 0.02, 0.16, r, 0.01, 0)]);
 }
+/* Mô hình thiết bị theo kích thước [dọc thanh w, sâu d, cao h]: gốc toạ độ = điểm kẹp dưới ống, thân thòng xuống (y âm), mặt trước +z.
+   body: thân (màu thiết bị); lens: mặt phát sáng / lưới loa (vẽ màu riêng) */
+function eqGeo(it) {
+  const [w, d, h] = eqDim(it), V3 = (x, y, z) => new THREE.Vector3(x, y, z), c = CLAMP_DROP, B = [], Ls = [];
+  const hook = () => B.push(boxAt(0.05, c, 0.06, 0, -c / 2, 0));
+  const sh = it?.shape || 'mh';
+  if (sh === 'mh') {
+    // đầu quay: đế, càng chữ U, đầu đèn trụ, mắt đèn
+    hook(); const bh = h * 0.24, y0 = -c, R = Math.min(w * 0.36, d * 0.45);
+    B.push(boxAt(w * 0.82, bh, d * 0.9, 0, y0 - bh / 2, 0));
+    B.push(cyl(V3(0, y0 - bh, 0), V3(0, y0 - bh - 0.03, 0), w * 0.2, 12));
+    const ya = y0 - bh - 0.03, al = h * 0.5;
+    [-1, 1].forEach(sx => B.push(boxAt(0.03, al, d * 0.32, sx * (R + 0.03), ya - al / 2, 0)));
+    B.push(boxAt(2 * R + 0.09, 0.03, d * 0.32, 0, ya - 0.015, 0));
+    const hy0 = ya - h * 0.12, hy1 = -c - h;
+    B.push(cyl(V3(0, hy0, 0), V3(0, hy1 + 0.012, 0), R, 16));
+    Ls.push(cyl(V3(0, hy1 + 0.012, 0), V3(0, hy1, 0), R * 0.78, 16));
+  } else if (sh === 'par') {
+    hook(); const R = Math.min(w, d) * 0.45, dir = V3(0, -Math.cos(0.6), Math.sin(0.6)), C = V3(0, -c - h * 0.55, 0);
+    const p1 = C.clone().addScaledVector(dir, -h * 0.45), p2 = C.clone().addScaledVector(dir, h * 0.45);
+    [-1, 1].forEach(sx => B.push(boxAt(0.02, h * 0.55, 0.03, sx * (R + 0.02), -c - h * 0.27, 0)));
+    B.push(boxAt(2 * R + 0.06, 0.02, 0.04, 0, -c - 0.01, 0));
+    B.push(cyl(p1, p2, R, 16)); Ls.push(cyl(p2, p2.clone().addScaledVector(dir, 0.012), R * 0.85, 16));
+  } else if (sh === 'blinder') {
+    hook(); const y = -c - 0.04 - h / 2;
+    B.push(boxAt(0.04, 0.04, 0.04, -w * 0.3, -c - 0.02, 0), boxAt(0.04, 0.04, 0.04, w * 0.3, -c - 0.02, 0), boxAt(w * 0.7, 0.02, 0.04, 0, -c - 0.03, 0));
+    B.push(boxAt(w, h, d, 0, y, 0));
+    const r = Math.min(w, h) * 0.2;
+    [-1, 1].forEach(i => [-1, 1].forEach(j => Ls.push(cyl(V3(i * w / 4, y + j * h / 4, d / 2), V3(i * w / 4, y + j * h / 4, d / 2 + 0.012), r, 14))));
+  } else if (sh === 'bar') {
+    const y = -c - 0.02 - h / 2;
+    [-1, 1].forEach(sx => { B.push(boxAt(0.05, c, 0.06, sx * w * 0.32, -c / 2, 0), boxAt(0.03, 0.02 + h * 0.2, 0.03, sx * w * 0.32, -c - 0.01, 0)); });
+    B.push(boxAt(w, h, d, 0, y, 0)); Ls.push(boxAt(w * 0.94, h * 0.55, 0.01, 0, y, d / 2 + 0.005));
+  } else if (sh === 'la') {
+    // thùng line array: thân hình thang nhìn ngang, khung treo hai bên, lưới mặt trước
+    const top = -0.06, y = top - h / 2;
+    [-1, 1].forEach(sx => B.push(boxAt(0.03, h + 0.06, d * 0.8, sx * (w / 2 + 0.015), y + 0.03, 0)));
+    B.push(boxAt(w, h, d * 0.85, 0, y, -d * 0.075), boxAt(w * 0.96, h * 0.7, d * 0.15, 0, y, d * 0.35));
+    B.push(cyl(V3(0, 0, 0), V3(0, top, 0), 0.012, 6));
+    Ls.push(boxAt(w * 0.92, h * 0.86, 0.01, 0, y, d / 2 + 0.005));
+  } else if (sh === 'bumper') {
+    const y = -0.08 - h / 2;
+    [-1, 1].forEach(sz => B.push(boxAt(w, h * 0.5, 0.04, 0, y, sz * d / 2)));
+    [-1, 0, 1].forEach(sx => B.push(boxAt(0.04, h * 0.5, d, sx * (w / 2 - 0.02), y, 0)));
+    [-1, 1].forEach(sx => B.push(cyl(V3(sx * w * 0.3, 0, 0), V3(sx * w * 0.3, y + h * 0.25, 0), 0.012, 6)));
+  } else B.push(boxAt(w || 0.3, h || 0.3, d || 0.3, 0, -c - (h || 0.3) / 2, 0));
+  return { body: merge(B), lens: Ls.length ? merge(Ls) : null };
+}
 const GEO = new Map();
 function geoFor(key) {
   if (GEO.has(key)) return GEO.get(key);
@@ -1205,13 +1423,15 @@ function geoFor(key) {
   else if (cat === 'base') { const d = Math.max(sys.depth, sys.width || 0) / 1000, w = d + 0.35; g = boxAt(w, 0.03, w, 0, 0.015, 0); }
   else if (cat === 'outr') g = outrGeo(+a, lib.systems[b] || Object.values(lib.systems)[0]);
   else if (cat === 'hoist') { const s = Math.sqrt((+a || 500) / 500); g = merge([boxAt(0.26 * s, 0.4 * s, 0.26 * s), cyl(new THREE.Vector3(0, -0.2 * s, 0), new THREE.Vector3(0, -0.36 * s, 0), 0.03, 6)]); }
-  else if (cat === 'eq') { const it = lib.equip[a]; g = it?.cat === 'audio' ? boxAt(0.9, 0.35, 0.6) : boxAt(0.3, 0.42, 0.3); }
+  else if (cat === 'eq') g = eqGeo(lib.equip[a]).body;
+  else if (cat === 'eqlens') g = eqGeo(lib.equip[a]).lens;
   else if (cat === 'ledcab') g = boxAt(0.5, 0.5, 0.08);
   else g = boxAt(0.3, 0.3, 0.3);
   GEO.set(key, g); return g;
 }
 function catColor(p) {
   const sel = p.sid === state.sel.sid;
+  if (p.clash && (p.cat === 'eq' || p.cat === 'ledcab')) return col('--crit');
   if (p.cat === 'truss' || p.cat === 'top' || p.cat === 'cube') return VIS.util && p.cat !== 'cube' ? utilColor(p.util) : col(sel ? '--accent' : '--truss');
   if (p.cat === 'clamp') return col('--truss');
   if (p.cat === 'duck') return col('--gear');
@@ -1224,7 +1444,7 @@ const paintGrp = p => ['truss', 'cube', 'top'].includes(p.cat) ? 'all' : ['eq', 
 const paintKey = p => p.cat === 'truss' ? splitKeyOf(p) : p.pid;
 // Đang tô màu theo tải thì màu tải luôn thắng màu tự chọn (truss, đầu tháp, pa lăng quá tải)
 const loadColored = p => (VIS.util && (p.cat === 'truss' || p.cat === 'top')) || (p.cat === 'hoist' && Number.isFinite(p.util) && p.util > 1);
-function paintOf(st, p) { const pt = st.paint; if (!pt || loadColored(p)) return null; const h = pt.m?.[paintKey(p)] || pt[paintGrp(p)]; return h ? new THREE.Color(h) : null; }
+function paintOf(st, p) { const pt = st.paint; if (!pt || loadColored(p) || p.clash) return null; const h = pt.m?.[paintKey(p)] || pt[paintGrp(p)]; return h ? new THREE.Color(h) : null; }
 const CAT_VIS = { eq: 'eq', ledcab: 'eq', hoist: 'rig', base: 'outr', outr: 'outr' };
 
 /* ---------- 3D ---------- */
@@ -1319,7 +1539,9 @@ function label(text, opts = {}) {
   if (opts.anchorBottom) sp.center.set(0.5, 0);
   return sp;
 }
-const MATS = new Map();
+const MATS = new Map(), LENS = new Map();
+// mắt đèn sáng ấm, lưới loa tối: không đổi theo màu tự chọn để luôn nhận ra mặt trước
+function lensMat(fx) { const k = fx === 'audio' ? 'a' : 'l'; if (!LENS.has(k)) LENS.set(k, new THREE.MeshBasicMaterial({ color: fx === 'audio' ? 0x15181b : 0xffe7a8 })); return LENS.get(k); }
 function matFor(c) { const k = c.getHexString(); if (!MATS.has(k)) MATS.set(k, new THREE.MeshLambertMaterial({ color: c })); return MATS.get(k); }
 let LAYOUT = null, measurables = [], splitGrp, spT = 0, spTarget = 0, splitSel = null;
 function splitKeyOf(p) {
@@ -1471,6 +1693,7 @@ function rebuildScene() {
       p.pid = `${p.cat}#${cnt[p.cat] = (cnt[p.cat] || 0) + 1}`;
       const mesh = new THREE.Mesh(geoFor(p.key), matFor(paintOf(g.st, p) || catColor(p)));
       mesh.userData.part = p;
+      if (p.cat === 'eq') { const lk = 'eqlens|' + p.key.split('|')[1], lg = geoFor(lk); if (lg) mesh.add(new THREE.Mesh(lg, lensMat(p.fx))); }
       partsGrp.add(mesh); partObjs.push(mesh); allParts.push(p);
       if (p.chain) { const ln = mk([0, 0, 0, 0, 1, 0], V.ceiling ? col('--gear') : col('--crit'), 0.9); ln.userData.part = p; world.add(ln); chainObjs.push(ln); }
     });
@@ -1509,7 +1732,7 @@ function itemSize(key) {
   if (cat === 'sleeve') { const o = Math.max(d, (sys.width || 0) / 1000) + SLEEVE_PAD; return { w: o, d: o, h: sleeveH(sys) }; }
   if (cat === 'base') return { w: d + 0.35, d: d + 0.35, h: 0.03, floor: true };
   if (cat === 'hoist') { const s = Math.sqrt((+a || 500) / 500); return { w: 0.26 * s, d: 0.26 * s, h: 0.56 * s, yOff: 0.36 * s }; }
-  if (cat === 'eq') return LIB().equip[a]?.cat === 'audio' ? { w: 0.9, d: 0.6, h: 0.35 } : { w: 0.3, d: 0.3, h: 0.42 };
+  if (cat === 'eq') { const [w, d, h] = eqDim(LIB().equip[a]), H = h + CLAMP_DROP + 0.04; return { w: Math.max(0.1, w), d: Math.max(0.1, d), h: H, yOff: H / 2 }; }
   if (cat === 'ledcab') return { w: 0.5, d: 0.08, h: 0.5 };
   return { w: 0.3, d: 0.3, h: 0.3 };
 }
@@ -2208,7 +2431,7 @@ async function readGDTF(zip) {
 function addEquip(name, kg, src) {
   const lib = LIB(); const found = Object.entries(lib.equip).find(([, e]) => e.name === name);
   if (found) { if (Number.isFinite(kg) && kg > 0) found[1].kg = kg; found[1].src = src; return found[0]; }
-  const key = 'x' + uid(); lib.equip[key] = { name, kg: Number.isFinite(kg) ? kg : 0, kind: 'point', clamps: 2, cat: 'light', src }; return key;
+  const key = 'x' + uid(); lib.equip[key] = { name, kg: Number.isFinite(kg) ? kg : 0, kind: 'point', clamps: 2, cat: 'light', src }; Object.assign(lib.equip[key], eqDimDef(key, lib.equip[key]), { dimSrc: 'ước lượng' }); return key;
 }
 async function importFiles(files) {
   const results = [];
@@ -2254,8 +2477,8 @@ function showImportResults(res) {
     <div class="hint">Đã thêm vào thư viện. "Rải" = chia đều lên cạnh đang chọn.</div>`);
   $('#mBody').querySelectorAll('[data-imp]').forEach(b => b.onclick = () => {
     const r = res[+b.dataset.imp], st = g.st, n = Math.max(1, r.count);
-    for (let k = 0; k < n; k++) st.eq.push({ id: uid(), lib: r.key, beam: state.sel.bi, x: Math.round((n === 1 ? (bm.c0 + bm.c1) / 2 : bm.c0 + 0.3 + k * (bm.c1 - bm.c0 - 0.6) / (n - 1)) * 100) / 100, qty: 1 });
-    b.disabled = true; b.textContent = 'Đã rải'; schedule(true);
+    const ok = addSpread(st, state.sel.bi, r.key, n, bm.c0 + 0.3, bm.c1 - 0.3);
+    b.disabled = true; b.textContent = ok === n ? 'Đã rải' : `Rải được ${ok}/${n}, hết chỗ`; schedule(true);
   });
 }
 
@@ -2351,6 +2574,27 @@ function connHint(c) {
   if (c === 'fork') return 'Ngàm chạc: mỗi ống chủ 1 chốt + 1 R-clip, hiệu suất 100% nếu đúng bộ nhà sản xuất.';
   return 'Bu lông (hay gặp ở truss sắt): giả định mối nối còn 85% vì lỗ bu lông có độ rơ. Truss không dùng đinh.';
 }
+function autoHTML(g) {
+  const L = LIB(), st = g.st, gap = L.eqGap ?? 0.05, nCl = g.lay?.clash.size || 0;
+  const libs = [...new Set(st.eq.map(e => e.lib))].filter(k => L.equip[k]?.kind === 'point');
+  const occ = g.beams.map((bm, bi) => {
+    const rs = railsOf(g, bm), U = bm.c1 - bm.c0;
+    return rs.map(r => { const I = (g.lay?.per[bi] || []).filter(a => a.rail === r.id); if (!I.length) return ''; const used = I.reduce((a, b) => a + (b.x1 - b.x0) + gap, 0);
+      return `<tr><td>${bm.label}</td><td>${r.name}</td><td class="n">${I.length}</td><td class="n">${fmt(used, 2)} / ${fmt(U, 2)} m</td><td><div class="ubar"><i style="width:${Math.min(100, used / U * 100)}%;background:${used > U ? 'var(--crit)' : 'var(--ok)'}"></i></div></td></tr>`; }).join('');
+  }).join('');
+  return `<details class="more" open><summary>Auto layout ${nCl ? `<span class="pill crit">${nCl} vị trí đè</span>` : st.eq.length ? '<span class="pill ok">không đè</span>' : ''}</summary><div class="card" style="margin-top:8px"><div class="card-b" style="padding-top:10px">
+    <div class="fields">
+      <div class="f"><label for="alBeam">Cạnh</label><select id="alBeam"><option value="all">Tất cả cạnh</option>${g.beams.map((b, bi) => `<option value="${bi}">${b.label}</option>`).join('')}</select></div>
+      <div class="f"><label for="alLib">Thiết bị</label><select id="alLib"><option value="*">Tất cả</option>${libs.map(k => `<option value="${k}">${esc(L.equip[k].name)}</option>`).join('')}</select></div>
+      <div class="f"><label for="alOrder">Thứ tự</label><select id="alOrder"><option value="keep">Giữ như hiện tại</option><option value="alt">Xen kẽ các loại</option></select></div>
+      <div class="f"><label for="alPitch">Bước Pack <span class="unit">(m, 0 = sát nhau)</span></label><input id="alPitch" type="number" step="0.05" min="0" value="0"></div>
+      <div class="f"><label for="alGap">Khe hở tối thiểu <span class="unit">(cm)</span></label><input id="alGap" type="number" step="1" min="0" value="${fmtNG(gap * 100, 0)}"></div>
+    </div>
+    <div class="row"><button class="btn" data-act="al-even" title="Chia đều cả chiều dài thanh, khoảng cách giữa các thiết bị bằng nhau">Spread even</button><button class="btn" data-act="al-center" title="Dồn về giữa thanh theo bước">Pack center</button><button class="btn${nCl ? ' primary' : ''}" data-act="al-fix" title="Chỉ dời những cái đang đè, giữ gần chỗ cũ nhất">Fix overlaps</button></div>
+    <div class="hint">Né điểm treo pa lăng (±15 cm), chỗ cùm gối, không đặt cùm đúng khớp nối. Mỗi ray (dưới ngoài / dưới trong / trên) xếp riêng; đèn hai ray dưới quá sâu thì vẫn tính đè nhau.</div>
+    ${occ ? `<div class="tblwrap"><table><thead><tr><th>Cạnh</th><th>Ray</th><th class="n">SL</th><th class="n">Chiếm / dài</th><th style="width:70px"></th></tr></thead><tbody>${occ}</tbody></table></div>` : ''}
+  </div></div></details>`;
+}
 function tbHTML() {
   const st = state.structs.find(s => s.id === state.sel.sid), lib = LIB();
   const imp = `<div class="card"><div class="card-b" style="padding-top:10px">
@@ -2376,26 +2620,29 @@ function tbHTML() {
       const sz = it.kind === 'area' ? `<input type="number" step="0.5" value="${e.w}" data-k="structs.${i}.eq.${ei}.w" aria-label="rộng" style="width:44px">×<input type="number" step="0.5" value="${e.h}" data-k="structs.${i}.eq.${ei}.h" aria-label="cao" style="width:44px">`
         : it.kind === 'line' ? `<input type="number" step="0.5" value="${e.len}" data-k="structs.${i}.eq.${ei}.len" aria-label="dài" style="width:52px"> m`
         : `<input type="number" step="1" min="0" value="${e.qty}" data-k="structs.${i}.eq.${ei}.qty" aria-label="số lượng" style="width:44px">`;
-      return `<tr><td>${esc(it.name)}</td>${g.beams.length > 1 ? `<td><select data-k="structs.${i}.eq.${ei}.beam" data-num="1" aria-label="mặt">${g.beams.map((b, bi) => `<option value="${bi}" ${bi == (e.beam || 0) ? 'selected' : ''}>${b.label}</option>`).join('')}</select></td>` : ''}
-        <td class="n"><input type="number" step="0.1" value="${e.x}" data-k="structs.${i}.eq.${ei}.x" aria-label="vị trí"></td><td class="n">${pos(e)}</td><td class="n">${sz}</td><td class="n">${fmt(kgOf(e, it))}</td><td class="n">${fmt(clOf(e, it))}</td>
+      const bmE = g.beams[e.beam || 0], rails = bmE ? railsOf(g, bmE) : [], cl = g.lay?.clash.has(ei), why = cl ? g.lay.issues.filter(q => q.ei === ei).map(q => q.t).join('\n') : '';
+      const railSel = it.kind === 'point' && rails.length ? `<select data-k="structs.${i}.eq.${ei}.rail" data-num="1" data-rr="1" aria-label="ray treo">${rails.map(r => `<option value="${r.id}" ${r.id === railOf(rails, e.rail).id ? 'selected' : ''}>${r.name}</option>`).join('')}</select>` : '—';
+      return `<tr${cl ? ' class="clash"' : ''}><td>${cl ? `<span title="${esc(why)}" style="color:var(--crit)">⚠ </span>` : ''}${esc(it.name)}</td>${g.beams.length > 1 ? `<td><select data-k="structs.${i}.eq.${ei}.beam" data-num="1" data-rr="1" aria-label="mặt">${g.beams.map((b, bi) => `<option value="${bi}" ${bi == (e.beam || 0) ? 'selected' : ''}>${b.label}</option>`).join('')}</select></td>` : ''}<td>${railSel}</td>
+        <td class="n"><input type="number" step="0.05" value="${e.x}" data-k="structs.${i}.eq.${ei}.x" aria-label="vị trí"${cl ? ` title="${esc(why)}"` : ''}></td><td class="n">${pos(e)}</td><td class="n">${sz}</td><td class="n">${fmt(kgOf(e, it))}</td><td class="n">${fmt(clOf(e, it))}</td>
         <td><button class="btn sm danger" data-act="eq-del" data-ei="${ei}" aria-label="Xoá">×</button></td></tr>`;
   };
   const pos = e => { const bm = g.beams[e.beam || 0]; if (!bm) return '—'; const x = clamp(e.x, 0, bm.L); return `${fmt(bm.o.x + bm.a.x * x, 1)} · ${fmt(bm.o.z + bm.a.z * x, 1)} · ${fmt(bm.yc - bm.P.d / 2, 1)}`; };
   return `
   <h3>${esc(st.name)}</h3>
   <div class="totals"><div><span class="lbl">Thiết bị</span><span class="v">${fmt(tQ)}</span></div><div><span class="lbl">Tổng kg</span><span class="v">${fmt(tKg)}</span></div><div><span class="lbl">Cùm cần</span><span class="v">${fmt(tCl)}</span></div></div>
+  ${autoHTML(g)}
   <span class="lbl">Đang treo (${st.eq.length} vị trí)</span>
   <div class="tblwrap"><table class="lib">
-    <thead><tr><th>Thiết bị</th>${g.beams.length > 1 ? '<th>Mặt</th>' : ''}<th class="n">x trên thanh</th><th class="n">X · Z · Y</th><th class="n">SL / kích thước</th><th class="n">kg</th><th class="n">Cùm</th><th></th></tr></thead>
+    <thead><tr><th>Thiết bị</th>${g.beams.length > 1 ? '<th>Mặt</th>' : ''}<th>Ray</th><th class="n">x tâm</th><th class="n">X · Z · Y</th><th class="n">SL / kích thước</th><th class="n">kg</th><th class="n">Cùm</th><th></th></tr></thead>
     <tbody>${(() => {
       const groups = new Map();
       st.eq.forEach((e, ei) => { const k = e.lib + '|' + (e.beam || 0); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(ei); });
       return [...groups.entries()].map(([k, idx]) => {
         const [lk, bi] = k.split('|'), it = lib.equip[lk] || { name: '?', kind: 'point', kg: 0 };
         const q = idx.reduce((a, ei) => a + qtyOf(st.eq[ei], it), 0), kg = idx.reduce((a, ei) => a + kgOf(st.eq[ei], it), 0);
-        return `<tr class="gh"><td colspan="7">${esc(it.name)}${g.beams.length > 1 ? ` · ${g.beams[+bi]?.label || ''}` : ''} <span class="hint">— ${fmt(q, it.kind === 'line' ? 1 : 0)}${it.kind === 'area' ? ' tấm' : it.kind === 'line' ? ' m' : ' cái'} · ${fmt(kg)} kg</span></td><td><button class="btn sm danger" data-act="eq-delgrp" data-lib="${esc(lk)}" data-beam="${bi}">Xoá cụm</button></td></tr>` + idx.map(ei => eqRow(st.eq[ei], ei)).join('');
+        return `<tr class="gh"><td colspan="${g.beams.length > 1 ? 8 : 7}">${esc(it.name)}${g.beams.length > 1 ? ` · ${g.beams[+bi]?.label || ''}` : ''} <span class="hint">— ${fmt(q, it.kind === 'line' ? 1 : 0)}${it.kind === 'area' ? ' tấm' : it.kind === 'line' ? ' m' : ' cái'} · ${fmt(kg)} kg</span></td><td><button class="btn sm danger" data-act="eq-delgrp" data-lib="${esc(lk)}" data-beam="${bi}">Xoá cụm</button></td></tr>` + idx.map(ei => eqRow(st.eq[ei], ei)).join('');
       }).join('');
-    })() || `<tr><td colspan="8" class="hint">Chưa treo thiết bị nào.</td></tr>`}</tbody></table></div>
+    })() || `<tr><td colspan="9" class="hint">Chưa treo thiết bị nào.</td></tr>`}</tbody></table></div>
   <span class="lbl">Tổng theo loại · cách treo · cùm</span>
   <div class="tblwrap"><table class="lib">
     <thead><tr><th>Loại</th><th class="n">SL</th><th class="n">kg/cái</th><th class="n">Tổng kg</th><th>Cách treo</th><th class="n">Cùm/cái</th><th class="n">Tổng cùm</th><th></th></tr></thead>
@@ -2410,6 +2657,7 @@ function tbHTML() {
       <div class="f wide"><label for="eqFind">Tìm trong thư viện</label><input id="eqFind" placeholder="gõ tên đèn, loa…"></div>
       <div class="f wide"><label for="eqLib">Thiết bị</label><select id="eqLib">${eqOpts}</select></div>
       ${g.beams.length > 1 ? `<div class="f wide"><label for="eqBeam">Gắn vào cạnh</label><select id="eqBeam">${beamOpt(state.sel.bi)}</select></div>` : ''}
+      <div class="f wide"><label for="eqRail">Ray treo</label><select id="eqRail">${railsOf(g, bmSel).map(r => `<option value="${r.id}">${r.name}</option>`).join('')}</select></div>
       <div class="f"><label for="eqN">Số vị trí rải đều</label><input id="eqN" type="number" value="4" min="1" step="1"></div>
       <div class="f"><label for="eqQty">SL mỗi vị trí</label><input id="eqQty" type="number" value="1" min="1" step="1"></div>
       <div class="f"><label for="eqFrom">Từ x <span class="unit">(m)</span></label><input id="eqFrom" type="number" value="${Math.round((bmSel.c0 + 0.5) * 10) / 10}" step="0.1"></div>
@@ -2418,6 +2666,7 @@ function tbHTML() {
       <div class="f"><label for="eqH">LED cao <span class="unit">(m)</span></label><input id="eqH" type="number" value="2.5" step="0.5"></div>
     </div>
     <div class="row"><button class="btn primary" data-act="eq-add">Thêm vào khung</button></div>
+    <div class="hint">Vị trí mới tự né thiết bị đã treo, điểm treo pa lăng, chỗ cùm gối và khớp nối truss. Hết chỗ thì báo, không chồng lên.</div>
   </div></div></details>
   <details class="more"><summary>Tra khối lượng từ GDTF / MVR / danh sách</summary>${imp}</details>`;
 }
@@ -2456,7 +2705,10 @@ function libHTML() {
   const mt = Object.entries(lib.materials).map(([k, m]) => `<tr><td>${esc(m.name)}</td>${['E', 'rho', 'fy', 'haz', 'gamma'].map(f => `<td class="n"><input type="number" step="${f === 'haz' || f === 'gamma' ? 0.05 : 1}" value="${m[f]}" data-k="lib.materials.${k}.${f}" aria-label="${f}"></td>`).join('')}<td class="n">${fmt(m.fy * m.haz / m.gamma, 1)}</td></tr>`).join('');
   const cn = Object.entries(lib.conns).map(([k, c]) => `<tr><td>${esc(c.name)}</td><td class="n"><input type="number" step="0.05" value="${c.eff}" data-k="lib.conns.${k}.eff" aria-label="hiệu suất"></td><td class="n"><input type="number" step="0.05" value="${c.kgChord}" data-k="lib.conns.${k}.kgChord" aria-label="kg mỗi ống"></td><td>${c.parts.map(p => `${p[1]}× ${esc(p[0])}`).join('<br>')}</td></tr>`).join('');
   const ho = lib.hoists.map((h, i) => `<tr><td class="n">${tons(h.wll)}</td><td class="n"><input type="number" step="1" value="${h.kg}" data-k="lib.hoists.${i}.kg" aria-label="kg pa lăng"></td></tr>`).join('');
-  const eq = Object.entries(lib.equip).map(([k, e]) => `<tr><td><input class="w" value="${esc(e.name)}" data-k="lib.equip.${k}.name" data-text="1" aria-label="tên"></td><td class="n"><input type="number" step="0.5" value="${e.kg}" data-k="lib.equip.${k}.kg" aria-label="kg"></td><td>${e.kind === 'area' ? 'kg/m²' : e.kind === 'line' ? 'kg/m' : 'kg/cái'}</td><td class="n"><input type="number" step="1" value="${e.clamps}" data-k="lib.equip.${k}.clamps" aria-label="kẹp"></td><td class="src">${esc(e.src || '')}</td></tr>`).join('');
+  const eq = Object.entries(lib.equip).map(([k, e]) => `<tr><td><input class="w" value="${esc(e.name)}" data-k="lib.equip.${k}.name" data-text="1" aria-label="tên"></td><td class="n"><input type="number" step="0.5" value="${e.kg}" data-k="lib.equip.${k}.kg" aria-label="kg"></td><td>${e.kind === 'area' ? 'kg/m²' : e.kind === 'line' ? 'kg/m' : 'kg/cái'}</td><td class="n"><input type="number" step="1" value="${e.clamps}" data-k="lib.equip.${k}.clamps" aria-label="kẹp"></td>
+    <td>${e.kind === 'point' ? `<select data-k="lib.equip.${k}.shape" aria-label="kiểu mô hình">${Object.entries(SHAPES).map(([v, t]) => `<option value="${v}" ${e.shape === v ? 'selected' : ''}>${t}</option>`).join('')}</select>` : '—'}</td>
+    <td class="n" style="white-space:nowrap">${e.kind === 'point' ? [0, 1, 2].map(j => `<input type="number" step="10" min="0" value="${Math.round(eqDim(e)[j] * 1000)}" data-k="lib.equip.${k}.dim.${j}" data-scale="0.001" aria-label="${['dọc thanh', 'sâu', 'cao'][j]} mm" style="width:52px">`).join('×') : '—'}${e.kind === 'point' && e.dimSrc === 'ước lượng' ? '<br><span class="hint">ước lượng</span>' : ''}</td>
+    <td class="src">${esc(e.src || '')}</td></tr>`).join('');
   return `
   <div class="hint">Số tham khảo · sửa theo hàng thật AZ trước khi dùng.</div>
   <h3>Hệ truss</h3>
@@ -2476,7 +2728,7 @@ function libHTML() {
   <h3>Cách nối</h3>
   <div class="tblwrap"><table class="lib"><thead><tr><th>Kiểu</th><th class="n">Hiệu suất</th><th class="n">kg/ống</th><th>Phụ kiện mỗi ống chủ</th></tr></thead><tbody>${cn}</tbody></table></div>
   <h3>Thiết bị</h3>
-  <div class="tblwrap"><table class="lib"><thead><tr><th>Thiết bị</th><th class="n">Tải</th><th>Đơn vị</th><th class="n">Kẹp</th><th>Nguồn</th></tr></thead><tbody>${eq}</tbody></table></div>
+  <div class="tblwrap"><table class="lib"><thead><tr><th>Thiết bị</th><th class="n">Tải</th><th>Đơn vị</th><th class="n">Kẹp</th><th>Mô hình</th><th class="n">Dọc × sâu × cao (mm)</th><th>Nguồn</th></tr></thead><tbody>${eq}</tbody></table></div>
   <div class="row"><button class="btn sm danger" data-act="lib-reset">Khôi phục thư viện mặc định</button></div>`;
 }
 
@@ -2487,14 +2739,14 @@ function setPath(path, el) {
   let v;
   if (el.type === 'checkbox') v = el.checked;
   else if (el.dataset.text) v = el.value;
-  else if (el.type === 'number' || el.dataset.num) { v = parseFloat(String(el.value).replace(',', '.')); if (!Number.isFinite(v)) { if (k === 'kgm' && el.value === '') { o[k] = null; return true; } return false; } }
+  else if (el.type === 'number' || el.dataset.num) { v = parseFloat(String(el.value).replace(',', '.')); if (!Number.isFinite(v)) { if (k === 'kgm' && el.value === '') { o[k] = null; return true; } return false; } if (el.dataset.scale) v *= +el.dataset.scale; }
   else v = el.value;
   o[k] = v; return true;
 }
 let raf = 0;
 function schedule(rrLeft = false, geoChanged = false) {
   cancelAnimationFrame(raf);
-  raf = requestAnimationFrame(() => { if (geoChanged) { GEO.forEach(g => g.dispose()); GEO.clear(); } analyze(); rebuildScene(); renderRight(); if (rrLeft) renderLeft(); else updatePills(); updateLiftUI(); saveState(); });
+  raf = requestAnimationFrame(() => { if (geoChanged) { GEO.forEach(g => g?.dispose()); GEO.clear(); } analyze(); rebuildScene(); renderRight(); if (rrLeft) renderLeft(); else updatePills(); updateLiftUI(); saveState(); });
 }
 function updatePills() { RES.forEach(g => { const el = left.querySelector(`[data-pill="${g.st.id}"]`); if (el) el.innerHTML = pillFor(g.maxU); }); }
 function updateCardSel() { left.querySelectorAll('[data-card]').forEach(c => c.classList.toggle('sel', c.dataset.card === state.sel.sid)); }
@@ -2511,7 +2763,7 @@ left.addEventListener('input', e => {
     if (arr.length) { state.lib[el.dataset.special] = arr; schedule(false, true); } return;
   }
   if (!el.dataset.k || el.tagName === 'SELECT' || el.type === 'checkbox') return;
-  if (setPath(el.dataset.k, el)) schedule(false, el.dataset.k.startsWith('lib.'));
+  if (setPath(el.dataset.k, el)) { if (/^lib\.equip\.\w+\.dim\./.test(el.dataset.k)) state.lib.equip[el.dataset.k.split('.')[2]].dimSrc = 'đã sửa'; schedule(false, el.dataset.k.startsWith('lib.')); }
 });
 left.addEventListener('change', async e => {
   const el = e.target;
@@ -2523,8 +2775,9 @@ left.addEventListener('change', async e => {
   }
   if (false && el.dataset.side !== undefined) { const st = state.structs[+el.dataset.si]; const arr = (st.riserSides || [true, true, false, false]).slice(); arr[+el.dataset.side] = el.checked; st.riserSides = arr; schedule(true); return; }
   if (el.id === 'libSys') { ui.libSys = el.value; renderLeft(); return; }
+  if (el.id === 'alGap') { const v = parseFloat(el.value); if (Number.isFinite(v) && v >= 0) { state.lib.eqGap = v / 100; schedule(true); } return; }
   if (el.id === 'impFile' && el.files.length) { const res = await importFiles([...el.files]); el.value = ''; schedule(true); showImportResults(res); return; }
-  if (el.dataset.k && el.tagName === 'INPUT' && el.type !== 'checkbox' && (el.dataset.k.startsWith('lib.') || /\.(towerH|H|L|W)$/.test(el.dataset.k))) { renderLeft(); return; }
+  if (el.dataset.k && el.tagName === 'INPUT' && el.type !== 'checkbox' && (el.dataset.k.startsWith('lib.') || /\.(towerH|H|L|W|x|qty)$/.test(el.dataset.k))) { renderLeft(); return; }
   if (!el.dataset.k || !(el.tagName === 'SELECT' || el.type === 'checkbox')) return;
   if (setPath(el.dataset.k, el)) {
     if (/^structs\.\d+\.sys$/.test(el.dataset.k)) { const st = state.structs[+el.dataset.k.split('.')[1]], sy = state.lib.systems[st.sys]; if (sy?.conn && state.lib.conns[sy.conn]) st.conn = sy.conn; }
@@ -2568,8 +2821,20 @@ left.addEventListener('click', e => {
     const a = +$('#eqFrom').value || 0, bb = +$('#eqTo').value || a, w = +$('#eqW').value || 1, h = +$('#eqH').value || 1;
     if (it.kind === 'area') st.eq.push({ id: uid(), lib, beam, x: a, qty: 1, w, h });
     else if (it.kind === 'line') st.eq.push({ id: uid(), lib, beam, x: a, qty: 1, len: w });
-    else for (let k = 0; k < n; k++) st.eq.push({ id: uid(), lib, beam, x: Math.round((n === 1 ? a : a + k * (bb - a) / (n - 1)) * 100) / 100, qty });
+    else {
+      const rail = $('#eqRail') ? +$('#eqRail').value : 0, ok = addSpread(st, beam, lib, n, a, bb, qty, rail);
+      state.sel.bi = beam; schedule(true);
+      toast(ok === n ? `Đã thêm ${n} vị trí, không đè thiết bị nào` : `Chỉ còn chỗ cho ${ok}/${n} vị trí trên ray này. Thử ray khác, cạnh khác hoặc thu hẹp khoảng cách.`); return;
+    }
     state.sel.bi = beam; schedule(true); toast('Đã thêm thiết bị'); return;
+  }
+  if (act.startsWith('al-')) {
+    const st = state.structs.find(s => s.id === state.sel.sid); if (!st) return;
+    const before = clone(st.eq), mode = act.slice(3);
+    const r = autoLayout(st, { beams: $('#alBeam').value, lib: $('#alLib').value, mode, pitch: Math.max(0, +$('#alPitch').value || 0), order: $('#alOrder').value });
+    schedule(true);
+    toastUndo(`${mode === 'fix' ? 'Fix overlaps' : mode === 'even' ? 'Spread even' : 'Pack center'}: dời ${r.moved} vị trí${r.fail ? ` · ${r.fail} vị trí không đủ chỗ` : ''}`, () => { const s2 = state.structs.find(s => s.id === st.id); if (s2) { s2.eq = before; schedule(true); } });
+    return;
   }
   if (act === 'eq-delgrp') {
     const st = state.structs.find(s => s.id === state.sel.sid); if (!st) return;
