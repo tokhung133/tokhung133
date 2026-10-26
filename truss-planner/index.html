@@ -72,9 +72,10 @@ header.top > * { pointer-events: auto; }
 .btn[aria-pressed="true"], .btn[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
 .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.tools { position: absolute; top: 56px; left: var(--gx); width: 108px; max-height: calc(100% - 56px - 64px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px 8px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: var(--r); z-index: 7; }
+.tools { position: absolute; top: 56px; left: var(--gx); width: 108px; max-height: calc(100% - 56px - 64px); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-gutter: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px 8px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: var(--r); z-index: 7; }
 .tg, .tcol { display: flex; flex-direction: column; gap: 3px; }
-.tg.g2 { display: grid; grid-template-columns: 1fr 1fr; }
+.tg.g2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.tools .tg.g2 > .btn { text-align: center; padding: 4px 2px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tg.g2 > .lbl, .tg.g2 > select { grid-column: 1 / -1; }
 .tools select { width: 100%; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); border-radius: 4px; padding: 4px 6px; font-size: 12px; }
 .btn.ic { padding: 2px 7px; font-size: 14px; line-height: 1.2; }
@@ -97,6 +98,16 @@ header.top > * { pointer-events: auto; }
 .itemmenu .xy { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 5px; align-items: center; font-size: 12px; }
 .itemmenu input[type=number] { width: 100%; min-width: 0; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); border-radius: 4px; padding: 3px 5px; font-family: var(--f-mono); font-size: 12px; }
 .tg > .lbl { padding: 0 2px 2px; display: flex; justify-content: space-between; gap: 6px; }
+@media (min-width: 901px) {
+  .tg > .lbl { cursor: pointer; user-select: none; }
+  .tg > .lbl::before { content: '▾'; margin-right: -2px; order: -1; opacity: .7; }
+  .tg > .lbl:hover { color: var(--ink); }
+  .tg.col > :not(.lbl) { display: none !important; }
+  .tg.col > .lbl::before { content: '▸'; }
+  .tg.col > .lbl { padding-bottom: 0; }
+}
+.tg > .lbl { justify-content: flex-start; }
+.tg > .lbl > #liftVal { margin-left: auto; }
 .tools .btn { text-align: left; width: 100%; padding: 4px 8px; }
 .tools .pop .btn { width: auto; flex: none; padding: 3px 8px; }
 .tools .pop .btn.ic { padding: 2px 7px; }
@@ -133,6 +144,7 @@ tr.clash input { border-color: var(--crit) !important; }
   :root[data-dock="top"] .tools .g2b .btn, :root[data-dock="bottom"] .tools .g2b .btn { padding: 2px 8px; }
   :root[data-dock="top"] .tg > .lbl, :root[data-dock="bottom"] .tg > .lbl { padding: 0 3px 0 0; white-space: nowrap; }
   :root[data-dock="top"] .tools .btn, :root[data-dock="bottom"] .tools .btn { width: auto; }
+  :root[data-dock="top"] .tools .tg.g2 > .btn, :root[data-dock="bottom"] .tools .tg.g2 > .btn { padding: 4px 8px; overflow: visible; }
   :root[data-dock="top"] .grip, :root[data-dock="bottom"] .grip { position: static; background: none; margin: 0; padding: 0 2px; letter-spacing: 0; writing-mode: vertical-lr; }
 }
 .rail { position: absolute; top: var(--dwT); display: flex; flex-direction: column; gap: 6px; z-index: 5; }
@@ -310,14 +322,14 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
   </header>
 
   <aside class="tools" id="tools" aria-label="Công cụ">
-    <div class="grip" id="tbGrip" title="Kéo để dời thanh công cụ (trái / trên / phải / dưới)" aria-hidden="true">⠿ ⠿</div>
-    <div class="tg"><span class="lbl">Project</span>
+    <div class="grip" id="tbGrip" title="Kéo để dời thanh công cụ (trái / trên / phải / dưới) · nhấp đúp: gộp / mở tất cả nhóm" aria-hidden="true">⠿ ⠿</div>
+    <div data-g="project" class="tg"><span class="lbl" role="button" tabindex="0" title="Bấm để gộp / tách nhóm">Project</span>
       <button class="btn" id="btnExport" data-k="save" title="Lưu / nạp file dự án .json">Save / Load</button>
       <button class="btn" id="btnPdf" data-k="pdf" title="Xuất PDF góc nhìn đang xem">Export PDF</button>
       <button class="btn" id="btnSkp" data-k="skp" title="Xuất .zip cho SketchUp">Export SKP</button>
       <div class="g2b"><button class="btn" id="btnUndo" data-k="undo" title="Undo" aria-label="Undo">↶</button><button class="btn" id="btnRedo" data-k="redo" title="Redo" aria-label="Redo">↷</button></div>
     </div>
-    <div class="tg"><span class="lbl">Setup</span>
+    <div data-g="setup" class="tg"><span class="lbl" role="button" tabindex="0" title="Bấm để gộp / tách nhóm">Setup</span>
       <nav id="ltabs" class="tcol">
         <button class="btn" data-ltab="khung" aria-selected="false">Frames</button>
         <button class="btn" data-ltab="tb" aria-selected="false">Equipment</button>
@@ -325,18 +337,18 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
         <button class="btn" data-ltab="lib" aria-selected="false">Library</button>
       </nav>
     </div>
-    <div class="tg g2" id="vbar"><span class="lbl">View</span>
+    <div data-g="view" class="tg g2" id="vbar"><span class="lbl" role="button" tabindex="0" title="Bấm để gộp / tách nhóm">View</span>
       <button class="btn" data-view="persp" data-k="v_persp" aria-pressed="true">3D</button>
       <button class="btn" data-view="top" data-k="v_top" aria-pressed="false">Plan</button>
       <button class="btn" data-view="front" data-k="v_front" aria-pressed="false">Front</button>
       <button class="btn" data-view="side" data-k="v_side" aria-pressed="false">Side</button>
     </div>
-    <div class="tg"><span class="lbl">Mode</span>
+    <div data-g="mode" class="tg"><span class="lbl" role="button" tabindex="0" title="Bấm để gộp / tách nhóm">Mode</span>
       <button class="btn" id="btnImplode" data-k="implode" aria-pressed="true" title="Khung lắp hoàn chỉnh">Implode</button>
       <button class="btn" id="btnExplode" data-k="explode" aria-pressed="false" title="Bung item ra bãi, đếm số lượng">Explode</button>
       <button class="btn" id="btnSplit" data-k="split" aria-pressed="false" title="Tách tháp, gối, đà để xem thông số">Split</button>
     </div>
-    <div class="tg"><span class="lbl">Tools</span>
+    <div data-g="tools" class="tg"><span class="lbl" role="button" tabindex="0" title="Bấm để gộp / tách nhóm">Tools</span>
       <button class="btn" id="btnMeasure" data-k="dim" aria-pressed="false" title="Đo khoảng cách 2 điểm">Dim</button>
       <div class="dockwrap">
         <button class="btn" id="btnVis" data-k="layers" aria-expanded="false" title="Bật / tắt lớp hiển thị">Layers</button>
@@ -346,10 +358,10 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
       <div class="dockwrap"><button class="btn" id="btnNotes" data-k="notes" aria-expanded="false" title="Ghi chú trên 3D">Notes</button><div class="pop" id="notesPop" hidden></div></div>
       <button class="btn" id="btnShow" data-k="show" aria-pressed="false" title="Mô phỏng đèn chạy hiệu ứng, xuất ảnh / clip">Show</button>
     </div>
-    <div class="tg" id="liftBox" hidden><span class="lbl">Lift grid <span id="liftVal" class="mono"></span></span>
+    <div data-g="lift" class="tg" id="liftBox" hidden><span class="lbl" role="button" tabindex="0" title="Bấm để gộp / tách nhóm">Lift grid <span id="liftVal" class="mono"></span></span>
       <input type="range" id="liftSlider" min="0" max="1" step="0.01" value="1" aria-label="Lift grid">
     </div>
-    <div class="tg" id="optBox"><span class="lbl">Options</span>
+    <div data-g="options" class="tg" id="optBox"><span class="lbl" role="button" tabindex="0" title="Bấm để gộp / tách nhóm">Options</span>
       <div class="dockwrap"><button class="btn" id="btnOpt" data-k="options" aria-expanded="false" title="Theme, đơn vị, vị trí thanh, phím tắt">Options ▾</button>
         <div class="pop" id="optPop" hidden>
           <span class="lbl">Theme</span>
@@ -405,7 +417,7 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
   <div class="wheel" id="wheel" hidden></div>
   <section class="showp" id="showPanel" hidden aria-label="Show">
     <div class="row sh-h"><span class="sh-t">Show</span><span class="hint" id="shTitle"></span><span class="spacer"></span><button class="btn sm ic" id="shClose" title="Thoát Show" aria-label="Thoát Show">✕</button></div>
-    <div class="row"><select id="shPreset" aria-label="Kịch bản mẫu"></select><button class="btn sm" id="shLoad">Load</button><span class="hint" id="shFix"></span></div>
+    <div class="row"><span class="hint" id="shFix"></span><span class="spacer"></span><button class="btn sm" id="shBase" title="Bỏ kịch bản AI, về đèn sáng tĩnh">Static</button></div>
     <div class="row sh-ai" id="shAI" hidden><input id="shPrompt" placeholder="Mô tả cảnh cho AI: vd intro 30 giây, đỏ cam, quét chậm rồi dồn lên lúc drop" aria-label="Mô tả cảnh"><button class="btn sm primary" id="shGen">Generate</button><button class="btn sm" id="shStop" hidden>Stop</button></div>
     <div class="hint" id="shMsg"></div>
     <div class="sh-cues" id="shCues"></div>
@@ -2305,6 +2317,15 @@ document.querySelectorAll('[data-theme-set]').forEach(b => b.addEventListener('c
 }));
 $('#unitSel').addEventListener('change', e => { PREF.unit = e.target.value; savePref(); rebuildScene(); renderRight(); measureHint(); });
 syncOpts();
+/* ---------- Gộp / tách từng nhóm của thanh công cụ (bấm tên nhóm; nhấp đúp tay nắm: gộp hoặc mở tất cả), nhớ theo máy ---------- */
+PREF.tgc = PREF.tgc || {};
+function syncGroups() { document.querySelectorAll('#tools .tg[data-g]').forEach(t => t.classList.toggle('col', !!PREF.tgc[t.dataset.g])); }
+document.querySelectorAll('#tools .tg[data-g] > .lbl').forEach(l => {
+  const tog = () => { const g = l.parentElement.dataset.g; PREF.tgc[g] = !PREF.tgc[g]; savePref(); syncGroups(); };
+  l.addEventListener('click', tog); l.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(); } });
+});
+$('#tbGrip').addEventListener('dblclick', () => { const gs = [...document.querySelectorAll('#tools .tg[data-g]')].map(t => t.dataset.g), all = gs.every(g => PREF.tgc[g]); gs.forEach(g => { PREF.tgc[g] = !all; }); savePref(); syncGroups(); });
+syncGroups();
 /* ---------- Thanh công cụ: kéo bằng tay nắm, thả gần cạnh nào thì dính cạnh đó ---------- */
 const isMobile = () => matchMedia('(max-width: 900px)').matches;
 const curDock = () => isMobile() ? 'bottom' : PREF.dock;
@@ -2391,29 +2412,9 @@ $('#liftSlider').addEventListener('input', e => { ui.lift = +e.target.value; $('
 /* ---------- Show: mô phỏng đèn chạy hiệu ứng (chùm sáng trong khói), kịch bản cue mẫu hoặc AI soạn, xuất ảnh / clip ----------
    Mỗi cue: { name, dur (s), colors [hex], colorMode solid|alt|cycle|rainbow, move static|sweep|fan|circle|ballyhoo|wave|focus,
    dimmer on|pulse|chase|strobe|random, speed (chu kỳ/giây), beam (độ, chỉ moving head), blinder off|hit|strobe, groups [mh, par, bar, blinder] } */
-const SHOW_PRESETS = {
-  intro: { title: 'Intro sôi động (mẫu)', cues: [
-    { name: 'Mở màn', dur: 4, colors: ['#1d3bff'], colorMode: 'solid', move: 'static', dimmer: 'pulse', speed: 0.3, groups: ['mh', 'par'] },
-    { name: 'Quét', dur: 6, colors: ['#00e5ff', '#ff2bd6'], colorMode: 'alt', move: 'sweep', dimmer: 'on', speed: 0.22, groups: ['mh', 'par', 'bar'] },
-    { name: 'Fan trắng', dur: 5, colors: ['#ffffff'], colorMode: 'solid', move: 'fan', dimmer: 'on', speed: 0.35, beam: 4, groups: ['mh', 'bar'] },
-    { name: 'Drop', dur: 6, colors: ['#ff1e1e', '#ffb000'], colorMode: 'cycle', move: 'ballyhoo', dimmer: 'strobe', speed: 0.8, blinder: 'hit', groups: ['mh', 'par', 'bar', 'blinder'] },
-    { name: 'Kết', dur: 4, colors: ['#ffd9a0'], colorMode: 'solid', move: 'focus', dimmer: 'on', speed: 0.2, blinder: 'hit', groups: ['mh', 'par', 'blinder'] }] },
-  ballad: { title: 'Ballad ấm (mẫu)', cues: [
-    { name: 'Hổ phách', dur: 8, colors: ['#ff9a3c'], colorMode: 'solid', move: 'wave', dimmer: 'pulse', speed: 0.1, beam: 14, groups: ['mh', 'par'] },
-    { name: 'Xanh đêm', dur: 8, colors: ['#2a4bff', '#7a3cff'], colorMode: 'alt', move: 'sweep', dimmer: 'on', speed: 0.08, groups: ['mh', 'par', 'bar'] },
-    { name: 'Điệp khúc', dur: 8, colors: ['#ffcf8a', '#ff6a3c'], colorMode: 'alt', move: 'fan', dimmer: 'on', speed: 0.12, groups: ['mh', 'par', 'bar'] },
-    { name: 'Lặng', dur: 6, colors: ['#ffe9c4'], colorMode: 'solid', move: 'focus', dimmer: 'pulse', speed: 0.08, beam: 6, groups: ['mh'] }] },
-  edm: { title: 'Party EDM (mẫu)', cues: [
-    { name: 'Build', dur: 6, colors: ['#00ffb3'], colorMode: 'rainbow', move: 'circle', dimmer: 'chase', speed: 0.6, groups: ['mh', 'par', 'bar'] },
-    { name: 'Drop 1', dur: 6, colors: ['#ff00c8', '#00d0ff'], colorMode: 'alt', move: 'ballyhoo', dimmer: 'strobe', speed: 1.2, blinder: 'strobe', groups: ['mh', 'par', 'bar', 'blinder'] },
-    { name: 'Wave', dur: 6, colors: ['#8a2bff', '#ff2b6a'], colorMode: 'cycle', move: 'wave', dimmer: 'on', speed: 0.5, groups: ['mh', 'par', 'bar'] },
-    { name: 'Drop 2', dur: 6, colors: ['#ffffff'], colorMode: 'solid', move: 'fan', dimmer: 'random', speed: 1.5, beam: 3, blinder: 'hit', groups: ['mh', 'bar', 'blinder'] }] },
-  corp: { title: 'Corporate trang nhã (mẫu)', cues: [
-    { name: 'Đón khách', dur: 8, colors: ['#3c7bff', '#ffffff'], colorMode: 'alt', move: 'static', dimmer: 'on', speed: 0.1, groups: ['mh', 'par'] },
-    { name: 'Lên logo', dur: 6, colors: ['#ffffff'], colorMode: 'solid', move: 'focus', dimmer: 'on', speed: 0.1, beam: 8, groups: ['mh', 'par'] },
-    { name: 'Vinh danh', dur: 6, colors: ['#ffd36b'], colorMode: 'solid', move: 'sweep', dimmer: 'on', speed: 0.15, blinder: 'hit', groups: ['mh', 'par', 'blinder'] }] }
-};
-const SHOW = { on: false, playing: false, t: 0, last: 0, prog: SHOW_PRESETS.intro, fx: [], grp: null, haze: 1, spots: true, rec: null };
+// Chưa có kịch bản AI thì đèn sáng tĩnh trắng để xem vị trí chùm sáng
+const SHOW_BASE = { title: 'Sáng tĩnh', cues: [{ name: 'Sáng tĩnh', dur: 10, colors: ['#ffffff'], colorMode: 'solid', move: 'static', dimmer: 'on', speed: 0.2, groups: ['mh', 'par', 'bar'] }] };
+const SHOW = { on: false, playing: false, t: 0, last: 0, prog: SHOW_BASE, fx: [], grp: null, haze: 1, spots: true, rec: null };
 const showTotal = () => SHOW.prog.cues.reduce((a, c) => a + Math.max(0.5, +c.dur || 4), 0);
 const BEAM_VS = `varying float vV; varying vec3 vN; varying vec3 vP;
 void main() { vV = uv.y; vec4 wp = modelViewMatrix * vec4(position, 1.0); vP = wp.xyz; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * wp; }`;
@@ -2547,7 +2548,6 @@ function setShow(on) {
   SHOW.on = on; $('#showPanel').hidden = !on; $('#btnShow').setAttribute('aria-pressed', String(on));
   if (on) {
     if (ui.explode) setExplode(false); if (spTarget) setSplit(false); if (measure.on) $('#btnMeasure').click();
-    $('#shPreset').innerHTML = Object.entries(SHOW_PRESETS).map(([k, v]) => `<option value="${k}">${esc(v.title)}</option>`).join('') + (SHOW.ai ? `<option value="ai" selected>${esc(SHOW.ai.title)}</option>` : '');
     showBuild(); renderShowUI(); SHOW.last = performance.now(); frameHook = showTick; setPlay(true);
     initShowAI();
   } else {
@@ -2565,7 +2565,7 @@ $('#shTime').addEventListener('input', e => { SHOW.t = +e.target.value; SHOW.dir
 $('#shHaze').addEventListener('input', e => { SHOW.haze = +e.target.value; });
 $('#shSpots').addEventListener('change', e => { SHOW.spots = e.target.checked; });
 $('#shCues').addEventListener('click', e => { const b = e.target.closest('[data-cue]'); if (!b) return; let a = 0; for (let k = 0; k < +b.dataset.cue; k++) a += Math.max(0.5, +SHOW.prog.cues[k].dur || 4); SHOW.t = a + 0.001; SHOW.dirty = true; });
-$('#shLoad').addEventListener('click', () => { const k = $('#shPreset').value; SHOW.prog = k === 'ai' && SHOW.ai ? SHOW.ai : SHOW_PRESETS[k]; SHOW.t = 0; renderShowUI(); setPlay(true); });
+$('#shBase').addEventListener('click', () => { SHOW.prog = SHOW_BASE; SHOW.t = 0; renderShowUI(); setPlay(true); });
 // AI soạn kịch bản: gửi danh sách đèn đang có + mô tả của người dùng, nhận về JSON cue
 const SHOW_MOVES = ['static', 'sweep', 'fan', 'circle', 'ballyhoo', 'wave', 'focus'], SHOW_DIMS = ['on', 'pulse', 'chase', 'strobe', 'random'], SHOW_CM = ['solid', 'alt', 'cycle', 'rainbow'];
 function cleanProg(o) {
@@ -2583,7 +2583,7 @@ let sampleNS, shCtl = null;
 async function initShowAI() {
   if (sampleNS === undefined) { try { sampleNS = window.claude?.use ? await window.claude.use('sample') : null; } catch (e) { sampleNS = null; } }
   $('#shAI').hidden = !sampleNS;
-  if (!sampleNS) $('#shMsg').textContent = 'AI soạn cue chỉ chạy khi mở link trong claude.ai. Kịch bản mẫu vẫn chạy.';
+  if (!sampleNS) $('#shMsg').textContent = 'AI soạn cue chỉ chạy khi mở link trong claude.ai. Ngoài đó chỉ có đèn sáng tĩnh.';
 }
 $('#shGen').addEventListener('click', async () => {
   const want = $('#shPrompt').value.trim(); if (!want) { $('#shPrompt').focus(); return; }
@@ -2597,8 +2597,6 @@ Reply with only JSON: {"title": string, "cues": [{"name": short Vietnamese name,
     const o = await sampleNS.json(prompt, { signal: shCtl.signal, cache: false, onText: () => { $('#shMsg').textContent = 'Đang soạn cue…'; } });
     const pr = cleanProg(o); if (!pr) throw { code: 'invalid_json' };
     SHOW.ai = pr; SHOW.prog = pr; SHOW.t = 0;
-    if (!$('#shPreset').querySelector('[value="ai"]')) $('#shPreset').insertAdjacentHTML('beforeend', '<option value="ai"></option>');
-    const op = $('#shPreset').querySelector('[value="ai"]'); op.textContent = pr.title; $('#shPreset').value = 'ai';
     renderShowUI(); setPlay(true); $('#shMsg').textContent = `AI soạn ${pr.cues.length} cue · ${fmt(showTotal(), 0)} s. Bấm từng cue để xem.`;
   } catch (e) {
     const M = { cancelled: '', not_granted: 'Chưa cho phép trang dùng Claude.', sampling_disabled: 'Tài khoản này chưa bật dùng Claude trong artifact.', rate_limited: 'Gọi AI nhiều quá, chờ chút rồi thử lại.', invalid_json: 'AI trả về không đọc được, bấm Generate lần nữa.', refused: 'AI từ chối mô tả này, đổi cách mô tả.' };
