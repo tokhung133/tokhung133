@@ -118,6 +118,9 @@ kbd { font-family: var(--f-mono); font-size: 11px; color: var(--muted); border: 
 .grip { position: sticky; top: -10px; z-index: 1; background: var(--panel); text-align: center; color: var(--muted); cursor: grab; user-select: none; touch-action: none; font-size: 11px; letter-spacing: 2px; line-height: 1; padding: 4px 0 3px; margin: -10px 0 -6px; border-radius: var(--r) var(--r) 0 0; }
 .grip:hover { color: var(--accent); }
 .tools.dragging { opacity: .55; }
+.tools .btn.tgall { font-size: 11px; padding: 3px 6px; color: var(--muted); text-align: center; border-style: dashed; }
+.tools .btn.tgall:hover { color: var(--ink); }
+@media (max-width: 900px) { .tools .btn.tgall { display: none; } }
 .tools.dragging .grip { cursor: grabbing; }
 .dockzone { position: fixed; z-index: 40; pointer-events: none; background: color-mix(in srgb, var(--accent) 16%, transparent); border: 2px dashed var(--accent); border-radius: var(--r); }
 .rz { position: absolute; z-index: 3; touch-action: none; }
@@ -328,6 +331,7 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
 
   <aside class="tools" id="tools" aria-label="Công cụ">
     <div class="grip" id="tbGrip" title="Kéo để dời thanh công cụ (trái / trên / phải / dưới) · nhấp đúp: gộp / mở tất cả nhóm" aria-hidden="true">⠿ ⠿</div>
+    <button class="btn tgall" id="tgAll" title="Gộp / mở tất cả nhóm công cụ">⊟ Collapse all</button>
     <div data-g="project" class="tg"><span class="lbl" role="button" tabindex="0" title="Bấm để gộp / tách nhóm">Project</span>
       <button class="btn" id="btnExport" data-k="save" title="Lưu / nạp file dự án .json">Save / Load</button>
       <button class="btn" id="btnPdf" data-k="pdf" title="Xuất PDF góc nhìn đang xem">Export PDF</button>
@@ -381,7 +385,7 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
     </div>
   </aside>
   <aside class="drawer l" id="left" hidden>
-    <div class="dh"><h2 id="lTitle">Frames</h2><button class="btn sm ic" data-float="l" aria-pressed="false" title="Tách thành cửa sổ nổi, kéo đi được" aria-label="Tách cửa sổ">⧉</button><button class="btn sm ic" id="btnFull" aria-pressed="false" title="Toàn màn hình" aria-label="Toàn màn hình">⤢</button><button class="btn sm ic" data-close="l" title="Đóng" aria-label="Đóng ngăn">✕</button></div>
+    <div class="dh"><h2 id="lTitle">Frames</h2><button class="btn sm ic" id="btnLAll" title="Gộp / mở tất cả mục trong ngăn" aria-label="Gộp / mở tất cả mục">⊟</button><button class="btn sm ic" data-float="l" aria-pressed="false" title="Tách thành cửa sổ nổi, kéo đi được" aria-label="Tách cửa sổ">⧉</button><button class="btn sm ic" id="btnFull" aria-pressed="false" title="Toàn màn hình" aria-label="Toàn màn hình">⤢</button><button class="btn sm ic" data-close="l" title="Đóng" aria-label="Đóng ngăn">✕</button></div>
     <div class="scroll" id="leftBody"></div>
     <div class="rz x" data-rz="x" title="Kéo chỉnh chiều rộng · nhấp đúp: mặc định"></div><div class="rz y" data-rz="y" title="Kéo chỉnh chiều cao · nhấp đúp: mặc định"></div>
   </aside>
@@ -2379,12 +2383,17 @@ $('#unitSel').addEventListener('change', e => { PREF.unit = e.target.value; save
 syncOpts();
 /* ---------- Gộp / tách từng nhóm của thanh công cụ (bấm tên nhóm; nhấp đúp tay nắm: gộp hoặc mở tất cả), nhớ theo máy ---------- */
 PREF.tgc = PREF.tgc || {};
-function syncGroups() { document.querySelectorAll('#tools .tg[data-g]').forEach(t => t.classList.toggle('col', !!PREF.tgc[t.dataset.g])); }
+function syncGroups() {
+  const T = [...document.querySelectorAll('#tools .tg[data-g]')]; T.forEach(t => t.classList.toggle('col', !!PREF.tgc[t.dataset.g]));
+  const all = T.every(t => PREF.tgc[t.dataset.g]), b = $('#tgAll'); b.textContent = all ? '⊞ Expand all' : '⊟ Collapse all'; b.setAttribute('aria-pressed', 'false');
+}
 document.querySelectorAll('#tools .tg[data-g] > .lbl').forEach(l => {
   const tog = () => { const g = l.parentElement.dataset.g; PREF.tgc[g] = !PREF.tgc[g]; savePref(); syncGroups(); };
   l.addEventListener('click', tog); l.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(); } });
 });
-$('#tbGrip').addEventListener('dblclick', () => { const gs = [...document.querySelectorAll('#tools .tg[data-g]')].map(t => t.dataset.g), all = gs.every(g => PREF.tgc[g]); gs.forEach(g => { PREF.tgc[g] = !all; }); savePref(); syncGroups(); });
+function toggleAllGroups() { const gs = [...document.querySelectorAll('#tools .tg[data-g]')].map(t => t.dataset.g), all = gs.every(g => PREF.tgc[g]); gs.forEach(g => { PREF.tgc[g] = !all; }); savePref(); syncGroups(); }
+$('#tbGrip').addEventListener('dblclick', toggleAllGroups);
+$('#tgAll').addEventListener('click', toggleAllGroups);
 syncGroups();
 /* ---------- Thanh công cụ: kéo bằng tay nắm, thả gần cạnh nào thì dính cạnh đó ---------- */
 const isMobile = () => matchMedia('(max-width: 900px)').matches;
@@ -3294,6 +3303,7 @@ document.querySelectorAll('#ltabs [data-ltab]').forEach(b => b.addEventListener(
   const same = state.ui.lOpen && state.ui.ltab === b.dataset.ltab;
   state.ui.ltab = b.dataset.ltab; state.ui.lOpen = !same; renderLeft(); saveState();
 }));
+$('#btnLAll').addEventListener('click', () => { const D = [...left.querySelectorAll('details')]; if (!D.length) return; const open = D.some(d => d.open); D.forEach(d => { d.open = !open; }); });
 $('#btnFull').addEventListener('click', () => { ui.full = !ui.full; renderLeft(); });
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => {
   if (b.dataset.close === 'l') { state.ui.lOpen = false; ui.full = false; renderLeft(); } else { state.ui.rOpen = false; setRTab(state.ui.rtab, false); }
