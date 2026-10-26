@@ -2939,6 +2939,7 @@ function renderLeft() {
   applyDW($('#left'));
   if (!open) return;
   left.innerHTML = t === 'venue' ? venueHTML() : t === 'khung' ? khungHTML() : t === 'tb' ? tbHTML() : libHTML();
+  cgApply();
   // khung khoá: không cho sửa vị trí và góc xoay
   state.structs.forEach((st, i) => { if (st.locked) left.querySelectorAll(['x', 'z', 'rot'].map(k => `[data-k="structs.${i}.${k}"]`).join(',')).forEach(el => { el.disabled = true; el.title = 'Khung đang khoá'; }); });
 }
@@ -3076,7 +3077,8 @@ function tbHTML() {
       return [...groups.entries()].map(([k, idx]) => {
         const [lk, bi] = k.split('|'), it = lib.equip[lk] || { name: '?', kind: 'point', kg: 0 };
         const q = idx.reduce((a, ei) => a + qtyOf(st.eq[ei], it), 0), kg = idx.reduce((a, ei) => a + kgOf(st.eq[ei], it), 0);
-        return `<tr class="gh"><td colspan="${g.beams.length > 1 ? 8 : 7}">${esc(it.name)}${g.beams.length > 1 ? ` · ${g.beams[+bi]?.label || ''}` : ''} <span class="hint">— ${fmt(q, it.kind === 'line' ? 1 : 0)}${it.kind === 'area' ? ' tấm' : it.kind === 'line' ? ' m' : ' cái'} · ${fmt(kg)} kg</span></td><td><button class="btn sm danger" data-act="eq-delgrp" data-lib="${esc(lk)}" data-beam="${bi}">Xoá cụm</button></td></tr>` + idx.map(ei => eqRow(st.eq[ei], ei)).join('');
+        const ck = `E:${st.id}:${k}`, ncl = idx.filter(ei => g.lay?.clash.has(ei)).length;
+        return `<tr class="gh" data-cg="${esc(ck)}"><td colspan="${g.beams.length > 1 ? 8 : 7}">${esc(it.name)}${g.beams.length > 1 ? ` · ${g.beams[+bi]?.label || ''}` : ''} <span class="hint">— ${fmt(q, it.kind === 'line' ? 1 : 0)}${it.kind === 'area' ? ' tấm' : it.kind === 'line' ? ' m' : ' cái'} · ${fmt(kg)} kg</span>${ncl ? ` <span class="pill crit">${ncl} đè</span>` : ''}</td><td><button class="btn sm danger" data-act="eq-delgrp" data-lib="${esc(lk)}" data-beam="${bi}">Xoá cụm</button></td></tr>` + idx.map(ei => eqRow(st.eq[ei], ei).replace('<tr', `<tr data-cgb="${esc(ck)}"`)).join('');
       }).join('');
     })() || `<tr><td colspan="9" class="hint">Chưa treo thiết bị nào.</td></tr>`}</tbody></table></div>
   <span class="lbl">Tổng theo loại · cách treo · cùm</span>
@@ -3303,7 +3305,11 @@ document.querySelectorAll('#ltabs [data-ltab]').forEach(b => b.addEventListener(
   const same = state.ui.lOpen && state.ui.ltab === b.dataset.ltab;
   state.ui.ltab = b.dataset.ltab; state.ui.lOpen = !same; renderLeft(); saveState();
 }));
-$('#btnLAll').addEventListener('click', () => { const D = [...left.querySelectorAll('details')]; if (!D.length) return; const open = D.some(d => d.open); D.forEach(d => { d.open = !open; }); });
+$('#btnLAll').addEventListener('click', () => {
+  const D = [...left.querySelectorAll('details')], H = [...left.querySelectorAll('[data-cg]')].map(h => h.dataset.cg);
+  const open = D.some(d => d.open) || H.some(k => !cgCol(k));
+  D.forEach(d => { d.open = !open; }); H.forEach(k => { PREF.rc[k] = open; }); savePref(); cgApply();
+});
 $('#btnFull').addEventListener('click', () => { ui.full = !ui.full; renderLeft(); });
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => {
   if (b.dataset.close === 'l') { state.ui.lOpen = false; ui.full = false; renderLeft(); } else { state.ui.rOpen = false; setRTab(state.ui.rtab, false); }
@@ -3333,13 +3339,18 @@ function renderRight() {
 }
 /* ---------- Gộp / tách các mục trong ngăn kết quả (Loads, BOM, Dimensions): bấm tiêu đề mục, nhớ theo máy ---------- */
 PREF.rc = PREF.rc || {};
+// nhóm thiết bị cùng loại (E:) mặc định gộp, các mục khác mặc định mở
+const cgCol = k => k.startsWith('E:') ? PREF.rc[k] !== false : !!PREF.rc[k];
 function cgApply() {
-  const R = $('#right');
-  R.querySelectorAll('[data-cg]').forEach(h => { const c = !!PREF.rc[h.dataset.cg]; h.classList.toggle('cgc', c); R.querySelectorAll(`[data-cgb="${CSS.escape(h.dataset.cg)}"]`).forEach(b => { b.hidden = c; }); });
+  [$('#right'), $('#left')].forEach(R => R.querySelectorAll('[data-cg]').forEach(h => { const c = cgCol(h.dataset.cg); h.classList.toggle('cgc', c); R.querySelectorAll(`[data-cgb="${CSS.escape(h.dataset.cg)}"]`).forEach(b => { b.hidden = c; }); }));
 }
+$('#left').addEventListener('click', e => {
+  const h = e.target.closest('[data-cg]'); if (!h || e.target.closest('button, input, select, a, label')) return;
+  PREF.rc[h.dataset.cg] = !cgCol(h.dataset.cg); savePref(); cgApply();
+});
 $('#right').addEventListener('click', e => {
   const h = e.target.closest('[data-cg]'); if (!h || e.target.closest('button, input, select, a, label')) return;
-  PREF.rc[h.dataset.cg] = !PREF.rc[h.dataset.cg]; savePref(); cgApply();
+  PREF.rc[h.dataset.cg] = !cgCol(h.dataset.cg); savePref(); cgApply();
 });
 $('#btnCgAll').addEventListener('click', () => {
   const pane = [...$('#right').querySelectorAll('.scroll')].find(x => !x.hidden); if (!pane) return;
