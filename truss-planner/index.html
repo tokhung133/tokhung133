@@ -162,6 +162,30 @@ tr.clash input { border-color: var(--crit) !important; }
 .navmenu button:hover, .navmenu button:focus-visible { background: var(--line); }
 .navmenu button[aria-checked="true"] { color: var(--accent); }
 .navmenu kbd { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
+.wheel { position: fixed; z-index: 30; width: 220px; height: 220px; user-select: none; touch-action: none; filter: drop-shadow(0 8px 20px rgba(0,0,0,.45)); }
+.wheel svg { display: block; overflow: visible; }
+.wheel .ws path { fill: color-mix(in srgb, var(--panel) 94%, transparent); stroke: var(--line); stroke-width: 1.5; cursor: grab; }
+.wheel .ws.in path { fill: var(--panel-2); }
+.wheel .ws:hover path { fill: color-mix(in srgb, var(--accent) 38%, var(--panel)); }
+.wheel .ws:active path { fill: var(--accent); }
+.wheel text { font: 600 11px var(--f-display); letter-spacing: .08em; fill: var(--ink); text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.wheel .ws.in text { font-size: 9.5px; }
+.wheel .wb circle { fill: var(--panel); stroke: var(--line); cursor: pointer; }
+.wheel .wb:hover circle { stroke: var(--accent); }
+.wheel .wb text { font-size: 12px; letter-spacing: 0; }
+.showp { position: fixed; z-index: 15; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: min(560px, calc(100% - 32px)); background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.showp .row { flex-wrap: nowrap; }
+.showp .sh-t { font-family: var(--f-display); font-weight: 600; font-size: 15px; letter-spacing: .05em; text-transform: uppercase; }
+.showp .spacer { flex: 1; }
+.showp select, .showp input:not([type]) { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--panel-2); border-radius: 4px; padding: 4px 7px; font-size: 12.5px; }
+.showp input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
+.sh-cues { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; }
+.sh-cues button { flex: none; border: 1px solid var(--line); background: var(--panel-2); border-radius: 4px; padding: 3px 7px; font-size: 11.5px; cursor: pointer; display: flex; gap: 5px; align-items: center; }
+.sh-cues button[aria-current="true"] { border-color: var(--accent); color: var(--accent); }
+.sh-cues i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+#shRec.on { color: var(--crit); border-color: var(--crit); }
+@media (max-width: 900px) { .showp { bottom: 64px; } .showp .row { flex-wrap: wrap; } }
+.wheeltip { position: fixed; z-index: 31; pointer-events: none; background: var(--accent); color: var(--accent-ink); font: 600 11px var(--f-display); letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 99px; }
 .navmenu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
 .pop { position: absolute; bottom: calc(100% + 8px); right: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; min-width: 210px; }
 .dockwrap { position: relative; }
@@ -320,6 +344,7 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
       </div>
       <div class="dockwrap"><button class="btn" id="btnViews" data-k="views" aria-expanded="false" title="Góc nhìn đã lưu">Views</button><div class="pop" id="viewsPop" hidden></div></div>
       <div class="dockwrap"><button class="btn" id="btnNotes" data-k="notes" aria-expanded="false" title="Ghi chú trên 3D">Notes</button><div class="pop" id="notesPop" hidden></div></div>
+      <button class="btn" id="btnShow" data-k="show" aria-pressed="false" title="Mô phỏng đèn chạy hiệu ứng, xuất ảnh / clip">Show</button>
     </div>
     <div class="tg" id="liftBox" hidden><span class="lbl">Lift grid <span id="liftVal" class="mono"></span></span>
       <input type="range" id="liftSlider" min="0" max="1" step="0.01" value="1" aria-label="Lift grid">
@@ -377,6 +402,18 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
     <div class="ticks"><span>0%</span><span>75%</span><span>100%+</span></div>
   </div>
   <div class="navmenu" id="navMenu" role="menu" hidden></div>
+  <div class="wheel" id="wheel" hidden></div>
+  <section class="showp" id="showPanel" hidden aria-label="Show">
+    <div class="row sh-h"><span class="sh-t">Show</span><span class="hint" id="shTitle"></span><span class="spacer"></span><button class="btn sm ic" id="shClose" title="Thoát Show" aria-label="Thoát Show">✕</button></div>
+    <div class="row"><select id="shPreset" aria-label="Kịch bản mẫu"></select><button class="btn sm" id="shLoad">Load</button><span class="hint" id="shFix"></span></div>
+    <div class="row sh-ai" id="shAI" hidden><input id="shPrompt" placeholder="Mô tả cảnh cho AI: vd intro 30 giây, đỏ cam, quét chậm rồi dồn lên lúc drop" aria-label="Mô tả cảnh"><button class="btn sm primary" id="shGen">Generate</button><button class="btn sm" id="shStop" hidden>Stop</button></div>
+    <div class="hint" id="shMsg"></div>
+    <div class="sh-cues" id="shCues"></div>
+    <div class="row sh-tr"><button class="btn sm ic" id="shPlay" aria-label="Play">▶</button><input type="range" id="shTime" min="0" max="30" step="0.01" value="0" aria-label="Thời gian"><span class="mono hint" id="shClock">0:00 / 0:30</span><label class="check"><input type="checkbox" id="shLoop" checked> Loop</label></div>
+    <div class="row"><label class="hint" for="shHaze">Khói</label><input type="range" id="shHaze" min="0" max="2" step="0.05" value="1"><label class="check"><input type="checkbox" id="shSpots" checked> Vệt sáng sàn</label></div>
+    <div class="row"><button class="btn sm" id="shSnap">Snapshot PNG</button><button class="btn sm" id="shRec">● Record clip</button><span class="hint" id="shRecInfo"></span></div>
+  </section>
+  <div class="wheeltip" id="wheelTip" hidden></div>
   <div class="itemmenu" id="itemMenu" role="dialog" aria-label="Item" hidden></div>
   <div class="dockzone" id="dockZone" hidden></div>
   <input type="file" id="fileOpen" accept=".json,application/json" hidden>
@@ -1450,7 +1487,8 @@ const CAT_VIS = { eq: 'eq', ledcab: 'eq', hoist: 'rig', base: 'outr', outr: 'out
 /* ---------- 3D ---------- */
 const vp = $('#vp');
 let renderer, scene, camera, controls, world, partsGrp, explodeGrp, markerGrp, picks = [], partObjs = [], chainObjs = [];
-let exT = 0, exTarget = 0;
+let exT = 0, exTarget = 0, frameHook = null;
+const LIGHTS = {};
 function initGL() {
   try { renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); }
   catch (e) { vp.insertAdjacentHTML('beforeend', '<div class="glfail">Trình duyệt không bật được WebGL nên không vẽ 3D. Tính tải, bóc item và xuất SketchUp vẫn chạy.</div>'); return false; }
@@ -1461,8 +1499,9 @@ function initGL() {
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.dampingFactor = 0.12;
   controls.zoomToCursor = true; controls.mouseButtons.MIDDLE = -1; // bấm con lăn mở menu điều hướng, không zoom
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.7));
-  const dl = new THREE.DirectionalLight(0xffffff, 1.5); dl.position.set(20, 40, -10); scene.add(dl);
+  LIGHTS.hemi = new THREE.HemisphereLight(0xffffff, 0x667788, 1.7); scene.add(LIGHTS.hemi);
+  const dl = LIGHTS.dl = new THREE.DirectionalLight(0xffffff, 1.5); dl.position.set(20, 40, -10); scene.add(dl);
+  controls.addEventListener('end', () => pushCam());
   world = new THREE.Group(); partsGrp = new THREE.Group(); explodeGrp = new THREE.Group(); markerGrp = new THREE.Group(); measureGrp = new THREE.Group(); splitGrp = new THREE.Group();
   scene.add(world, partsGrp, explodeGrp, markerGrp, measureGrp, splitGrp);
   new ResizeObserver(resize).observe(vp); resize();
@@ -1515,6 +1554,7 @@ function initGL() {
     requestAnimationFrame(loop);
     if (exT !== exTarget) { exT = reduce ? exTarget : (exT < exTarget ? Math.min(exTarget, exT + 0.025) : Math.max(exTarget, exT - 0.03)); applyTransforms(); }
     if (spT !== spTarget) { spT = reduce ? spTarget : (spT < spTarget ? Math.min(spTarget, spT + 0.02) : Math.max(spTarget, spT - 0.025)); applyTransforms(); }
+    if (frameHook) frameHook();
     controls.update(); renderer.render(scene, camera);
   })();
   return true;
@@ -1719,6 +1759,7 @@ function rebuildScene() {
   applyTransforms();
   if (splitSel) showSplitSel();
   updateMarker();
+  if (SHOW.on) showBuild();
 }
 /* Bung item: xếp từng nhóm item thành hàng ở bãi tập kết phía trước venue (z âm) */
 function itemSize(key) {
@@ -1828,7 +1869,7 @@ function setView(v) {
   else if (v === 'side') camera.position.set(V.W + m * 1.25, V.H * 0.45, V.D / 2);
   else if (v === 'explode' && LAYOUT) { const cz = (LAYOUT.minZ - 2.4) / 2, cx = (LAYOUT.maxX + LAYOUT.minX) / 2, span = Math.max(LAYOUT.maxX - LAYOUT.minX, Math.abs(LAYOUT.minZ)); controls.target.set(cx, 0, cz); const k = Math.max(0.8, 1.15 / Math.max(0.5, camera.aspect)); camera.position.set(cx, span * 1.0 * k, cz - span * 0.4 * k); }
   else camera.position.set(V.W * 1.05, V.H * 1.45, -V.D * 0.75);
-  camera.updateProjectionMatrix(); controls.update();
+  camera.updateProjectionMatrix(); controls.update(); pushCam();
   document.querySelectorAll('#vbar [data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
 }
 function setExplode(on) {
@@ -1873,7 +1914,8 @@ function fitAll() {
   const dir = camera.position.clone().sub(controls.target).normalize(), dist = r / Math.sin(camera.fov * Math.PI / 360) * 1.05;
   controls.target.copy(c); camera.position.copy(c).addScaledVector(dir, dist); controls.update();
 }
-function openNavMenu(cx, cy) {
+function openNavMenu(cx, cy) { openWheel(cx, cy); }
+function openNavList(cx, cy) {
   const mn = $('#navMenu');
   mn.innerHTML = Object.entries(NAV_MODES).map(([k, [t, kb]]) => `<button role="menuitemradio" aria-checked="${navMode === k}" data-nav="${k}"><span>${navMode === k ? '● ' : ''}${t}</span><kbd>${keyLbl(k)}</kbd></button>`).join('')
     + `<hr><button role="menuitem" data-nav="item"><span>Edit item…</span><kbd>${keyLbl('item')}</kbd></button>`
@@ -1897,16 +1939,104 @@ function navAction(a, cx, cy) {
   else if (a === 'reset') setView(curView);
 }
 $('#navMenu').addEventListener('click', e => { const b = e.target.closest('[data-nav]'); if (!b) return; const mn = $('#navMenu'); closeNavMenu(); navAction(b.dataset.nav, +mn.dataset.x, +mn.dataset.y); });
+/* ---------- Vô-lăng điều hướng (bấm con lăn): rê chuột lên ô, nhấn giữ chuột trái rồi kéo để thực thi ----------
+   Vòng ngoài: Zoom / Rewind / Pan / Orbit · vòng trong: Center / Walk / Look / Up-Down · ▾ menu cũ · ✕ đóng */
+const WH = { x: 0, y: 0, drag: null, hist: [], hi: -1 };
+const WTOOLS = { zoom: 'Zoom', rewind: 'Rewind', pan: 'Pan', orbit: 'Orbit', center: 'Center', walk: 'Walk', look: 'Look', updown: 'Up / Down' };
+function wheelSVG() {
+  const C = 110, R = 104, r1 = 62, P = (a, r) => [C + r * Math.cos(a), C + r * Math.sin(a)];
+  const sector = (a0, a1, ri, ro) => { const [x0, y0] = P(a0, ro), [x1, y1] = P(a1, ro), [x2, y2] = P(a1, ri), [x3, y3] = P(a0, ri); return `M${x0} ${y0} A${ro} ${ro} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${ri} ${ri} 0 0 0 ${x3} ${y3} Z`; };
+  const d2r = Math.PI / 180, seg = [];
+  [['zoom', -90], ['rewind', 0], ['pan', 90], ['orbit', 180]].forEach(([k, a]) => {
+    const [tx, ty] = P(a * d2r, (R + r1) / 2), rot = a === 0 ? 90 : a === 180 ? -90 : 0;
+    seg.push(`<g class="ws" data-wt="${k}"><path d="${sector((a - 45) * d2r, (a + 45) * d2r, r1, R)}"/><text x="${tx}" y="${ty}" transform="rotate(${rot} ${tx} ${ty})">${WTOOLS[k].toUpperCase()}</text></g>`);
+  });
+  [['center', -135], ['walk', -45], ['updown', 45], ['look', 135]].forEach(([k, a]) => {
+    const [tx, ty] = P(a * d2r, r1 * 0.58), rot = a + 90 + (a > 0 ? 180 : 0);
+    seg.push(`<g class="ws in" data-wt="${k}"><path d="${sector((a - 45) * d2r, (a + 45) * d2r, 0.001, r1 - 2)}"/><text x="${tx}" y="${ty}" transform="rotate(${rot} ${tx} ${ty})">${WTOOLS[k].replace(' / ', '/').toUpperCase()}</text></g>`);
+  });
+  return `<svg viewBox="0 0 220 220" width="220" height="220" role="menu" aria-label="Steering wheel">${seg.join('')}
+    <g class="wb" data-wt="close"><circle cx="198" cy="20" r="13"/><text x="198" y="21">✕</text></g>
+    <g class="wb" data-wt="menu"><circle cx="198" cy="200" r="13"/><text x="198" y="201">▾</text></g></svg>`;
+}
+function openWheel(cx, cy) {
+  closeNavMenu(); const w = $('#wheel'); if (!w.innerHTML) w.innerHTML = wheelSVG();
+  WH.x = cx; WH.y = cy; w.hidden = false;
+  w.style.left = clamp(cx - 110, 4, innerWidth - 224) + 'px'; w.style.top = clamp(cy - 110, 4, innerHeight - 224) + 'px';
+}
+function closeWheel() { const w = $('#wheel'); if (w) w.hidden = true; }
+function pushCam() {
+  if (!camera) return; const v = { p: camera.position.toArray(), t: controls.target.toArray() }, last = WH.hist[WH.hi];
+  if (last && last.p.every((x, i) => Math.abs(x - v.p[i]) < 1e-3) && last.t.every((x, i) => Math.abs(x - v.t[i]) < 1e-3)) return;
+  WH.hist = WH.hist.slice(0, WH.hi + 1); WH.hist.push(v); if (WH.hist.length > 40) WH.hist.shift(); WH.hi = WH.hist.length - 1;
+}
+function goCam(i) { const v = WH.hist[i]; if (!v) return; WH.hi = i; camera.position.fromArray(v.p); controls.target.fromArray(v.t); controls.update(); }
+function wheelDrag(tool, dx, dy, ev) {
+  const T = controls.target, off = camera.position.clone().sub(T), dist = off.length();
+  if (tool === 'orbit') {
+    const sp = new THREE.Spherical().setFromVector3(off); sp.theta -= dx * 0.008; sp.phi = clamp(sp.phi - dy * 0.008, 0.05, Math.PI - 0.05);
+    camera.position.copy(T).add(new THREE.Vector3().setFromSpherical(sp));
+  } else if (tool === 'zoom') {
+    const k = Math.exp(dy * 0.008 - dx * 0.004), nd = clamp(dist * k, 0.4, 500);
+    camera.position.copy(T).addScaledVector(off.normalize(), nd);
+  } else if (tool === 'pan') {
+    const h = renderer.domElement.clientHeight || 1, sc = 2 * dist * Math.tan(camera.fov * Math.PI / 360) / h;
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+    const m = right.multiplyScalar(-dx * sc).add(up.multiplyScalar(dy * sc)); camera.position.add(m); T.add(m);
+  } else if (tool === 'walk') {
+    const f = T.clone().sub(camera.position); f.y = 0; if (f.lengthSq() < 1e-6) f.set(0, 0, 1); f.normalize();
+    const m = f.multiplyScalar(-dy * 0.03); camera.position.add(m); T.add(m);
+    if (dx) { const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -dx * 0.004); T.sub(camera.position).applyQuaternion(q).add(camera.position); }
+  } else if (tool === 'look') {
+    const dir = T.clone().sub(camera.position), right = new THREE.Vector3().crossVectors(dir, camera.up).normalize();
+    dir.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -dx * 0.004));
+    const d2 = dir.clone().applyQuaternion(new THREE.Quaternion().setFromAxisAngle(right, -dy * 0.004)); if (Math.abs(d2.clone().normalize().y) < 0.97) dir.copy(d2);
+    T.copy(camera.position).add(dir);
+  } else if (tool === 'updown') { const m = new THREE.Vector3(0, -dy * 0.025, 0); camera.position.add(m); T.add(m); }
+  else if (tool === 'rewind') { WH.rw = (WH.rw || 0) + dx; const st = Math.trunc(WH.rw / 40); if (st) { WH.rw -= st * 40; goCam(clamp(WH.hi + st, 0, WH.hist.length - 1)); } return; }
+  else if (tool === 'center') { const tip = $('#wheelTip'); tip.style.left = ev.clientX + 14 + 'px'; tip.style.top = ev.clientY + 14 + 'px'; return; }
+  controls.update();
+}
+function wheelClick(tool) {
+  if (tool === 'close') closeWheel();
+  else if (tool === 'menu') { closeWheel(); openNavList(WH.x, WH.y); }
+  else if (tool === 'rewind') { if (WH.hi > 0) goCam(WH.hi - 1); else toast('Hết góc nhìn để quay lại'); }
+  else if (tool === 'center') navAction('center', WH.x, WH.y);
+  else if (tool === 'zoom') { const p = pointAt(WH.x, WH.y), T = controls.target; if (p) { T.lerp(p, 0.25); } camera.position.lerp(T, 0.25); controls.update(); pushCam(); }
+}
+$('#wheel').addEventListener('pointerdown', e => {
+  const g = e.target.closest('[data-wt]'); if (!g || e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation(); const tool = g.dataset.wt, w = $('#wheel'), tip = $('#wheelTip');
+  if (tool === 'close' || tool === 'menu') { wheelClick(tool); return; }
+  w.setPointerCapture(e.pointerId); pushCam();
+  WH.drag = { tool, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false }; WH.rw = 0;
+  const mv = ev => {
+    const d = WH.drag; if (!d) return; const dx = ev.clientX - d.lx, dy = ev.clientY - d.ly; d.lx = ev.clientX; d.ly = ev.clientY;
+    if (!d.moved && Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) < 4) return;
+    if (!d.moved) { d.moved = true; w.style.visibility = 'hidden'; tip.textContent = WTOOLS[tool]; tip.hidden = false; }
+    tip.style.left = ev.clientX + 14 + 'px'; tip.style.top = ev.clientY + 14 + 'px';
+    wheelDrag(tool, dx, dy, ev);
+  };
+  const up = ev => {
+    w.removeEventListener('pointermove', mv); w.removeEventListener('pointerup', up); w.removeEventListener('pointercancel', up);
+    const d = WH.drag; WH.drag = null; w.style.visibility = ''; tip.hidden = true;
+    if (!d.moved) wheelClick(tool);
+    else if (tool === 'center') { navAction('center', ev.clientX, ev.clientY); }
+    pushCam();
+  };
+  w.addEventListener('pointermove', mv); w.addEventListener('pointerup', up); w.addEventListener('pointercancel', up);
+});
+$('#wheel').addEventListener('contextmenu', e => e.preventDefault());
 let lastPtr = [innerWidth / 2, innerHeight / 2];
 addEventListener('pointermove', e => { lastPtr = [e.clientX, e.clientY]; }, { passive: true });
-addEventListener('pointerdown', e => { if (!e.target.closest('#navMenu') && e.button !== 1) closeNavMenu(); if (!e.target.closest('#itemMenu') && e.button !== 2) closeItemMenu(); });
+addEventListener('pointerdown', e => { if (!e.target.closest('#navMenu') && e.button !== 1) closeNavMenu(); if (!e.target.closest('#wheel') && e.button !== 1 && !WH.drag) closeWheel(); if (!e.target.closest('#itemMenu') && e.button !== 2) closeItemMenu(); });
 /* ---------- Phím tắt: mặc định + đổi được trong Options › Shortcuts (lưu theo máy) ---------- */
 const KEYDEF = [
   ['Project', [['save', 'Save project (.json)', ['Ctrl+S']], ['open', 'Open project (.json)', ['Ctrl+O']], ['pdf', 'Export PDF', ['Ctrl+P']], ['skp', 'Export SketchUp', ['Ctrl+Shift+E']]]],
   ['Edit', [['undo', 'Undo', ['Ctrl+Z']], ['redo', 'Redo', ['Ctrl+Y', 'Ctrl+Shift+Z']], ['dup', 'Duplicate frame đang chọn', ['Ctrl+D']], ['lock', 'Lock / Unlock frame', ['L']], ['item', 'Edit item (dưới chuột)', ['E']], ['note', 'Add note (dưới chuột)', ['N']]]],
   ['View', [['v_persp', '3D', ['1']], ['v_top', 'Plan', ['2']], ['v_front', 'Front', ['3']], ['v_side', 'Side', ['4']], ['fit', 'Fit all', ['F']], ['reset', 'Reset view', ['H']], ['center', 'Set pivot (dưới chuột)', ['C']], ['rotate', 'Drag: Rotate', ['R']], ['pan', 'Drag: Pan', ['P']], ['zoom', 'Drag: Zoom', ['Z']]]],
   ['Mode & tools', [['implode', 'Implode', ['I']], ['explode', 'Explode', ['X']], ['split', 'Split', ['S']], ['dim', 'Dim (đo)', ['M']], ['layers', 'Layers', ['V']], ['views', 'Views', ['Shift+V']], ['notes', 'Notes', ['Shift+N']]]],
-  ['Panels', [['lpanel', 'Ẩn / hiện ngăn Setup', ['[']], ['rpanel', 'Ẩn / hiện ngăn kết quả', [']']], ['options', 'Options', ['Ctrl+,']], ['keys', 'Bảng phím tắt', ['?']]]]
+  ['Panels', [['lpanel', 'Ẩn / hiện ngăn Setup', ['[']], ['rpanel', 'Ẩn / hiện ngăn kết quả', [']']], ['options', 'Options', ['Ctrl+,']], ['wheel', 'Steering wheel (tại chuột)', ['W']], ['show', 'Show (mô phỏng đèn)', ['Shift+P']], ['keys', 'Bảng phím tắt', ['?']]]]
 ];
 const KEYACT = Object.fromEntries(KEYDEF.flatMap(([, rows]) => rows.map(([id, t, d]) => [id, { t, d }])));
 const keysOf = id => PREF.keys[id] || KEYACT[id]?.d || [];
@@ -1932,8 +2062,9 @@ function toggleDrawer(side) {
 function runKey(id) {
   const P = lastPtr;
   if (NAV_MODES[id] || ['center', 'fit', 'reset', 'item', 'note'].includes(id)) { closeNavMenu(); navAction(id, P[0], P[1]); return; }
+  if (id === 'wheel') { openWheel(P[0], P[1]); return; }
   if (id.startsWith('v_')) { $(`#vbar [data-view="${id.slice(2)}"]`)?.click(); return; }
-  const click = { pdf: '#btnPdf', skp: '#btnSkp', implode: '#btnImplode', explode: '#btnExplode', split: '#btnSplit', dim: '#btnMeasure', layers: '#btnVis', views: '#btnViews', notes: '#btnNotes', options: '#btnOpt', keys: '#btnKeys' }[id];
+  const click = { pdf: '#btnPdf', skp: '#btnSkp', implode: '#btnImplode', explode: '#btnExplode', split: '#btnSplit', dim: '#btnMeasure', layers: '#btnVis', views: '#btnViews', notes: '#btnNotes', options: '#btnOpt', keys: '#btnKeys', show: '#btnShow' }[id];
   if (click) { $(click).click(); return; }
   if (id === 'undo') histGo(-1);
   else if (id === 'redo') histGo(1);
@@ -1947,7 +2078,7 @@ function runKey(id) {
 let keyWait = null;
 addEventListener('keydown', e => {
   if (keyWait) { e.preventDefault(); e.stopPropagation(); keyCapture(e); return; }
-  if (e.key === 'Escape') { closeNavMenu(); closeItemMenu(); if (moveSid) setMove(null); return; }
+  if (e.key === 'Escape') { closeNavMenu(); closeWheel(); closeItemMenu(); if (moveSid) setMove(null); return; }
   if (e.repeat && !['undo', 'redo'].includes(KEYMAP[comboOf(e)])) return;
   const c = comboOf(e), id = c && KEYMAP[c]; if (!id) return;
   const typing = e.target.closest('input, textarea, select, [contenteditable]');
@@ -2257,6 +2388,247 @@ function updateLiftUI() {
 }
 $('#liftSlider').addEventListener('input', e => { ui.lift = +e.target.value; $('#liftVal').textContent = `${fmt(ui.lift * 100)}%`; applyTransforms(); updateMarker(); });
 
+/* ---------- Show: mô phỏng đèn chạy hiệu ứng (chùm sáng trong khói), kịch bản cue mẫu hoặc AI soạn, xuất ảnh / clip ----------
+   Mỗi cue: { name, dur (s), colors [hex], colorMode solid|alt|cycle|rainbow, move static|sweep|fan|circle|ballyhoo|wave|focus,
+   dimmer on|pulse|chase|strobe|random, speed (chu kỳ/giây), beam (độ, chỉ moving head), blinder off|hit|strobe, groups [mh, par, bar, blinder] } */
+const SHOW_PRESETS = {
+  intro: { title: 'Intro sôi động (mẫu)', cues: [
+    { name: 'Mở màn', dur: 4, colors: ['#1d3bff'], colorMode: 'solid', move: 'static', dimmer: 'pulse', speed: 0.3, groups: ['mh', 'par'] },
+    { name: 'Quét', dur: 6, colors: ['#00e5ff', '#ff2bd6'], colorMode: 'alt', move: 'sweep', dimmer: 'on', speed: 0.22, groups: ['mh', 'par', 'bar'] },
+    { name: 'Fan trắng', dur: 5, colors: ['#ffffff'], colorMode: 'solid', move: 'fan', dimmer: 'on', speed: 0.35, beam: 4, groups: ['mh', 'bar'] },
+    { name: 'Drop', dur: 6, colors: ['#ff1e1e', '#ffb000'], colorMode: 'cycle', move: 'ballyhoo', dimmer: 'strobe', speed: 0.8, blinder: 'hit', groups: ['mh', 'par', 'bar', 'blinder'] },
+    { name: 'Kết', dur: 4, colors: ['#ffd9a0'], colorMode: 'solid', move: 'focus', dimmer: 'on', speed: 0.2, blinder: 'hit', groups: ['mh', 'par', 'blinder'] }] },
+  ballad: { title: 'Ballad ấm (mẫu)', cues: [
+    { name: 'Hổ phách', dur: 8, colors: ['#ff9a3c'], colorMode: 'solid', move: 'wave', dimmer: 'pulse', speed: 0.1, beam: 14, groups: ['mh', 'par'] },
+    { name: 'Xanh đêm', dur: 8, colors: ['#2a4bff', '#7a3cff'], colorMode: 'alt', move: 'sweep', dimmer: 'on', speed: 0.08, groups: ['mh', 'par', 'bar'] },
+    { name: 'Điệp khúc', dur: 8, colors: ['#ffcf8a', '#ff6a3c'], colorMode: 'alt', move: 'fan', dimmer: 'on', speed: 0.12, groups: ['mh', 'par', 'bar'] },
+    { name: 'Lặng', dur: 6, colors: ['#ffe9c4'], colorMode: 'solid', move: 'focus', dimmer: 'pulse', speed: 0.08, beam: 6, groups: ['mh'] }] },
+  edm: { title: 'Party EDM (mẫu)', cues: [
+    { name: 'Build', dur: 6, colors: ['#00ffb3'], colorMode: 'rainbow', move: 'circle', dimmer: 'chase', speed: 0.6, groups: ['mh', 'par', 'bar'] },
+    { name: 'Drop 1', dur: 6, colors: ['#ff00c8', '#00d0ff'], colorMode: 'alt', move: 'ballyhoo', dimmer: 'strobe', speed: 1.2, blinder: 'strobe', groups: ['mh', 'par', 'bar', 'blinder'] },
+    { name: 'Wave', dur: 6, colors: ['#8a2bff', '#ff2b6a'], colorMode: 'cycle', move: 'wave', dimmer: 'on', speed: 0.5, groups: ['mh', 'par', 'bar'] },
+    { name: 'Drop 2', dur: 6, colors: ['#ffffff'], colorMode: 'solid', move: 'fan', dimmer: 'random', speed: 1.5, beam: 3, blinder: 'hit', groups: ['mh', 'bar', 'blinder'] }] },
+  corp: { title: 'Corporate trang nhã (mẫu)', cues: [
+    { name: 'Đón khách', dur: 8, colors: ['#3c7bff', '#ffffff'], colorMode: 'alt', move: 'static', dimmer: 'on', speed: 0.1, groups: ['mh', 'par'] },
+    { name: 'Lên logo', dur: 6, colors: ['#ffffff'], colorMode: 'solid', move: 'focus', dimmer: 'on', speed: 0.1, beam: 8, groups: ['mh', 'par'] },
+    { name: 'Vinh danh', dur: 6, colors: ['#ffd36b'], colorMode: 'solid', move: 'sweep', dimmer: 'on', speed: 0.15, blinder: 'hit', groups: ['mh', 'par', 'blinder'] }] }
+};
+const SHOW = { on: false, playing: false, t: 0, last: 0, prog: SHOW_PRESETS.intro, fx: [], grp: null, haze: 1, spots: true, rec: null };
+const showTotal = () => SHOW.prog.cues.reduce((a, c) => a + Math.max(0.5, +c.dur || 4), 0);
+const BEAM_VS = `varying float vV; varying vec3 vN; varying vec3 vP;
+void main() { vV = uv.y; vec4 wp = modelViewMatrix * vec4(position, 1.0); vP = wp.xyz; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * wp; }`;
+const BEAM_FS = `uniform vec3 uC; uniform float uI; varying float vV; varying vec3 vN; varying vec3 vP;
+void main() { float e = abs(dot(normalize(vN), normalize(-vP))); float a = uI * pow(vV, 1.7) * pow(e, 1.4); gl_FragColor = vec4(uC * a, 1.0); }`;
+const SPOT_FS = `uniform vec3 uC; uniform float uI; varying vec2 vUv;
+void main() { float r = length(vUv - 0.5) * 2.0; float a = uI * pow(max(0.0, 1.0 - r), 1.6); gl_FragColor = vec4(uC * a, 1.0); }`;
+const LED_FS = `uniform vec3 uA; uniform vec3 uB; uniform float uT; uniform float uI; varying vec3 vW;
+void main() { float f = 0.5 + 0.5 * sin(vW.x * 1.3 + vW.y * 0.8 + uT * 2.2); gl_FragColor = vec4(mix(uA, uB, f) * uI, 1.0); }`;
+let BEAM_GEO = null, SPOT_GEO = null, GLOW_TEX = null, LED_MAT = null;
+function beamMat(fs = BEAM_FS, vs = BEAM_VS) { return new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color() }, uI: { value: 0 } }, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); }
+function glowTex() {
+  if (GLOW_TEX) return GLOW_TEX; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  return GLOW_TEX = new THREE.CanvasTexture(c);
+}
+// điểm phát và hướng gốc của từng loại đèn trong hệ toạ độ thiết bị (khớp với eqGeo)
+function emitters(it) {
+  const [w, d, h] = eqDim(it), c = CLAMP_DROP, V = (x, y, z) => new THREE.Vector3(x, y, z), sh = it.shape;
+  if (sh === 'mh') return [{ o: V(0, -c - h, 0), d: V(0, -1, 0), ang: w < 0.37 ? 4 : 14, mover: true }];
+  if (sh === 'par') { const dir = V(0, -Math.cos(0.6), Math.sin(0.6)); return [{ o: V(0, -c - h * 0.55, 0).addScaledVector(dir, h * 0.47), d: dir, ang: 25 }]; }
+  if (sh === 'blinder') { const y = -c - 0.04 - h / 2, dir = V(0, -0.35, 1).normalize(); return [-1, 1].flatMap(i => [-1, 1].map(j => ({ o: V(i * w / 4, y + j * h / 4, d / 2 + 0.01), d: dir, ang: 45, short: true }))); }
+  if (sh === 'bar') { const y = -c - 0.02 - h / 2, dir = V(0, -0.55, 1).normalize(); return [-1, 0, 1].map(i => ({ o: V(i * w / 3, y, d / 2 + 0.01), d: dir, ang: 18, tilter: true })); }
+  return [];
+}
+function showBuild() {
+  if (!renderer) return;
+  if (SHOW.grp) { SHOW.grp.traverse(o => { if (o.material && o.material !== LED_MAT) o.material.dispose(); }); scene.remove(SHOW.grp); }
+  SHOW.grp = new THREE.Group(); scene.add(SHOW.grp); SHOW.fx = [];
+  if (!BEAM_GEO) { BEAM_GEO = new THREE.ConeGeometry(1, 1, 28, 1, true); BEAM_GEO.translate(0, -0.5, 0); SPOT_GEO = new THREE.PlaneGeometry(2, 2); SPOT_GEO.rotateX(-Math.PI / 2); }
+  const lib = LIB(), count = {};
+  partObjs.forEach(m => {
+    const p = m.userData.part; if (p.cat === 'ledcab') { m.userData.mat0 = m.material; return; }
+    if (p.cat !== 'eq') return; const it = lib.equip[p.key.split('|')[1]]; if (!it || !['mh', 'par', 'blinder', 'bar'].includes(it.shape)) return;
+    const g = it.shape, i = count[g] = (count[g] || 0) + 1;
+    emitters(it).forEach((em, k) => {
+      const beam = new THREE.Mesh(BEAM_GEO, beamMat()), spot = new THREE.Mesh(SPOT_GEO, beamMat(SPOT_FS, `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`));
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+      glow.scale.setScalar(g === 'mh' ? 0.45 : 0.3); SHOW.grp.add(beam, spot, glow);
+      SHOW.fx.push({ mesh: m, g, i: i - 1, k, em, beam, spot, glow });
+    });
+  });
+  SHOW.count = count;
+  const leds = partObjs.filter(m => m.userData.part.cat === 'ledcab');
+  if (leds.length) {
+    LED_MAT = LED_MAT || new THREE.ShaderMaterial({ uniforms: { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uT: { value: 0 }, uI: { value: 1 } }, vertexShader: `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, fragmentShader: LED_FS });
+    leds.forEach(m => { m.material = LED_MAT; });
+  }
+  scene.background = new THREE.Color(0x020305); LIGHTS.hemi.intensity = 0.22; LIGHTS.dl.intensity = 0.12;
+  $('#shFix').textContent = Object.keys(count).length ? Object.entries(count).map(([g, n]) => `${{ mh: 'moving', par: 'par', blinder: 'blinder', bar: 'bar' }[g]} ${n}`).join(' · ') : 'Chưa có đèn trên khung';
+}
+function cueAt(t) {
+  const C = SHOW.prog.cues; let a = 0;
+  for (let i = 0; i < C.length; i++) { const d = Math.max(0.5, +C[i].dur || 4); if (t < a + d || i === C.length - 1) return { c: C[i], i, lt: t - a, d }; a += d; }
+  return { c: C[0], i: 0, lt: t, d: 4 };
+}
+const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
+const _c = new THREE.Color(), _v = new THREE.Vector3(), _sq = new THREE.Quaternion(), _o = new THREE.Vector3();
+function fxColor(c, i, n, lt, out) {
+  const C = (c.colors && c.colors.length ? c.colors : ['#ffffff']), sp = +c.speed || 0.3;
+  if (c.colorMode === 'alt') return out.set(C[i % C.length]);
+  if (c.colorMode === 'cycle') return out.set(C[Math.floor(lt * sp * 2) % C.length]);
+  if (c.colorMode === 'rainbow') return out.setHSL((i / Math.max(1, n) + lt * sp * 0.2) % 1, 1, 0.55);
+  return out.set(C[0]);
+}
+function fxDim(c, i, n, lt, g) {
+  const sp = +c.speed || 0.3, TAU = Math.PI * 2;
+  if (g === 'blinder') { const b = c.blinder || 'off'; if (b === 'strobe') return Math.floor(lt * 10) % 2 ? 1 : 0; if (b === 'hit') { const per = 1 / Math.max(0.25, sp * 2); return Math.exp(-((lt % per) * 6)); } return 0; }
+  const d = c.dimmer || 'on';
+  if (d === 'pulse') return 0.55 + 0.45 * Math.sin(TAU * sp * lt + i * 0.6);
+  if (d === 'chase') return Math.floor(lt * sp * 6) % Math.max(1, n) === i ? 1 : 0.1;
+  if (d === 'strobe') return Math.floor(lt * 12) % 2 ? 1 : 0.05;
+  if (d === 'random') return hash(Math.floor(lt * sp * 5), i) > 0.45 ? 1 : 0.05;
+  return 1;
+}
+function fxMove(c, i, n, lt) {
+  const sp = +c.speed || 0.3, TAU = Math.PI * 2, u = n > 1 ? i / (n - 1) - 0.5 : 0;
+  switch (c.move) {
+    case 'sweep': return [0.9 * Math.sin(TAU * sp * lt), 0.6];
+    case 'fan': return [u * 1.7 * (0.55 + 0.45 * Math.sin(TAU * sp * lt)), 0.7];
+    case 'circle': return [TAU * sp * lt + i * 0.4, 0.42];
+    case 'ballyhoo': return [1.2 * Math.sin(TAU * sp * lt * 0.7 + i * 1.3), 0.5 + 0.35 * Math.sin(TAU * sp * lt * 1.1 + i * 0.7)];
+    case 'wave': return [0, 0.15 + 0.55 * (0.5 + 0.5 * Math.sin(TAU * sp * lt - i * 0.55))];
+    default: return [0, 0.25];
+  }
+}
+function showTick() {
+  const now = performance.now(), dt = Math.min(0.1, (now - SHOW.last) / 1000); SHOW.last = now;
+  const T = showTotal();
+  if (SHOW.playing) { SHOW.t += dt; if (SHOW.t >= T) { if (SHOW.rec) { SHOW.t = T; recStop(); } else if ($('#shLoop').checked) SHOW.t %= T; else { SHOW.t = T; setPlay(false); } } }
+  const { c, i: ci, lt, d } = cueAt(SHOW.t), fade = Math.min(1, lt / 0.35, (d - lt) / 0.2 + (ci === SHOW.prog.cues.length - 1 ? 1 : 0)), G = c.groups || ['mh', 'par', 'bar'];
+  const V = state.venue, sg = V.stage, focus = new THREE.Vector3(sg ? sg.x : V.W / 2, sg ? sg.h : 0, sg ? sg.z : V.D / 2);
+  SHOW.fx.forEach(f => {
+    const n = SHOW.count[f.g] || 1, on = G.includes(f.g) || (f.g === 'blinder' && c.blinder && c.blinder !== 'off');
+    let I = on ? fxDim(c, f.i, n, lt, f.g) * Math.max(0, fade) : 0;
+    fxColor(c, f.g === 'bar' ? f.i * 3 + f.k : f.i, f.g === 'bar' ? n * 3 : n, lt, _c);
+    if (f.g === 'blinder') _c.set('#ffd9a0');
+    f.mesh.getWorldQuaternion(_sq); f.mesh.localToWorld(_o.copy(f.em.o));
+    const dir = _v.copy(f.em.d);
+    if (f.em.mover) {
+      if (c.move === 'focus') dir.copy(focus).sub(_o).normalize();
+      else { const [pan, tilt] = fxMove(c, f.i, n, lt); dir.set(Math.sin(tilt) * Math.sin(pan), -Math.cos(tilt), Math.sin(tilt) * Math.cos(pan)).applyQuaternion(_sq); }
+    } else { if (f.em.tilter && ['wave', 'sweep'].includes(c.move)) { const [, tl] = fxMove({ ...c, move: 'wave' }, f.i, n, lt); dir.set(0, -Math.cos(tl + 0.4), Math.sin(tl + 0.4)); } dir.applyQuaternion(_sq); }
+    const ang = (f.em.mover && c.beam ? clamp(+c.beam, 2, 40) : f.em.ang) * Math.PI / 180;
+    let L = f.em.short ? 2.2 : 14, hit = null;
+    if (dir.y < -0.05) {
+      const tF = _o.y / -dir.y, P = _o.clone().addScaledVector(dir, tF);
+      if (sg && sg.h > 0 && Math.abs(P.x - sg.x) < sg.w / 2 + 2 && Math.abs(P.z - sg.z) < sg.d / 2 + 2) { const tS = (_o.y - sg.h) / -dir.y, PS = _o.clone().addScaledVector(dir, tS); if (Math.abs(PS.x - sg.x) <= sg.w / 2 && Math.abs(PS.z - sg.z) <= sg.d / 2) { hit = PS; L = tS; } }
+      if (!hit) { hit = P; L = tF; }
+    }
+    if (f.em.short) { L = Math.min(L, 2.2); hit = null; }
+    const rad = Math.tan(ang / 2) * L;
+    f.beam.position.copy(_o); f.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir); f.beam.scale.set(rad, L, rad);
+    f.beam.material.uniforms.uC.value.copy(_c); f.beam.material.uniforms.uI.value = I * SHOW.haze * (f.em.mover ? 0.32 : f.em.short ? 0.18 : 0.14) * (ang < 0.12 ? 1.6 : 1);
+    f.spot.visible = !!hit && SHOW.spots;
+    if (hit) { f.spot.position.copy(hit); f.spot.position.y += 0.012; const r = rad / Math.max(0.35, -dir.y); f.spot.scale.set(r, 1, r); f.spot.material.uniforms.uC.value.copy(_c); f.spot.material.uniforms.uI.value = I * 0.55; }
+    f.glow.position.copy(_o); f.glow.material.color.copy(_c).multiplyScalar(I); f.glow.visible = I > 0.02;
+  });
+  if (LED_MAT) { const C = c.colors?.length ? c.colors : ['#ffffff']; LED_MAT.uniforms.uA.value.set(C[0]); LED_MAT.uniforms.uB.value.set(C[1 % C.length]).multiplyScalar(0.35); LED_MAT.uniforms.uT.value = SHOW.t; LED_MAT.uniforms.uI.value = 0.9; }
+  if (SHOW.playing || SHOW.dirty) { SHOW.dirty = false; $('#shTime').value = SHOW.t; $('#shClock').textContent = `${mmss(SHOW.t)} / ${mmss(T)}`; if (SHOW.ci !== ci) { SHOW.ci = ci; $('#shCues').querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-current', String(k === ci))); } }
+}
+const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+function renderShowUI() {
+  $('#shTitle').textContent = SHOW.prog.title || '';
+  $('#shCues').innerHTML = SHOW.prog.cues.map((c, k) => `<button data-cue="${k}" aria-current="false" title="${esc(`${c.move || 'static'} · ${c.dimmer || 'on'} · ${fmt(+c.dur || 4, 1)} s`)}"><i style="background:${esc((c.colors || ['#fff'])[0])}"></i>${esc(c.name || 'Cue ' + (k + 1))}</button>`).join('');
+  $('#shTime').max = showTotal(); SHOW.ci = -1; SHOW.dirty = true;
+}
+function setPlay(on) { SHOW.playing = on; $('#shPlay').textContent = on ? '❚❚' : '▶'; $('#shPlay').setAttribute('aria-label', on ? 'Pause' : 'Play'); }
+function setShow(on) {
+  if (!renderer) { toast('Cần WebGL để chạy Show'); return; }
+  SHOW.on = on; $('#showPanel').hidden = !on; $('#btnShow').setAttribute('aria-pressed', String(on));
+  if (on) {
+    if (ui.explode) setExplode(false); if (spTarget) setSplit(false); if (measure.on) $('#btnMeasure').click();
+    $('#shPreset').innerHTML = Object.entries(SHOW_PRESETS).map(([k, v]) => `<option value="${k}">${esc(v.title)}</option>`).join('') + (SHOW.ai ? `<option value="ai" selected>${esc(SHOW.ai.title)}</option>` : '');
+    showBuild(); renderShowUI(); SHOW.last = performance.now(); frameHook = showTick; setPlay(true);
+    initShowAI();
+  } else {
+    if (SHOW.rec) recStop(true);
+    frameHook = null; setPlay(false);
+    if (SHOW.grp) { SHOW.grp.traverse(o => { if (o.material && o.material !== LED_MAT) o.material.dispose(); }); scene.remove(SHOW.grp); SHOW.grp = null; }
+    partObjs.forEach(m => { if (m.userData.mat0) { m.material = m.userData.mat0; delete m.userData.mat0; } });
+    LIGHTS.hemi.intensity = 1.7; LIGHTS.dl.intensity = 1.5; scene.background = col('--bg');
+  }
+}
+$('#btnShow').addEventListener('click', () => setShow(!SHOW.on));
+$('#shClose').addEventListener('click', () => setShow(false));
+$('#shPlay').addEventListener('click', () => { if (SHOW.t >= showTotal() - 0.01) SHOW.t = 0; setPlay(!SHOW.playing); });
+$('#shTime').addEventListener('input', e => { SHOW.t = +e.target.value; SHOW.dirty = true; });
+$('#shHaze').addEventListener('input', e => { SHOW.haze = +e.target.value; });
+$('#shSpots').addEventListener('change', e => { SHOW.spots = e.target.checked; });
+$('#shCues').addEventListener('click', e => { const b = e.target.closest('[data-cue]'); if (!b) return; let a = 0; for (let k = 0; k < +b.dataset.cue; k++) a += Math.max(0.5, +SHOW.prog.cues[k].dur || 4); SHOW.t = a + 0.001; SHOW.dirty = true; });
+$('#shLoad').addEventListener('click', () => { const k = $('#shPreset').value; SHOW.prog = k === 'ai' && SHOW.ai ? SHOW.ai : SHOW_PRESETS[k]; SHOW.t = 0; renderShowUI(); setPlay(true); });
+// AI soạn kịch bản: gửi danh sách đèn đang có + mô tả của người dùng, nhận về JSON cue
+const SHOW_MOVES = ['static', 'sweep', 'fan', 'circle', 'ballyhoo', 'wave', 'focus'], SHOW_DIMS = ['on', 'pulse', 'chase', 'strobe', 'random'], SHOW_CM = ['solid', 'alt', 'cycle', 'rainbow'];
+function cleanProg(o) {
+  const hex = v => /^#[0-9a-f]{6}$/i.test(String(v)) ? String(v) : null;
+  const cues = (Array.isArray(o?.cues) ? o.cues : []).slice(0, 16).map((c, k) => ({
+    name: String(c.name || `Cue ${k + 1}`).slice(0, 24), dur: clamp(+c.dur || 4, 1, 30),
+    colors: (Array.isArray(c.colors) ? c.colors.map(hex).filter(Boolean) : []).slice(0, 4).concat(Array.isArray(c.colors) && c.colors.some(hex) ? [] : ['#ffffff']),
+    colorMode: SHOW_CM.includes(c.colorMode) ? c.colorMode : 'solid', move: SHOW_MOVES.includes(c.move) ? c.move : 'static', dimmer: SHOW_DIMS.includes(c.dimmer) ? c.dimmer : 'on',
+    speed: clamp(+c.speed || 0.3, 0.03, 3), beam: c.beam ? clamp(+c.beam, 2, 40) : undefined, blinder: ['off', 'hit', 'strobe'].includes(c.blinder) ? c.blinder : 'off',
+    groups: (Array.isArray(c.groups) ? c.groups.filter(g => ['mh', 'par', 'bar', 'blinder'].includes(g)) : []).concat(Array.isArray(c.groups) && c.groups.length ? [] : ['mh', 'par', 'bar'])
+  }));
+  return cues.length ? { title: String(o.title || 'AI show').slice(0, 40) + ' (AI)', cues } : null;
+}
+let sampleNS, shCtl = null;
+async function initShowAI() {
+  if (sampleNS === undefined) { try { sampleNS = window.claude?.use ? await window.claude.use('sample') : null; } catch (e) { sampleNS = null; } }
+  $('#shAI').hidden = !sampleNS;
+  if (!sampleNS) $('#shMsg').textContent = 'AI soạn cue chỉ chạy khi mở link trong claude.ai. Kịch bản mẫu vẫn chạy.';
+}
+$('#shGen').addEventListener('click', async () => {
+  const want = $('#shPrompt').value.trim(); if (!want) { $('#shPrompt').focus(); return; }
+  const inv = Object.entries(SHOW.count || {}).map(([g, n]) => `${g}: ${n}`).join(', ') || 'none';
+  const prompt = `You program stage lighting for a live-event preview. Write a cue list for this description (Vietnamese is fine): "${want.slice(0, 600)}".
+Rig: ${inv} (mh = moving heads, par = LED pars, bar = pixel/strobe bars, blinder = audience blinders). Stage is in front of the truss.
+Reply with only JSON: {"title": string, "cues": [{"name": short Vietnamese name, "dur": seconds 2-15, "colors": ["#rrggbb", ...1-4], "colorMode": "solid|alt|cycle|rainbow", "move": "static|sweep|fan|circle|ballyhoo|wave|focus", "dimmer": "on|pulse|chase|strobe|random", "speed": cycles per second 0.05-2, "beam": degrees 3-30 for moving heads, "blinder": "off|hit|strobe", "groups": ["mh","par","bar","blinder"]}]}.
+4-12 cues, total 20-60 seconds unless the description says otherwise. Build energy with the music arc; use strobe and blinder sparingly.`;
+  shCtl = new AbortController(); $('#shGen').disabled = true; $('#shStop').hidden = false; $('#shMsg').textContent = 'Thinking…';
+  try {
+    const o = await sampleNS.json(prompt, { signal: shCtl.signal, cache: false, onText: () => { $('#shMsg').textContent = 'Đang soạn cue…'; } });
+    const pr = cleanProg(o); if (!pr) throw { code: 'invalid_json' };
+    SHOW.ai = pr; SHOW.prog = pr; SHOW.t = 0;
+    if (!$('#shPreset').querySelector('[value="ai"]')) $('#shPreset').insertAdjacentHTML('beforeend', '<option value="ai"></option>');
+    const op = $('#shPreset').querySelector('[value="ai"]'); op.textContent = pr.title; $('#shPreset').value = 'ai';
+    renderShowUI(); setPlay(true); $('#shMsg').textContent = `AI soạn ${pr.cues.length} cue · ${fmt(showTotal(), 0)} s. Bấm từng cue để xem.`;
+  } catch (e) {
+    const M = { cancelled: '', not_granted: 'Chưa cho phép trang dùng Claude.', sampling_disabled: 'Tài khoản này chưa bật dùng Claude trong artifact.', rate_limited: 'Gọi AI nhiều quá, chờ chút rồi thử lại.', invalid_json: 'AI trả về không đọc được, bấm Generate lần nữa.', refused: 'AI từ chối mô tả này, đổi cách mô tả.' };
+    $('#shMsg').textContent = M[e?.code] ?? 'AI lỗi tạm thời, thử lại.';
+    if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled'].includes(e?.code)) $('#shAI').hidden = true;
+  } finally { $('#shGen').disabled = false; $('#shStop').hidden = true; shCtl = null; }
+});
+$('#shStop').addEventListener('click', () => shCtl?.abort());
+$('#shPrompt').addEventListener('keydown', e => { if (e.key === 'Enter') $('#shGen').click(); });
+// Xuất: ảnh PNG khung hình hiện tại · clip quay lại cả show từ đầu (mp4 nếu trình duyệt hỗ trợ, không thì webm)
+$('#shSnap').addEventListener('click', () => {
+  renderer.render(scene, camera);
+  renderer.domElement.toBlob(b => { if (b) saveFile(`${fileBase()}_Show_${mmss(SHOW.t).replace(':', 'm')}s.png`, b); }, 'image/png');
+});
+function recStop(cancel) {
+  const R = SHOW.rec; if (!R) return; SHOW.rec = null; R.cancel = !!cancel;
+  try { R.mr.stop(); } catch (e) {} $('#shRec').classList.remove('on'); $('#shRec').textContent = '● Record clip'; clearInterval(R.tm); $('#shRecInfo').textContent = cancel ? '' : 'Đang đóng gói clip…';
+}
+$('#shRec').addEventListener('click', () => {
+  if (SHOW.rec) { recStop(); return; }
+  const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'], mime = window.MediaRecorder && types.find(t => MediaRecorder.isTypeSupported(t));
+  if (!mime || !renderer.domElement.captureStream) { toast('Trình duyệt này không quay được clip. Dùng Chrome / Edge / Safari bản mới.'); return; }
+  const mr = new MediaRecorder(renderer.domElement.captureStream(30), { mimeType: mime, videoBitsPerSecond: 10e6 }), chunks = [], ext = mime.includes('mp4') ? 'mp4' : 'webm';
+  const R = SHOW.rec = { mr, t0: performance.now() };
+  mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  mr.onstop = async () => { if (R.cancel) return; const b = new Blob(chunks, { type: mime }); $('#shRecInfo').textContent = `${fmt(b.size / 1048576, 1)} MB`; await saveFile(`${fileBase()}_Show.${ext}`, b); };
+  SHOW.t = 0; SHOW.dirty = true; setPlay(true); mr.start(250);
+  $('#shRec').classList.add('on'); $('#shRec').textContent = '■ Stop';
+  R.tm = setInterval(() => { $('#shRecInfo').textContent = `REC ${mmss((performance.now() - R.t0) / 1000)} / ${mmss(showTotal())}`; }, 250);
+});
 /* ---------- Xuất SketchUp (COLLADA .dae, mỗi loại item là một component) ---------- */
 function buildDAE() {
   const V = state.venue, keys = new Map(), nodesXml = [];
