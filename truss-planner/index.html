@@ -118,6 +118,11 @@ kbd { font-family: var(--f-mono); font-size: 11px; color: var(--muted); border: 
 .grip { position: sticky; top: -10px; z-index: 1; background: var(--panel); text-align: center; color: var(--muted); cursor: grab; user-select: none; touch-action: none; font-size: 11px; letter-spacing: 2px; line-height: 1; padding: 4px 0 3px; margin: -10px 0 -6px; border-radius: var(--r) var(--r) 0 0; }
 .grip:hover { color: var(--accent); }
 .tools.dragging { opacity: .55; }
+.tools .tbrow { grid-template-columns: 1fr auto; }
+.tools .tbrow .btn.tgall:last-child { padding: 3px 7px; }
+.tbshow { flex: none; }
+:root[data-tbhide] .tools { display: none; }
+:root[data-tbhide] { --dwL: 0px !important; --dwR: 0px !important; --tbh: 0px !important; }
 .tools .btn.tgall { font-size: 11px; padding: 3px 6px; color: var(--muted); text-align: center; border-style: dashed; }
 .tools .btn.tgall:hover { color: var(--ink); }
 @media (max-width: 900px) { .tools .btn.tgall { display: none; } }
@@ -329,13 +334,14 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
   <main class="viewport" id="vp"></main>
 
   <header class="top">
+    <button class="btn sm tbshow" id="tbShow" hidden title="Hiện thanh công cụ (phím T)">☰ Tools</button>
     <div class="brand">Truss Rigging Planner<small>bàn dựng khung</small></div>
     <div class="spacer"></div>
   </header>
 
   <aside class="tools" id="tools" aria-label="Công cụ">
     <div class="grip" id="tbGrip" title="Kéo để dời thanh công cụ (trái / trên / phải / dưới) · nhấp đúp: gộp / mở tất cả nhóm" aria-hidden="true">⠿ ⠿</div>
-    <button class="btn tgall" id="tgAll" title="Gộp / mở tất cả nhóm công cụ">⊟ Collapse all</button>
+    <div class="g2b tbrow"><button class="btn tgall" id="tgAll" title="Gộp / mở tất cả nhóm công cụ">⊟ Collapse all</button><button class="btn tgall" id="tbHide" title="Ẩn thanh công cụ (phím T)" aria-label="Ẩn thanh công cụ">✕</button></div>
     <div data-g="project" class="tg"><span class="lbl" role="button" tabindex="0" title="Bấm để gộp / tách nhóm">Project</span>
       <button class="btn" id="btnExport" data-k="save" title="Lưu / nạp file dự án .json">Save / Load</button>
       <button class="btn" id="btnPdf" data-k="pdf" title="Xuất PDF góc nhìn đang xem">Export PDF</button>
@@ -2279,7 +2285,7 @@ const KEYDEF = [
   ['Edit', [['undo', 'Undo', ['Ctrl+Z']], ['redo', 'Redo', ['Ctrl+Y', 'Ctrl+Shift+Z']], ['dup', 'Duplicate frame đang chọn', ['Ctrl+D']], ['lock', 'Lock / Unlock frame', ['L']], ['item', 'Edit item (dưới chuột)', ['E']], ['note', 'Add note (dưới chuột)', ['N']]]],
   ['View', [['v_persp', '3D', ['1']], ['v_top', 'Plan', ['2']], ['v_front', 'Front', ['3']], ['v_side', 'Side', ['4']], ['fit', 'Fit all', ['F']], ['reset', 'Reset view', ['H']], ['center', 'Set pivot (dưới chuột)', ['C']], ['rotate', 'Drag: Rotate', ['R']], ['pan', 'Drag: Pan', ['P']], ['zoom', 'Drag: Zoom', ['Z']]]],
   ['Mode & tools', [['implode', 'Implode', ['I']], ['explode', 'Explode', ['X']], ['split', 'Split', ['S']], ['dim', 'Dim (đo)', ['M']], ['layers', 'Layers', ['V']], ['views', 'Views', ['Shift+V']], ['notes', 'Notes', ['Shift+N']]]],
-  ['Panels', [['lpanel', 'Ẩn / hiện ngăn Setup', ['[']], ['rpanel', 'Ẩn / hiện ngăn kết quả', [']']], ['options', 'Options', ['Ctrl+,']], ['wheel', 'Steering wheel (tại chuột)', ['W']], ['show', 'Show (mô phỏng đèn)', ['Shift+P']], ['keys', 'Bảng phím tắt', ['?']]]]
+  ['Panels', [['lpanel', 'Ẩn / hiện ngăn Setup', ['[']], ['rpanel', 'Ẩn / hiện ngăn kết quả', [']']], ['options', 'Options', ['Ctrl+,']], ['wheel', 'Steering wheel (tại chuột)', ['W']], ['toolbar', 'Ẩn / hiện thanh công cụ', ['T']], ['show', 'Show (mô phỏng đèn)', ['Shift+P']], ['keys', 'Bảng phím tắt', ['?']]]]
 ];
 const KEYACT = Object.fromEntries(KEYDEF.flatMap(([, rows]) => rows.map(([id, t, d]) => [id, { t, d }])));
 const keysOf = id => PREF.keys[id] || KEYACT[id]?.d || [];
@@ -2306,6 +2312,7 @@ function runKey(id) {
   const P = lastPtr;
   if (NAV_MODES[id] || ['center', 'fit', 'reset', 'item', 'note'].includes(id)) { closeNavMenu(); navAction(id, P[0], P[1]); return; }
   if (id === 'wheel') { openWheel(P[0], P[1]); return; }
+  if (id === 'toolbar') { setTbHidden(!PREF.tbHide); return; }
   if (id.startsWith('v_')) { $(`#vbar [data-view="${id.slice(2)}"]`)?.click(); return; }
   const click = { pdf: '#btnPdf', skp: '#btnSkp', implode: '#btnImplode', explode: '#btnExplode', split: '#btnSplit', dim: '#btnMeasure', layers: '#btnVis', views: '#btnViews', notes: '#btnNotes', options: '#btnOpt', keys: '#btnKeys', show: '#btnShow' }[id];
   if (click) { $(click).click(); return; }
@@ -2558,6 +2565,11 @@ document.querySelectorAll('#tools .tg[data-g] > .lbl').forEach(l => {
   const tog = () => { const g = l.parentElement.dataset.g; PREF.tgc[g] = !PREF.tgc[g]; savePref(); syncGroups(); };
   l.addEventListener('click', tog); l.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(); } });
 });
+// Ẩn / hiện cả thanh công cụ (nhớ theo máy)
+function setTbHidden(h) { PREF.tbHide = !!h; savePref(); if (h) document.documentElement.dataset.tbhide = '1'; else delete document.documentElement.dataset.tbhide; $('#tbShow').hidden = !h; closeDockPops(); if (popOpen) openPop(popOpen); }
+$('#tbHide').addEventListener('click', () => setTbHidden(true));
+$('#tbShow').addEventListener('click', () => setTbHidden(false));
+setTbHidden(!!PREF.tbHide);
 function toggleAllGroups() { const gs = [...document.querySelectorAll('#tools .tg[data-g]')].map(t => t.dataset.g), all = gs.every(g => PREF.tgc[g]); gs.forEach(g => { PREF.tgc[g] = !all; }); savePref(); syncGroups(); }
 $('#tbGrip').addEventListener('dblclick', toggleAllGroups);
 $('#tgAll').addEventListener('click', toggleAllGroups);
