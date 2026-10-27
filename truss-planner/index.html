@@ -136,6 +136,9 @@ div[data-cg].cgc::before, h3[data-cg].cgc::before, tr[data-cg].cgc > td:first-ch
 [data-cg]:hover { color: var(--accent); }
 .cgw { display: flex; flex-direction: column; gap: 4px; }
 table.brk td { padding: 3px 5px; font-size: 11.5px; }
+.grpctl { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; font-family: var(--f-body); font-weight: 400; }
+.grpctl select, .grpctl input[type=number] { font-size: 11.5px; padding: 2px 4px; border: 1px solid var(--line); background: var(--panel-2); border-radius: 4px; }
+.grpctl input[type=color] { width: 28px; height: 22px; padding: 0; border: 1px solid var(--line); background: none; border-radius: 4px; }
 .keys td { vertical-align: middle; }
 tr.clash td { background: var(--crit-bg); }
 tr.clash input { border-color: var(--crit) !important; }
@@ -1676,7 +1679,11 @@ const paintGrp = p => ['truss', 'cube', 'top'].includes(p.cat) ? 'all' : ['eq', 
 const paintKey = p => p.cat === 'truss' ? splitKeyOf(p) : p.pid;
 // Đang tô màu theo tải thì màu tải luôn thắng màu tự chọn (truss, đầu tháp, pa lăng quá tải)
 const loadColored = p => (VIS.util && (p.cat === 'truss' || p.cat === 'top')) || (p.cat === 'hoist' && Number.isFinite(p.util) && p.util > 1);
-function paintOf(st, p) { const pt = st.paint; if (!pt || loadColored(p) || p.clash) return null; const h = pt.m?.[paintKey(p)] || pt[paintGrp(p)]; return h ? new THREE.Color(h) : null; }
+function paintOf(st, p) {
+  if (loadColored(p) || p.clash) return null;
+  // màu riêng của dòng thiết bị (đổi màu cả cụm) thắng màu chung
+  const e = Number.isInteger(p.ei) && ['eq', 'ledcab', 'arm'].includes(p.cat) ? st.eq[p.ei] : null; if (e?.color) return new THREE.Color(e.color);
+  const pt = st.paint; if (!pt) return null; const h = pt.m?.[paintKey(p)] || pt[paintGrp(p)]; return h ? new THREE.Color(h) : null; }
 const CAT_VIS = { eq: 'eq', ledcab: 'eq', arm: 'eq', hoist: 'rig', base: 'outr', outr: 'outr' };
 
 /* ---------- 3D ---------- */
@@ -3208,8 +3215,16 @@ function tbHTML() {
       return [...groups.entries()].map(([k, idx]) => {
         const [lk, bi] = k.split('|'), it = lib.equip[lk] || { name: '?', kind: 'point', kg: 0 };
         const q = idx.reduce((a, ei) => a + qtyOf(st.eq[ei], it), 0), kg = idx.reduce((a, ei) => a + kgOf(st.eq[ei], it), 0);
-        const ck = `E:${st.id}:${k}`, ncl = idx.filter(ei => g.lay?.clash.has(ei)).length;
-        return `<tr class="gh" data-cg="${esc(ck)}"><td colspan="${g.beams.length > 1 ? 8 : 7}">${esc(it.name)}${g.beams.length > 1 ? ` · ${g.beams[+bi]?.label || ''}` : ''} <span class="hint">— ${fmt(q, it.kind === 'line' ? 1 : 0)}${it.kind === 'area' ? ' tấm' : it.kind === 'line' ? ' m' : ' cái'} · ${fmt(kg)} kg</span>${ncl ? ` <span class="pill crit">${ncl} đè</span>` : ''}</td><td><button class="btn sm danger" data-act="eq-delgrp" data-lib="${esc(lk)}" data-beam="${bi}">Xoá cụm</button></td></tr>` + idx.map(ei => eqRow(st.eq[ei], ei).replace('<tr', `<tr data-cgb="${esc(ck)}"`)).join('');
+        const ck = `E:${st.id}:${k}`, ncl = idx.filter(ei => g.lay?.clash.has(ei)).length, e0 = st.eq[idx[0]], rails = g.beams[+bi] ? railsOf(g, g.beams[+bi]) : [];
+        const same = f => idx.every(ei => (st.eq[ei][f] ?? null) === (e0[f] ?? null)), mov = it.shape === 'mh' || it.shape === 'wash', gk = esc(k);
+        // điều khiển cả cụm: ray, mặt, cách gắn, dời cả cụm (khi tắt tự cách đều), màu
+        const ctl = it.kind === 'point' ? `<div class="grpctl">
+          <select data-grp="${gk}" data-f="rail" aria-label="Ray cả cụm"><option value="" ${same('rail') ? '' : 'selected'} disabled>Ray…</option>${rails.map(r => `<option value="${r.id}" ${same('rail') && railOf(rails, e0.rail).id === r.id ? 'selected' : ''}>${r.name}</option>`).join('')}</select>
+          ${g.beams.length > 1 ? `<select data-grp="${gk}" data-f="beam" aria-label="Mặt cả cụm">${g.beams.map((b2, b3) => `<option value="${b3}" ${b3 == bi ? 'selected' : ''}>${b2.label}</option>`).join('')}</select>` : ''}
+          ${!mov ? `<select data-grp="${gk}" data-f="mount" aria-label="Cách gắn cả cụm (ray trên)"><option value="up" ${e0.mount !== 'down' ? 'selected' : ''}>Dựng thẳng</option><option value="down" ${e0.mount === 'down' ? 'selected' : ''}>Cụp xuống</option></select>` : ''}
+          ${symOn(st, +bi) ? '' : `<input type="number" step="0.05" placeholder="Dời Δ m" data-grp="${gk}" data-f="shift" aria-label="Dời cả cụm (m)" style="width:76px">`}
+          <input type="color" value="${esc(same('color') && e0.color ? e0.color : '#3b434a')}" data-grp="${gk}" data-f="color" aria-label="Màu cả cụm" title="Màu cả cụm"><button class="btn sm" data-act="grp-color0" data-grp="${gk}" title="Bỏ màu riêng">↺</button></div>` : '';
+        return `<tr class="gh" data-cg="${esc(ck)}"><td colspan="${g.beams.length > 1 ? 8 : 7}">${esc(it.name)}${g.beams.length > 1 ? ` · ${g.beams[+bi]?.label || ''}` : ''} <span class="hint">— ${fmt(q, it.kind === 'line' ? 1 : 0)}${it.kind === 'area' ? ' tấm' : it.kind === 'line' ? ' m' : ' cái'} · ${fmt(kg)} kg</span>${ncl ? ` <span class="pill crit">${ncl} đè</span>` : ''}${ctl}</td><td><button class="btn sm danger" data-act="eq-delgrp" data-lib="${esc(lk)}" data-beam="${bi}">Xoá cụm</button></td></tr>` + idx.map(ei => eqRow(st.eq[ei], ei).replace('<tr', `<tr data-cgb="${esc(ck)}"`)).join('');
       }).join('');
     })() || `<tr><td colspan="9" class="hint">Chưa treo thiết bị nào.</td></tr>`}</tbody></table></div>
   <span class="lbl">Tổng theo loại · cách treo · cùm</span>
@@ -3363,6 +3378,16 @@ left.addEventListener('change', async e => {
   }
   if (false && el.dataset.side !== undefined) { const st = state.structs[+el.dataset.si]; const arr = (st.riserSides || [true, true, false, false]).slice(); arr[+el.dataset.side] = el.checked; st.riserSides = arr; schedule(true); return; }
   if (el.id === 'libSys') { ui.libSys = el.value; renderLeft(); return; }
+  if (el.dataset.grp !== undefined && el.dataset.f) {
+    const st = state.structs.find(s => s.id === state.sel.sid); if (!st) return;
+    const [lk, bi] = el.dataset.grp.split('|'), M = st.eq.filter(e => e.lib === lk && String(e.beam || 0) === bi), f = el.dataset.f;
+    if (f === 'shift') { const d = parseFloat(String(el.value).replace(',', '.')); if (Number.isFinite(d)) M.forEach(e => { e.x = Math.round((e.x + d) * 100) / 100; }); }
+    else if (f === 'color') M.forEach(e => { e.color = el.value; });
+    else if (f === 'mount') M.forEach(e => { e.mount = el.value; });
+    else M.forEach(e => { e[f] = +el.value; });
+    if (f === 'beam') state.sel.bi = +el.value;
+    schedule(true); return;
+  }
   if (el.dataset.sym !== undefined) { const st = state.structs.find(s => s.id === state.sel.sid); if (st) { st.symOff = { ...(st.symOff || {}), [el.dataset.sym]: !el.checked }; schedule(true); } return; }
   if (el.id === 'alGap') { const v = parseFloat(el.value); if (Number.isFinite(v) && v >= 0) { state.lib.eqGap = v / 100; schedule(true); } return; }
   if (el.id === 'impFile' && el.files.length) { const res = await importFiles([...el.files]); el.value = ''; schedule(true); showImportResults(res); return; }
@@ -3428,6 +3453,7 @@ left.addEventListener('click', e => {
     toastUndo(`${mode === 'fix' ? 'Fix overlaps' : mode === 'even' ? 'Spread even' : 'Pack center'}: dời ${r.moved} vị trí${r.fail ? ` · ${r.fail} vị trí không đủ chỗ` : ''}`, () => { const s2 = state.structs.find(s => s.id === st.id); if (s2) { s2.eq = before; schedule(true); } });
     return;
   }
+  if (act === 'grp-color0') { const st = state.structs.find(s => s.id === state.sel.sid); if (!st) return; const [lk, bi] = b.dataset.grp.split('|'); st.eq.forEach(e => { if (e.lib === lk && String(e.beam || 0) === bi) delete e.color; }); schedule(true); return; }
   if (act === 'eq-delgrp') {
     const st = state.structs.find(s => s.id === state.sel.sid); if (!st) return;
     const lk = b.dataset.lib, bi = b.dataset.beam, before = clone(st.eq);
