@@ -548,6 +548,8 @@ const DEF_LIB = {
   duckH: 0.15,   // mỏ vịt cao 10–20 cm
   kDuck: 8,      // kg mỏ vịt, ước tính
   hoistDrop: 0.7, // chiều dài pa lăng + móc + sling thòng dưới mỏ vịt (m), giả định
+  // tay cùm chìa (side arm): đèn treo ở ray trên kẹp vào ống trên, chìa ra ngoài rồi treo úp xuống
+  arm: { name: 'Tay cùm chìa treo đèn (side arm)', len: 0.5, kg: 0.83, wll: 40, src: 'tham khảo Showtec Arm Coupler 50 cm: 0,83 kg, tải tối đa 40 kg' },
   eqGap: 0.05,    // khe hở tối thiểu giữa 2 thiết bị dọc thanh (m)
   // Thư viện đèn / loa / LED mẫu. Kích thước [dọc thanh, sâu, cao] (m) và kg lấy theo 1 model tham khảo cùng loại (ghi ở src);
   // đèn thật của từng đơn vị khác nhau: chọn mẫu gần nhất rồi sửa kg (và kích thước nếu cần) ở tab Library
@@ -639,7 +641,7 @@ let state = loadState() || sampleProject();
 // bổ sung mục thư viện mới cho dự án đã lưu
 (function migrate() {
   state.notes = state.notes || []; state.views = state.views || [];
-  ['baseH', 'duckH', 'kDuck', 'hoistDrop', 'eqGap'].forEach(k => { if (state.lib[k] === undefined) state.lib[k] = DEF_LIB[k]; });
+  ['baseH', 'duckH', 'kDuck', 'hoistDrop', 'eqGap', 'arm'].forEach(k => { if (state.lib[k] === undefined) state.lib[k] = clone(DEF_LIB[k]); });
   const eq = state.lib.equip, HANG = { area: 'Thanh treo + cùm', line: 'Dây rút' };
   Object.entries(DEF_LIB.equip).forEach(([k, v]) => { if (!eq[k]) eq[k] = clone(v); });
   Object.entries(DEF_LIB.systems).forEach(([k, v]) => { if (!state.lib.systems[k]) state.lib.systems[k] = clone(v); });
@@ -859,8 +861,8 @@ const CLAMP_DROP = 0.06; // cùm + omega dưới ống
 function railsOf(g, bm) {
   const P = bm.P, two = bm.sys.shape !== 'lad', fl = g.st.kind === 'flown';
   const yb = bm.yc - P.s / 2 - P.r, yt = bm.yc + P.s / 2 + P.r, o = two ? P.sw / 2 : 0;
-  return two ? [{ id: 0, name: fl ? 'Dưới trước' : 'Dưới ngoài', off: o, y: yb }, { id: 1, name: fl ? 'Dưới sau' : 'Dưới trong', off: -o, y: yb }, { id: 2, name: 'Trên', off: 0, y: yt, top: true }]
-    : [{ id: 0, name: 'Dưới', off: 0, y: yb }, { id: 2, name: 'Trên', off: 0, y: yt, top: true }];
+  return two ? [{ id: 0, name: fl ? 'Dưới trước' : 'Dưới ngoài', off: o, y: yb }, { id: 1, name: fl ? 'Dưới sau' : 'Dưới trong', off: -o, y: yb }, { id: 2, name: fl ? 'Trên trước (tay cùm)' : 'Trên ngoài (tay cùm)', off: o, y: yt, top: true }, { id: 3, name: fl ? 'Trên sau (tay cùm)' : 'Trên trong (tay cùm)', off: -o, y: yt, top: true }]
+    : [{ id: 0, name: 'Dưới', off: 0, y: yb }, { id: 2, name: 'Trên (tay cùm)', off: 0, y: yt, top: true }];
 }
 const railOf = (rails, r) => rails.find(x => x.id === (r || 0)) || rails[0];
 function beamOut(g, bm) {
@@ -875,10 +877,13 @@ function eqInstOf(g, bm, e, it, x = e.x) {
     const yb = rails[0].y, ww = e.w || 1, hh = e.h || 1, half = bm.P.sw / 2 + 0.08;
     out.push({ k: 0, x: x + ww / 2, x0: x, x1: x + ww, p0: -half, p1: half, y0: yb - 0.1 - hh, y1: yb, rail: -1, area: true });
   } else if (it.kind === 'point') {
-    const rl = railOf(rails, e.rail), off = rl.off * sg, q = Math.max(1, e.qty || 1), pitch = w + gap;
+    const rl = railOf(rails, e.rail), q = Math.max(1, e.qty || 1), pitch = w + gap;
+    // ray trên: kẹp tay cùm vào ống trên, chìa ra (ngoài / trong) dài arm.len, đèn treo úp dưới đầu tay cùm
+    const A = rl.top ? LIB().arm || DEF_LIB.arm : null, ch = rl.off * sg, dir = rl.top ? (Math.sign(rl.off) || 1) * sg : 0;
+    const off = rl.top ? ch + dir * A.len : ch, my = rl.top ? rl.y + 0.04 : rl.y;
     for (let k = 0; k < q; k++) {
       const xc = x + (k - (q - 1) / 2) * pitch;
-      out.push({ k, x: xc, x0: xc - w / 2, x1: xc + w / 2, p0: off - d / 2, p1: off + d / 2, off, y0: rl.top ? rl.y : rl.y - CLAMP_DROP - h, y1: rl.top ? rl.y + CLAMP_DROP + h : rl.y, rail: rl.id, top: !!rl.top, my: rl.y, face: sg });
+      out.push({ k, x: xc, x0: xc - w / 2, x1: xc + w / 2, p0: off - d / 2, p1: off + d / 2, off, y0: my - CLAMP_DROP - h, y1: my, rail: rl.id, top: false, my, face: rl.top ? dir : sg, arm: rl.top ? { chord: ch, dir, len: A.len, y: rl.y } : null });
     }
   }
   return out;
@@ -914,6 +919,7 @@ function eqLayout(g) {
   });
   per.forEach((L, bi) => {
     const bm = g.beams[bi], K = keepouts(g, bm), nm = `${g.st.name} · ${bm.label}`;
+    L.forEach(I => { const it = lib.equip[I.lib], A = lib.arm; if (I.arm && A && it.kg > A.wll) { clash.add(I.ei); issues.push({ lv: 'crit', ei: I.ei, t: `${nm}: ${it.name} ${fmt(it.kg, 1)} kg nặng hơn tải cho phép của tay cùm (${fmt(A.wll)} kg). Treo ray dưới hoặc dùng tay cùm khoẻ hơn.` }); } });
     L.forEach(I => { const why = instBad(bm, K, lib.equip[I.lib], I); if (why) { I.bad = why; clash.add(I.ei); issues.push({ lv: 'warn', ei: I.ei, t: `${nm}: ${lib.equip[I.lib].name} ở x = ${fmt(I.x, 2)} m đè ${why}.` }); } });
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const A = L[i], B = L[j]; if (A.ei === B.ei && A.k === B.k) continue;
@@ -1123,7 +1129,7 @@ function beamLoads(g, bm, bi) {
     if ((e.beam || 0) !== bi) continue;
     const it = lib.equip[e.lib]; if (!it) continue;
     const qty = Math.max(0, e.qty || 1);
-    if (it.kind === 'point') eqInstOf(g, bm, e, it).forEach(I => pts.push({ x: clamp(I.x, 0, bm.L), kg: (it.kg + 0.6 * it.clamps) * df, src: 'eq' }));
+    if (it.kind === 'point') eqInstOf(g, bm, e, it).forEach(I => pts.push({ x: clamp(I.x, 0, bm.L), kg: (it.kg + 0.6 * it.clamps + (I.arm ? (lib.arm?.kg ?? 0.83) : 0)) * df, src: 'eq' }));
     else if (it.kind === 'area') { const a = clamp(e.x, 0, bm.L), b2 = clamp(e.x + (e.w || 1), 0, bm.L); if (b2 > a) udls.push({ a, b: b2, kg: it.kg * (e.h || 1) * (e.w || 1) / (b2 - a) * qty * df * 1.05, src: 'eq' }); }
     else { const a = clamp(e.x, 0, bm.L), b2 = clamp(e.x + (e.len || bm.L), 0, bm.L); if (b2 > a) udls.push({ a, b: b2, kg: it.kg * qty * df, src: 'eq' }); }
   }
@@ -1270,7 +1276,7 @@ function addableAt(g, br, x) {
 }
 
 /* ---------- Danh sách item vật lý (dùng chung cho 3D, bung item, bóc item, SketchUp) ---------- */
-const CAT_ORDER = ['truss', 'cube', 'sleeve', 'duck', 'top', 'base', 'outr', 'clamp', 'hoist', 'eq', 'ledcab'];
+const CAT_ORDER = ['truss', 'cube', 'sleeve', 'duck', 'top', 'base', 'outr', 'clamp', 'hoist', 'arm', 'eq', 'ledcab'];
 const RISER_CONN = { clamp8: 'Cùm số 8 (cùm đôi Ø48–51)', horseshoe: 'Cùm móng ngựa (U-bolt)' };
 const outrLen = r => Math.round(Math.hypot(r, r) * 10) / 10;
 function itemName(key) {
@@ -1286,6 +1292,7 @@ function itemName(key) {
   if (cat === 'clamp') return RISER_CONN[a] || a;
   if (cat === 'hoist') return `Pa lăng xích ${tons(+a)}`;
   if (cat === 'eq') return lib.equip[a]?.name || a;
+  if (cat === 'arm') return `${(lib.arm || DEF_LIB.arm).name} ${a} cm`;
   if (cat === 'ledcab') return 'LED cabinet 500×500';
   return key;
 }
@@ -1296,6 +1303,7 @@ function itemKg(key) {
   if (cat === 'outr') return lib.outrKgM * outrLen(+a);
   if (cat === 'hoist') return lib.hoists.find(h => h.wll == a)?.kg || 0;
   if (cat === 'eq') return lib.equip[a]?.kg || 0;
+  if (cat === 'arm') return (lib.arm || DEF_LIB.arm).kg || 0;
   if (cat === 'ledcab') return (lib.equip[a]?.kg || 30) * 0.25;
   return 0;
 }
@@ -1328,6 +1336,7 @@ function buildParts(g) {
         // treo dưới ống (hoặc đứng trên mặt truss), quay mặt đèn ra phía ngoài khung
         const ei = g.st.eq.indexOf(e), n0x = -bm.a.z, n0z = bm.a.x;
         eqInstOf(g, bm, e, it).forEach(I => {
+          if (I.arm) { const pa = at(clamp(I.x, 0, bm.L)); pa.x += n0x * I.arm.chord; pa.z += n0z * I.arm.chord; pa.y = I.arm.y; add(`arm|${Math.round(I.arm.len * 100)}`, pa, qYaw(yaw + (I.arm.dir < 0 ? Math.PI : 0)), { drop, bi, ei }); }
           const p = at(clamp(I.x, 0, bm.L)); p.x += n0x * I.off; p.z += n0z * I.off; p.y = I.my;
           let q = qYaw(yaw + (I.face < 0 ? Math.PI : 0) + (I.top ? Math.PI : 0));
           if (I.top) q = q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI));
@@ -1381,11 +1390,11 @@ function buildBOM() {
     const o = m.get(k) || { grp, name, spec, qty: 0, kg: 0, key }; o.qty += qty; o.kg += kgEach * qty; m.set(k, o);
   };
   const G2 = '2. Cube, lồng, mỏ vịt, đế, choãi';
-  const GR = { truss: '1. Truss thẳng', cube: G2, sleeve: G2, top: G2, duck: G2, base: G2, outr: G2, clamp: '3. Phụ kiện nối', hoist: '4. Treo, nâng & an toàn', eq: '6. Thiết bị trên khung', ledcab: '6. Thiết bị trên khung' };
+  const GR = { truss: '1. Truss thẳng', cube: G2, sleeve: G2, top: G2, duck: G2, base: G2, outr: G2, clamp: '3. Phụ kiện nối',  arm: '5. Kẹp thiết bị', hoist: '4. Treo, nâng & an toàn', eq: '6. Thiết bị trên khung', ledcab: '6. Thiết bị trên khung' };
   const G3 = '3. Phụ kiện nối', G4 = '4. Treo, nâng & an toàn', G5 = '5. Kẹp thiết bị', G6 = '6. Thiết bị trên khung';
   for (const g of RES) {
     const st = g.st;
-    buildParts(g).forEach(p => add(GR[p.cat], itemName(p.key), p.cat === 'truss' ? (p.tower ? 'đứng (tháp)' : p.riser ? 'gối ngang' : 'ngang') : p.cat === 'clamp' ? 'kẹp truss lên gối' : '', 1, itemKg(p.key), p.key));
+    buildParts(g).forEach(p => add(GR[p.cat], itemName(p.key), p.cat === 'truss' ? (p.tower ? 'đứng (tháp)' : p.riser ? 'gối ngang' : 'ngang') : p.cat === 'clamp' ? 'kẹp truss lên gối' : p.cat === 'arm' ? `treo đèn ray trên · ≤ ${fmt((LIB().arm || DEF_LIB.arm).wll)} kg` : '', 1, itemKg(p.key), p.key));
     const J = {}, addJ = (k, n) => { J[k] = (J[k] || 0) + n; };
     g.beams.forEach(bm => addJ(bm.skey, bm.joints.length));
     g.towers.forEach(t => addJ(g.fk, t.pieces.length + 1));
@@ -1610,6 +1619,11 @@ function eqGeo(it) {
   } else B.push(boxAt(w || 0.3, h || 0.3, d || 0.3, 0, -c - (h || 0.3) / 2, 0));
   return { body: merge(B), lens: Ls.length ? merge(Ls) : null };
 }
+// Tay cùm chìa: cùm nửa vòng ôm ống trên, cổ đứng, ống ngang chìa theo +z, đầu chìa có cổ ngắn để móc cùm đèn
+function armGeo(len) {
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), t = new THREE.TorusGeometry(0.032, 0.008, 6, 12, Math.PI); t.rotateY(Math.PI / 2);
+  return merge([t, boxAt(0.05, 0.03, 0.06, 0, 0.035, 0), cyl(V(0, 0.05, 0), V(0, 0.05, len), 0.019, 10), cyl(V(0, 0.05, len), V(0, 0.0, len), 0.014, 8), boxAt(0.05, 0.02, 0.05, 0, 0.0, len)]);
+}
 // Pa lăng xích điện: hộp số + motor trụ ngang + hộp điều khiển, móc treo trên, móc tải dưới, túi xích bên hông
 function hoistGeo(wll) {
   const [w, d, h] = hoistDim(wll), V = (x, y, z) => new THREE.Vector3(x, y, z), L = [], r = Math.min(d * 0.44, h * 0.24);
@@ -1638,6 +1652,7 @@ function geoFor(key) {
   else if (cat === 'base') { const d = Math.max(sys.depth, sys.width || 0) / 1000, w = d + 0.35; g = boxAt(w, 0.03, w, 0, 0.015, 0); }
   else if (cat === 'outr') g = outrGeo(+a, lib.systems[b] || Object.values(lib.systems)[0]);
   else if (cat === 'hoist') g = hoistGeo(+a || 500);
+  else if (cat === 'arm') g = armGeo((+a || 50) / 100);
   else if (cat === 'eq') g = eqGeo(lib.equip[a]).body;
   else if (cat === 'eqlens') g = eqGeo(lib.equip[a]).lens;
   else if (cat === 'ledcab') g = boxAt(0.5, 0.5, 0.08);
@@ -1660,7 +1675,7 @@ const paintKey = p => p.cat === 'truss' ? splitKeyOf(p) : p.pid;
 // Đang tô màu theo tải thì màu tải luôn thắng màu tự chọn (truss, đầu tháp, pa lăng quá tải)
 const loadColored = p => (VIS.util && (p.cat === 'truss' || p.cat === 'top')) || (p.cat === 'hoist' && Number.isFinite(p.util) && p.util > 1);
 function paintOf(st, p) { const pt = st.paint; if (!pt || loadColored(p) || p.clash) return null; const h = pt.m?.[paintKey(p)] || pt[paintGrp(p)]; return h ? new THREE.Color(h) : null; }
-const CAT_VIS = { eq: 'eq', ledcab: 'eq', hoist: 'rig', base: 'outr', outr: 'outr' };
+const CAT_VIS = { eq: 'eq', ledcab: 'eq', arm: 'eq', hoist: 'rig', base: 'outr', outr: 'outr' };
 
 /* ---------- 3D ---------- */
 const vp = $('#vp');
@@ -1989,6 +2004,7 @@ function itemSize(key) {
   if (cat === 'sleeve') { const o = Math.max(d, (sys.width || 0) / 1000) + SLEEVE_PAD; return { w: o, d: o, h: sleeveH(sys) }; }
   if (cat === 'base') return { w: d + 0.35, d: d + 0.35, h: 0.03, floor: true };
   if (cat === 'hoist') { const [w, d, h] = hoistDim(+a || 500); return { w, d, h: h + 0.25, yOff: 0.13 }; }
+  if (cat === 'arm') return { w: 0.08, d: (+a || 50) / 100, h: 0.1, floor: true };
   if (cat === 'eq') { const [w, d, h] = eqDim(LIB().equip[a]), H = h + CLAMP_DROP + 0.04; return { w: Math.max(0.1, w), d: Math.max(0.1, d), h: H, yOff: H / 2 }; }
   if (cat === 'ledcab') return { w: 0.5, d: 0.08, h: 0.5 };
   return { w: 0.3, d: 0.3, h: 0.3 };
@@ -3280,6 +3296,8 @@ function libHTML() {
     ${num('lib.baseH', lib.baseH ?? 0.03, 'Dày đế', 'm', 0.01)}${num('lib.duckH', lib.duckH ?? 0.15, 'Mỏ vịt cao', 'm', 0.01)}
     ${num('lib.kDuck', lib.kDuck ?? 8, 'Mỏ vịt nặng', 'kg ước tính', 0.5)}${num('lib.hoistDrop', lib.hoistDrop ?? 0.7, 'Pa lăng thòng dưới điểm treo', 'm', 0.05)}
   </div>
+  <h3>Tay cùm chìa treo đèn</h3>
+  <div class="tblwrap"><table class="lib"><thead><tr><th>Tên</th><th class="n">Dài chìa (m)</th><th class="n">kg</th><th class="n">Tải cho phép kg</th><th>Nguồn</th></tr></thead><tbody><tr><td><input class="w" value="${esc((lib.arm || DEF_LIB.arm).name)}" data-k="lib.arm.name" data-text="1" aria-label="tên tay cùm"></td><td class="n"><input type="number" step="0.05" min="0.2" value="${(lib.arm || DEF_LIB.arm).len}" data-k="lib.arm.len" aria-label="dài chìa"></td><td class="n"><input type="number" step="0.01" value="${(lib.arm || DEF_LIB.arm).kg}" data-k="lib.arm.kg" aria-label="kg"></td><td class="n"><input type="number" step="1" value="${(lib.arm || DEF_LIB.arm).wll}" data-k="lib.arm.wll" aria-label="tải cho phép"></td><td class="src">${esc((lib.arm || DEF_LIB.arm).src || '')}</td></tr></tbody></table></div>
   <h3>Pa lăng</h3>
   <div class="tblwrap"><table class="lib"><thead><tr><th class="n">WLL</th><th class="n">Thân máy kg</th><th class="n">Rộng × sâu × cao (mm)</th></tr></thead><tbody>${ho}</tbody></table></div>
   <h3>Vật liệu</h3>
