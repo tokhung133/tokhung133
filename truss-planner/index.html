@@ -937,6 +937,51 @@ function nearestFree(g, bm, e, it, want, fixed, K, gap, pref = 0, obs = []) {
 }
 /* Tự sắp: mode 'even' rải đều cả thanh · 'center' dồn giữa theo bước · 'fix' chỉ gỡ chỗ đè (giữ gần chỗ cũ nhất)
    order 'keep' giữ thứ tự hiện tại · 'alt' xen kẽ các loại. Mỗi ray xếp riêng; thiết bị không chọn giữ nguyên làm vật cản. */
+/* ---------- Tự cách đều + đối xứng (mặc định bật cho mọi cạnh) ----------
+   Mỗi dòng treo (ray) của một cạnh: các khối (1 đèn, hoặc 1 cụm SL > 1 đứng sát nhau) cách đều tâm và đối xứng qua giữa thanh;
+   số lẻ thì 1 khối nằm chính giữa. Thứ tự giữ theo toạ độ hiện tại (gõ x để đổi chỗ). Bước lớn nhất mà không vướng
+   điểm treo pa lăng, khớp nối, gối, vật khác; không có bước nào sạch thì giữ bước đều và báo đè ở Checks. */
+const symOn = (st, bi) => !(st.symOff && st.symOff[bi]);
+function symBeam(g, bi) {
+  const st = g.st, bm = g.beams[bi], L = LIB(), gap = L.eqGap ?? 0.05, K = keepouts(g, bm), rails = railsOf(g, bm);
+  // chỉ xét vật ở gần thanh cho nhanh
+  const mx = bm.o.x + bm.a.x * (bm.c0 + bm.c1) / 2, mz = bm.o.z + bm.a.z * (bm.c0 + bm.c1) / 2, R0 = (bm.c1 - bm.c0) / 2 + 1.5, yl = bm.yc - 3, yh = bm.yc + 2.5;
+  const obs = obstaclesFor(st.id, bi).filter(o => Math.hypot(o.cx - mx, o.cz - mz) < R0 + o.hu + o.hv && o.y1 > yl && o.y0 < yh);
+  const mine = st.eq.filter(e => (e.beam || 0) === bi && L.equip[e.lib]), fixed = [];
+  mine.filter(e => L.equip[e.lib].kind !== 'point').forEach(e => fixed.push(...eqInstOf(g, bm, e, L.equip[e.lib])));
+  let changed = false;
+  rails.forEach(r => {
+    const U = mine.filter(e => L.equip[e.lib].kind === 'point' && railOf(rails, e.rail).id === r.id).sort((a, b) => a.x - b.x || st.eq.indexOf(a) - st.eq.indexOf(b));
+    const n = U.length; if (!n) return;
+    const W = U.map(e => { const w = eqDim(L.equip[e.lib])[0], q = Math.max(1, e.qty || 1); return q * w + (q - 1) * gap; });
+    const mid = (bm.c0 + bm.c1) / 2, span = bm.c1 - bm.c0;
+    let minP = 0; for (let i = 0; i + 1 < n; i++) minP = Math.max(minP, (W[i] + W[i + 1]) / 2 + gap);
+    const place = P => U.map((e, i) => Math.round((mid + (i - (n - 1) / 2) * P) * 100) / 100);
+    // số hộp vướng của một phương án (0 = sạch)
+    const bad = xs => { let c = 0; const acc = []; for (let i = 0; i < n; i++) { const it = L.equip[U[i].lib], I = eqInstOf(g, bm, U[i], it, xs[i]); for (const a of I) { if (instBad(bm, K, it, a) || fixed.some(b => instHit(a, b, gap)) || acc.some(b => instHit(a, b, gap)) || obs.some(o => obbHit(instWorld(bm, a), o))) c++; } acc.push(...I); } return c; };
+    let best = null;
+    if (n === 1) best = [Math.round(mid * 100) / 100];
+    else {
+      // bước lớn nhất sạch; không có thì bước ít vướng nhất (khối giữa trùng điểm treo pa lăng giữa là không tránh được khi số lẻ)
+      const P0 = span / n; let bc = Infinity;
+      for (let P = P0; P >= minP - 1e-9; P -= 0.01) { const xs = place(P), c = bad(xs); if (c < bc) { bc = c; best = xs; } if (!c) break; }
+      if (!best) best = place(Math.max(minP, P0));
+    }
+    U.forEach((e, i) => { if (e.x !== best[i]) { e.x = best[i]; changed = true; } fixed.push(...eqInstOf(g, bm, e, L.equip[e.lib])); });
+  });
+  return changed;
+}
+function symAll() { OBS_CACHE = null; OBS_CACHE = obsWorld(); let ch = false; try { RES.forEach(g => g.beams.forEach((bm, bi) => { if (symOn(g.st, bi) && symBeam(g, bi)) ch = true; })); } finally { OBS_CACHE = null; } return ch; }
+// Chen khối mới vào giữa các khối có sẵn trên cùng ray, rải đều theo thứ tự (đối xứng), rồi symAll đặt toạ độ
+function addSym(st, bi, libKey, m, qty = 1, rail = 0) {
+  analyze(); const g = RES.find(r => r.st.id === st.id), bm = g.beams[bi], L = LIB(), rails = railsOf(g, bm), rid = railOf(rails, rail).id;
+  const old = st.eq.filter(e => (e.beam || 0) === bi && L.equip[e.lib]?.kind === 'point' && railOf(rails, e.rail).id === rid).sort((a, b) => a.x - b.x);
+  const N = old.length + m, slot = new Set(Array.from({ length: m }, (_, k) => Math.min(N - 1, Math.round((k + 0.5) * N / m - 0.5))));
+  while (slot.size < m) { for (let i = 0; i < N && slot.size < m; i++) slot.add(i); }
+  const span = bm.c1 - bm.c0, pos = i => bm.c0 + (i + 0.5) * span / N; let o = 0;
+  for (let i = 0; i < N; i++) { if (slot.has(i)) st.eq.push({ id: uid(), lib: libKey, beam: bi, x: pos(i), qty, rail: rid }); else old[o++].x = pos(i); }
+  return m;
+}
 function autoLayout(st, { beams = 'all', lib: only = '*', mode = 'even', pitch = 0, order = 'keep' } = {}) {
   analyze(); const g = RES.find(r => r.st.id === st.id), L = LIB(), gap = L.eqGap ?? 0.05;
   let moved = 0, fail = 0;
@@ -946,6 +991,7 @@ function autoLayout(st, { beams = 'all', lib: only = '*', mode = 'even', pitch =
   expand.forEach(e => { if (!st.eq.includes(e)) st.eq.push(e); });
   g.beams.forEach((bm, bi) => {
     if (beams !== 'all' && bi !== +beams) return;
+    if (symOn(st, bi)) return;
     const K = keepouts(g, bm), mine = st.eq.filter(e => (e.beam || 0) === bi && L.equip[e.lib]);
     const movable = e => L.equip[e.lib].kind === 'point' && (only === '*' || e.lib === only);
     const fixed = [];
@@ -1035,16 +1081,22 @@ function solidsOf(g) {
   return out;
 }
 // vật cản cho thiết bị đang treo trên thanh (sid, bi): mọi vật rắn trừ chính thanh đó + thiết bị ở cạnh / khung khác
+let OBS_CACHE = null; // trong một lượt kiểm / tự xếp: tính hộp của mọi vật một lần
+function obsWorld() {
+  if (OBS_CACHE) return OBS_CACHE; const L = LIB();
+  return RES.map(g => ({ sid: g.st.id, solids: solidsOf(g), eq: (g.lay?.per || []).map((P, b2) => { const bm = g.beams[b2]; return P.map(I => ({ ...instWorld(bm, I), what: `${L.equip[I.lib]?.name || 'thiết bị'} trên ${bm.label} (${g.st.name})` })); }) }));
+}
 function obstaclesFor(sid, bi) {
-  const L = LIB(), out = [];
-  RES.forEach(g => {
-    solidsOf(g).forEach(o => { if (!(g.st.id === sid && o.bi === bi)) out.push(o); });
-    (g.lay?.per || []).forEach((P, b2) => { if (g.st.id === sid && b2 === bi) return; const bm = g.beams[b2]; P.forEach(I => out.push({ ...instWorld(bm, I), what: `${L.equip[I.lib]?.name || 'thiết bị'} trên ${bm.label} (${g.st.name})` })); });
+  const out = [];
+  obsWorld().forEach(w => {
+    w.solids.forEach(o => { if (!(w.sid === sid && o.bi === bi)) out.push(o); });
+    w.eq.forEach((P, b2) => { if (!(w.sid === sid && b2 === bi)) out.push(...P); });
   });
   return out;
 }
 function spaceCheck() {
-  const L = LIB(), S = RES.map(solidsOf);
+  OBS_CACHE = null; OBS_CACHE = obsWorld();
+  const L = LIB(), S = OBS_CACHE.map(w => w.solids);
   // khung đụng khung (truss xuyên tháp, khung chồng lên nhau)
   for (let i = 0; i < RES.length; i++) for (let j = i + 1; j < RES.length; j++) {
     const seen = new Set();
@@ -1059,6 +1111,7 @@ function spaceCheck() {
       g.lay.issues.push({ lv: 'crit', ei: I.ei, t: `${nm}: ${L.equip[I.lib]?.name || 'thiết bị'} (x ${fmt(I.x, 2)}) chiếm chỗ của ${hit.what}.` });
     });
   }));
+  OBS_CACHE = null;
 }
 function beamLoads(g, bm, bi) {
   const df = state.venue.df || 1, P = bm.P, lib = LIB();
@@ -2968,7 +3021,7 @@ function showImportResults(res) {
     <div class="hint">Đã thêm vào thư viện. "Rải" = chia đều lên cạnh đang chọn.</div>`);
   $('#mBody').querySelectorAll('[data-imp]').forEach(b => b.onclick = () => {
     const r = res[+b.dataset.imp], st = g.st, n = Math.max(1, r.count);
-    const ok = addSpread(st, state.sel.bi, r.key, n, bm.c0 + 0.3, bm.c1 - 0.3);
+    const ok = symOn(st, state.sel.bi) ? addSym(st, state.sel.bi, r.key, n) : addSpread(st, state.sel.bi, r.key, n, bm.c0 + 0.3, bm.c1 - 0.3);
     b.disabled = true; b.textContent = ok === n ? 'Đã rải' : `Rải được ${ok}/${n}, hết chỗ`; schedule(true);
   });
 }
@@ -3083,6 +3136,8 @@ function autoHTML(g) {
       <div class="f"><label for="alPitch">Bước Pack <span class="unit">(m, 0 = sát nhau)</span></label><input id="alPitch" type="number" step="0.05" min="0" value="0"></div>
       <div class="f"><label for="alGap">Khe hở tối thiểu <span class="unit">(cm)</span></label><input id="alGap" type="number" step="1" min="0" value="${fmtNG(gap * 100, 0)}"></div>
     </div>
+    <div class="row"><span class="lbl">Tự cách đều + đối xứng</span>${g.beams.map((b, bi) => `<label class="check"><input type="checkbox" data-sym="${bi}" ${symOn(st, bi) ? 'checked' : ''}> ${b.label}</label>`).join('')}</div>
+    <div class="hint">Cạnh đang bật: mỗi dòng treo luôn cách đều tâm, đối xứng qua giữa thanh, số lẻ có 1 khối chính giữa; cụm SL &gt; 1 tính là 1 khối. Muốn đổi thứ tự thì gõ x vượt qua đèn bên cạnh. Tắt để xếp tay bằng các nút dưới.</div>
     <div class="row"><button class="btn" data-act="al-even" title="Chia đều cả chiều dài thanh, khoảng cách giữa các thiết bị bằng nhau">Spread even</button><button class="btn" data-act="al-center" title="Dồn về giữa thanh theo bước">Pack center</button><button class="btn${nCl ? ' primary' : ''}" data-act="al-fix" title="Chỉ dời những cái đang đè, giữ gần chỗ cũ nhất">Fix overlaps</button></div>
     <div class="hint">Né điểm treo pa lăng (±15 cm), chỗ cùm gối, không đặt cùm đúng khớp nối. Mỗi ray (dưới ngoài / dưới trong / trên) xếp riêng; đèn hai ray dưới quá sâu thì vẫn tính đè nhau.</div>
     ${occ ? `<div class="tblwrap"><table><thead><tr><th>Cạnh</th><th>Ray</th><th class="n">SL</th><th class="n">Chiếm / dài</th><th style="width:70px"></th></tr></thead><tbody>${occ}</tbody></table></div>` : ''}
@@ -3254,7 +3309,7 @@ function setPath(path, el) {
 let raf = 0;
 function schedule(rrLeft = false, geoChanged = false) {
   cancelAnimationFrame(raf);
-  raf = requestAnimationFrame(() => { if (geoChanged) { GEO.forEach(g => g?.dispose()); GEO.clear(); } analyze(); rebuildScene(); renderRight(); if (rrLeft) renderLeft(); else updatePills(); updateLiftUI(); saveState(); });
+  raf = requestAnimationFrame(() => { if (geoChanged) { GEO.forEach(g => g?.dispose()); GEO.clear(); } analyze(); if (symAll()) analyze(); rebuildScene(); renderRight(); if (rrLeft) renderLeft(); else updatePills(); updateLiftUI(); saveState(); });
 }
 function updatePills() { RES.forEach(g => { const el = left.querySelector(`[data-pill="${g.st.id}"]`); if (el) el.innerHTML = pillFor(g.maxU); }); }
 function updateCardSel() { left.querySelectorAll('[data-card]').forEach(c => c.classList.toggle('sel', c.dataset.card === state.sel.sid)); }
@@ -3285,6 +3340,7 @@ left.addEventListener('change', async e => {
   }
   if (false && el.dataset.side !== undefined) { const st = state.structs[+el.dataset.si]; const arr = (st.riserSides || [true, true, false, false]).slice(); arr[+el.dataset.side] = el.checked; st.riserSides = arr; schedule(true); return; }
   if (el.id === 'libSys') { ui.libSys = el.value; renderLeft(); return; }
+  if (el.dataset.sym !== undefined) { const st = state.structs.find(s => s.id === state.sel.sid); if (st) { st.symOff = { ...(st.symOff || {}), [el.dataset.sym]: !el.checked }; schedule(true); } return; }
   if (el.id === 'alGap') { const v = parseFloat(el.value); if (Number.isFinite(v) && v >= 0) { state.lib.eqGap = v / 100; schedule(true); } return; }
   if (el.id === 'impFile' && el.files.length) { const res = await importFiles([...el.files]); el.value = ''; schedule(true); showImportResults(res); return; }
   if (el.dataset.k && el.tagName === 'INPUT' && el.type !== 'checkbox' && (el.dataset.k.startsWith('lib.') || /\.(towerH|H|L|W|x|qty)$/.test(el.dataset.k))) { renderLeft(); return; }
@@ -3332,7 +3388,9 @@ left.addEventListener('click', e => {
     if (it.kind === 'area') st.eq.push({ id: uid(), lib, beam, x: a, qty: 1, w, h });
     else if (it.kind === 'line') st.eq.push({ id: uid(), lib, beam, x: a, qty: 1, len: w });
     else {
-      const rail = $('#eqRail') ? +$('#eqRail').value : 0, ok = addSpread(st, beam, lib, n, a, bb, qty, rail);
+      const rail = $('#eqRail') ? +$('#eqRail').value : 0;
+      if (symOn(st, beam)) { addSym(st, beam, lib, n, qty, rail); state.sel.bi = beam; schedule(true); toast(`Đã thêm ${n} ${qty > 1 ? `cụm ${qty}` : 'vị trí'}, tự cách đều + đối xứng qua giữa thanh`); return; }
+      const ok = addSpread(st, beam, lib, n, a, bb, qty, rail);
       state.sel.bi = beam; schedule(true);
       toast(ok === n ? `Đã thêm ${n} vị trí, không đè thiết bị nào` : `Chỉ còn chỗ cho ${ok}/${n} vị trí trên ray này. Thử ray khác, cạnh khác hoặc thu hẹp khoảng cách.`); return;
     }
@@ -3702,9 +3760,9 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', t
 new MutationObserver(themeRefresh).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
 buildKeyMap(); applyDW($('#right'));
-analyze();
+analyze(); if (symAll()) analyze();
 renderLeft(); setRTab(state.ui.rtab || 'tai', !!state.ui.rOpen); renderRight(); updateLiftUI(); renderVis();
 if (initGL()) { rebuildScene(); setView('persp'); }
 document.fonts?.ready?.then(() => rebuildScene());
-window.__tp = { state: () => state, RES: () => RES, schedule: (a, b) => schedule(a, b), buildDAE, buildBOM, setExplode, cam: () => [camera, controls], parts: () => partObjs };
+window.__tp = { state: () => state, RES: () => RES, schedule: (a, b) => schedule(a, b), analyze: () => analyze(), symAll: () => symAll(), rebuild: () => rebuildScene(), buildDAE, buildBOM, setExplode, cam: () => [camera, controls], parts: () => partObjs };
 </script>
