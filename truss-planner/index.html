@@ -861,8 +861,8 @@ const CLAMP_DROP = 0.06; // cùm + omega dưới ống
 function railsOf(g, bm) {
   const P = bm.P, two = bm.sys.shape !== 'lad', fl = g.st.kind === 'flown';
   const yb = bm.yc - P.s / 2 - P.r, yt = bm.yc + P.s / 2 + P.r, o = two ? P.sw / 2 : 0;
-  return two ? [{ id: 0, name: fl ? 'Dưới trước' : 'Dưới ngoài', off: o, y: yb }, { id: 1, name: fl ? 'Dưới sau' : 'Dưới trong', off: -o, y: yb }, { id: 2, name: fl ? 'Trên trước (tay cùm)' : 'Trên ngoài (tay cùm)', off: o, y: yt, top: true }, { id: 3, name: fl ? 'Trên sau (tay cùm)' : 'Trên trong (tay cùm)', off: -o, y: yt, top: true }]
-    : [{ id: 0, name: 'Dưới', off: 0, y: yb }, { id: 2, name: 'Trên (tay cùm)', off: 0, y: yt, top: true }];
+  return two ? [{ id: 0, name: fl ? 'Dưới trước' : 'Dưới ngoài', off: o, y: yb }, { id: 1, name: fl ? 'Dưới sau' : 'Dưới trong', off: -o, y: yb }, { id: 2, name: fl ? 'Trên trước' : 'Trên ngoài', off: o, y: yt, top: true }, { id: 3, name: fl ? 'Trên sau' : 'Trên trong', off: -o, y: yt, top: true }]
+    : [{ id: 0, name: 'Dưới', off: 0, y: yb }, { id: 2, name: 'Trên', off: 0, y: yt, top: true }];
 }
 const railOf = (rails, r) => rails.find(x => x.id === (r || 0)) || rails[0];
 function beamOut(g, bm) {
@@ -878,12 +878,14 @@ function eqInstOf(g, bm, e, it, x = e.x) {
     out.push({ k: 0, x: x + ww / 2, x0: x, x1: x + ww, p0: -half, p1: half, y0: yb - 0.1 - hh, y1: yb, rail: -1, area: true });
   } else if (it.kind === 'point') {
     const rl = railOf(rails, e.rail), q = Math.max(1, e.qty || 1), pitch = w + gap;
-    // ray trên: kẹp tay cùm vào ống trên, chìa ra (ngoài / trong) dài arm.len, đèn treo úp dưới đầu tay cùm
-    const A = rl.top ? LIB().arm || DEF_LIB.arm : null, ch = rl.off * sg, dir = rl.top ? (Math.sign(rl.off) || 1) * sg : 0;
-    const off = rl.top ? ch + dir * A.len : ch, my = rl.top ? rl.y + 0.04 : rl.y;
+    // ray trên: đèn có pan + tilt (moving head beam / spot / wash) kẹp tay cùm vào ống trên, chìa ra dài arm.len, treo úp dưới đầu tay cùm;
+    // đèn khác (par, COB, bar, blinder…) kẹp thẳng lên ống trên: e.mount 'up' dựng thẳng trên mặt truss, 'down' cụp xuống dựa vào mặt hông truss
+    const mover = it.shape === 'mh' || it.shape === 'wash', useArm = rl.top && mover, hang = rl.top && !mover && e.mount === 'down';
+    const A = useArm ? LIB().arm || DEF_LIB.arm : null, ch = rl.off * sg, side = (Math.sign(rl.off) || 1) * sg, dir = useArm || hang ? side : 0;
+    const off = useArm ? ch + dir * A.len : hang ? side * (bm.P.w / 2 + d / 2 + 0.01) : ch, my = useArm ? rl.y + 0.04 : rl.y, up = rl.top && !useArm && !hang;
     for (let k = 0; k < q; k++) {
       const xc = x + (k - (q - 1) / 2) * pitch;
-      out.push({ k, x: xc, x0: xc - w / 2, x1: xc + w / 2, p0: off - d / 2, p1: off + d / 2, off, y0: my - CLAMP_DROP - h, y1: my, rail: rl.id, top: false, my, face: rl.top ? dir : sg, arm: rl.top ? { chord: ch, dir, len: A.len, y: rl.y } : null });
+      out.push({ k, x: xc, x0: xc - w / 2, x1: xc + w / 2, p0: off - d / 2, p1: off + d / 2, off, y0: up ? my : my - CLAMP_DROP - h, y1: up ? my + CLAMP_DROP + h : my, rail: rl.id, top: up, my, face: useArm || hang ? dir : sg, arm: useArm ? { chord: ch, dir, len: A.len, y: rl.y } : null });
     }
   }
   return out;
@@ -979,13 +981,13 @@ function symBeam(g, bi) {
 }
 function symAll() { OBS_CACHE = null; OBS_CACHE = obsWorld(); let ch = false; try { RES.forEach(g => g.beams.forEach((bm, bi) => { if (symOn(g.st, bi) && symBeam(g, bi)) ch = true; })); } finally { OBS_CACHE = null; } return ch; }
 // Chen khối mới vào giữa các khối có sẵn trên cùng ray, rải đều theo thứ tự (đối xứng), rồi symAll đặt toạ độ
-function addSym(st, bi, libKey, m, qty = 1, rail = 0) {
+function addSym(st, bi, libKey, m, qty = 1, rail = 0, mount = 'up') {
   analyze(); const g = RES.find(r => r.st.id === st.id), bm = g.beams[bi], L = LIB(), rails = railsOf(g, bm), rid = railOf(rails, rail).id;
   const old = st.eq.filter(e => (e.beam || 0) === bi && L.equip[e.lib]?.kind === 'point' && railOf(rails, e.rail).id === rid).sort((a, b) => a.x - b.x);
   const N = old.length + m, slot = new Set(Array.from({ length: m }, (_, k) => Math.min(N - 1, Math.round((k + 0.5) * N / m - 0.5))));
   while (slot.size < m) { for (let i = 0; i < N && slot.size < m; i++) slot.add(i); }
   const span = bm.c1 - bm.c0, pos = i => bm.c0 + (i + 0.5) * span / N; let o = 0;
-  for (let i = 0; i < N; i++) { if (slot.has(i)) st.eq.push({ id: uid(), lib: libKey, beam: bi, x: pos(i), qty, rail: rid }); else old[o++].x = pos(i); }
+  for (let i = 0; i < N; i++) { if (slot.has(i)) st.eq.push({ id: uid(), lib: libKey, beam: bi, x: pos(i), qty, rail: rid, mount }); else old[o++].x = pos(i); }
   return m;
 }
 function autoLayout(st, { beams = 'all', lib: only = '*', mode = 'even', pitch = 0, order = 'keep' } = {}) {
@@ -1035,12 +1037,12 @@ function autoLayout(st, { beams = 'all', lib: only = '*', mode = 'even', pitch =
   return { moved, fail };
 }
 // Thêm n vị trí rải từ a tới b, mỗi cái né thiết bị đã có; trả về số đặt được
-function addSpread(st, bi, libKey, n, a, b, qty = 1, rail = 0) {
+function addSpread(st, bi, libKey, n, a, b, qty = 1, rail = 0, mount = 'up') {
   analyze(); const g = RES.find(r => r.st.id === st.id), bm = g.beams[bi], L = LIB(), it = L.equip[libKey], gap = L.eqGap ?? 0.05, K = keepouts(g, bm);
   const placed = []; st.eq.filter(e => (e.beam || 0) === bi && L.equip[e.lib]).forEach(e => placed.push(...eqInstOf(g, bm, e, L.equip[e.lib])));
   let ok = 0; const obs = obstaclesFor(st.id, bi);
   for (let k = 0; k < n; k++) {
-    const want = n === 1 ? (a + b) / 2 : a + k * (b - a) / (n - 1), e = { id: uid(), lib: libKey, beam: bi, x: want, qty, rail };
+    const want = n === 1 ? (a + b) / 2 : a + k * (b - a) / (n - 1), e = { id: uid(), lib: libKey, beam: bi, x: want, qty, rail, mount };
     const r = nearestFree(g, bm, e, it, want, placed, K, gap, 0, obs); if (!r) continue;
     e.x = r.x; placed.push(...r.I); st.eq.push(e); ok++;
   }
@@ -1340,7 +1342,7 @@ function buildParts(g) {
           const p = at(clamp(I.x, 0, bm.L)); p.x += n0x * I.off; p.z += n0z * I.off; p.y = I.my;
           let q = qYaw(yaw + (I.face < 0 ? Math.PI : 0) + (I.top ? Math.PI : 0));
           if (I.top) q = q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI));
-          add(`eq|${e.lib}`, p, q, { drop, bi, fx: it.cat, ei, clash: g.lay?.clash.has(ei) });
+          add(`eq|${e.lib}`, p, q, { drop, bi, fx: it.cat, ei, clash: g.lay?.clash.has(ei), up: I.top });
         });
       }
     });
@@ -2677,7 +2679,7 @@ function showBuild() {
       const beam = new THREE.Mesh(BEAM_GEO, beamMat()), spot = new THREE.Mesh(SPOT_GEO, beamMat(SPOT_FS, `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`));
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
       glow.scale.setScalar(g === 'mh' ? 0.45 : 0.3); SHOW.grp.add(beam, spot, glow);
-      SHOW.fx.push({ mesh: m, g, i: i - 1, k, em, beam, spot, glow });
+      SHOW.fx.push({ mesh: m, g, i: i - 1, k, em, beam, spot, glow, up: !!p.up });
     });
   });
   SHOW.count = count;
@@ -2740,7 +2742,7 @@ function showTick() {
     if (f.em.mover) {
       if (c.move === 'focus') dir.copy(focus).sub(_o).normalize();
       else { const [pan, tilt] = fxMove(c, f.i, n, lt); dir.set(Math.sin(tilt) * Math.sin(pan), -Math.cos(tilt), Math.sin(tilt) * Math.cos(pan)).applyQuaternion(_sq); }
-    } else { if (f.em.tilter && c.move !== 'static' && c.move !== 'focus') { const [, tl] = fxMove({ ...c, move: 'wave' }, f.i, n, lt); dir.set(0, -Math.cos(tl + 0.4), Math.sin(tl + 0.4)); } dir.applyQuaternion(_sq); }
+    } else { if (f.em.tilter && c.move !== 'static' && c.move !== 'focus') { const [, tl] = fxMove({ ...c, move: 'wave' }, f.i, n, lt); dir.set(0, -Math.cos(tl + 0.4), Math.sin(tl + 0.4)); } dir.applyQuaternion(_sq); if (f.up) dir.y = -Math.abs(dir.y); }
     const ang = (f.em.mover && c.beam ? clamp(+c.beam, 2, 40) : f.em.ang) * Math.PI / 180;
     let L = f.em.short ? 2.2 : 14, hit = null;
     if (dir.y < -0.05) {
@@ -3185,7 +3187,9 @@ function tbHTML() {
         : it.kind === 'line' ? `<input type="number" step="0.5" value="${e.len}" data-k="structs.${i}.eq.${ei}.len" aria-label="dài" style="width:52px"> m`
         : `<input type="number" step="1" min="0" value="${e.qty}" data-k="structs.${i}.eq.${ei}.qty" aria-label="số lượng" style="width:44px">`;
       const bmE = g.beams[e.beam || 0], rails = bmE ? railsOf(g, bmE) : [], cl = g.lay?.clash.has(ei), why = cl ? g.lay.issues.filter(q => q.ei === ei).map(q => q.t).join('\n') : '';
-      const railSel = it.kind === 'point' && rails.length ? `<select data-k="structs.${i}.eq.${ei}.rail" data-num="1" data-rr="1" aria-label="ray treo">${rails.map(r => `<option value="${r.id}" ${r.id === railOf(rails, e.rail).id ? 'selected' : ''}>${r.name}</option>`).join('')}</select>` : '—';
+      const mov = it.shape === 'mh' || it.shape === 'wash', onTop = it.kind === 'point' && railOf(rails, e.rail).top;
+      const mountSel = onTop ? (mov ? '<span class="hint">tay cùm</span>' : `<select data-k="structs.${i}.eq.${ei}.mount" data-rr="1" aria-label="cách gắn"><option value="up" ${e.mount !== 'down' ? 'selected' : ''}>Dựng thẳng</option><option value="down" ${e.mount === 'down' ? 'selected' : ''}>Cụp xuống</option></select>`) : '';
+      const railSel = it.kind === 'point' && rails.length ? `<select data-k="structs.${i}.eq.${ei}.rail" data-num="1" data-rr="1" aria-label="ray treo">${rails.map(r => `<option value="${r.id}" ${r.id === railOf(rails, e.rail).id ? 'selected' : ''}>${r.name}</option>`).join('')}</select>${mountSel ? '<br>' + mountSel : ''}` : '—';
       return `<tr${cl ? ' class="clash"' : ''}><td>${cl ? `<span title="${esc(why)}" style="color:var(--crit)">⚠ </span>` : ''}${esc(it.name)}</td>${g.beams.length > 1 ? `<td><select data-k="structs.${i}.eq.${ei}.beam" data-num="1" data-rr="1" aria-label="mặt">${g.beams.map((b, bi) => `<option value="${bi}" ${bi == (e.beam || 0) ? 'selected' : ''}>${b.label}</option>`).join('')}</select></td>` : ''}<td>${railSel}</td>
         <td class="n"><input type="number" step="0.05" value="${e.x}" data-k="structs.${i}.eq.${ei}.x" aria-label="vị trí"${cl ? ` title="${esc(why)}"` : ''}></td><td class="n">${pos(e)}</td><td class="n">${sz}</td><td class="n">${fmt(kgOf(e, it))}</td><td class="n">${fmt(clOf(e, it))}</td>
         <td><button class="btn sm danger" data-act="eq-del" data-ei="${ei}" aria-label="Xoá">×</button></td></tr>`;
@@ -3222,7 +3226,8 @@ function tbHTML() {
       <div class="f wide"><label for="eqFind">Tìm trong thư viện</label><input id="eqFind" placeholder="gõ tên đèn, loa…"></div>
       <div class="f wide"><label for="eqLib">Thiết bị</label><select id="eqLib">${eqOpts}</select></div>
       ${g.beams.length > 1 ? `<div class="f wide"><label for="eqBeam">Gắn vào cạnh</label><select id="eqBeam">${beamOpt(state.sel.bi)}</select></div>` : ''}
-      <div class="f wide"><label for="eqRail">Ray treo</label><select id="eqRail">${railsOf(g, bmSel).map(r => `<option value="${r.id}">${r.name}</option>`).join('')}</select></div>
+      <div class="f"><label for="eqRail">Ray treo</label><select id="eqRail">${railsOf(g, bmSel).map(r => `<option value="${r.id}">${r.name}</option>`).join('')}</select></div>
+      <div class="f"><label for="eqMount">Ray trên: đèn không pan/tilt</label><select id="eqMount"><option value="up">Dựng thẳng</option><option value="down">Cụp xuống dựa truss</option></select></div>
       <div class="f"><label for="eqN">Số vị trí rải đều</label><input id="eqN" type="number" value="4" min="1" step="1"></div>
       <div class="f"><label for="eqQty">SL mỗi vị trí</label><input id="eqQty" type="number" value="1" min="1" step="1"></div>
       <div class="f"><label for="eqFrom">Từ x <span class="unit">(m)</span></label><input id="eqFrom" type="number" value="${Math.round((bmSel.c0 + 0.5) * 10) / 10}" step="0.1"></div>
@@ -3407,8 +3412,9 @@ left.addEventListener('click', e => {
     else if (it.kind === 'line') st.eq.push({ id: uid(), lib, beam, x: a, qty: 1, len: w });
     else {
       const rail = $('#eqRail') ? +$('#eqRail').value : 0;
-      if (symOn(st, beam)) { addSym(st, beam, lib, n, qty, rail); state.sel.bi = beam; schedule(true); toast(`Đã thêm ${n} ${qty > 1 ? `cụm ${qty}` : 'vị trí'}, tự cách đều + đối xứng qua giữa thanh`); return; }
-      const ok = addSpread(st, beam, lib, n, a, bb, qty, rail);
+      const mount = $('#eqMount')?.value || 'up';
+      if (symOn(st, beam)) { addSym(st, beam, lib, n, qty, rail, mount); state.sel.bi = beam; schedule(true); toast(`Đã thêm ${n} ${qty > 1 ? `cụm ${qty}` : 'vị trí'}, tự cách đều + đối xứng qua giữa thanh`); return; }
+      const ok = addSpread(st, beam, lib, n, a, bb, qty, rail, mount);
       state.sel.bi = beam; schedule(true);
       toast(ok === n ? `Đã thêm ${n} vị trí, không đè thiết bị nào` : `Chỉ còn chỗ cho ${ok}/${n} vị trí trên ray này. Thử ray khác, cạnh khác hoặc thu hẹp khoảng cách.`); return;
     }
