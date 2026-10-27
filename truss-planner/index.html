@@ -199,6 +199,7 @@ tr.clash input { border-color: var(--crit) !important; }
 .showp .sh-t { font-family: var(--f-display); font-weight: 600; font-size: 15px; letter-spacing: .05em; text-transform: uppercase; }
 .showp .spacer { flex: 1; }
 .showp select, .showp input:not([type]) { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--panel-2); border-radius: 4px; padding: 4px 7px; font-size: 12.5px; }
+.showp input[type=color] { width: 30px; height: 26px; padding: 0; border: 1px solid var(--line); background: none; border-radius: 4px; flex: none; }
 .showp input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
 .sh-cues { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; }
 .sh-cues button { flex: none; border: 1px solid var(--line); background: var(--panel-2); border-radius: 4px; padding: 3px 7px; font-size: 11.5px; cursor: pointer; display: flex; gap: 5px; align-items: center; }
@@ -424,8 +425,8 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
   <section class="showp" id="showPanel" hidden aria-label="Show">
     <div class="row sh-h"><span class="sh-t">Show</span><span class="hint" id="shTitle"></span><span class="spacer"></span><button class="btn sm ic" id="shClose" title="Thoát Show" aria-label="Thoát Show">✕</button></div>
     <div class="row"><span class="hint" id="shFix"></span><span class="spacer"></span><button class="btn sm" id="shBase" title="Bỏ kịch bản AI, về đèn sáng tĩnh">Static</button></div>
-    <div class="row sh-ai" id="shAI" hidden><input id="shPrompt" placeholder="Mô tả cảnh cho AI: vd intro 30 giây, đỏ cam, quét chậm rồi dồn lên lúc drop" aria-label="Mô tả cảnh"><button class="btn sm primary" id="shGen">Generate</button><button class="btn sm" id="shStop" hidden>Stop</button></div>
-    <div class="hint" id="shMsg"></div>
+    <div class="row sh-look"><label class="hint">Màu</label><input type="color" id="lkC1" value="#ffffff" aria-label="Màu 1"><input type="color" id="lkC2" value="#ffffff" aria-label="Màu 2"><select id="lkMove" aria-label="Chuyển động"><option value="static">Đứng yên</option><option value="sweep">Quét</option><option value="fan">Xoè quạt</option><option value="circle">Xoay tròn</option><option value="ballyhoo">Ballyhoo</option><option value="wave">Sóng</option><option value="focus">Dồn tâm sân khấu</option></select><select id="lkDim" aria-label="Độ sáng"><option value="on">Sáng đều</option><option value="pulse">Thở</option><option value="chase">Chạy đuổi</option><option value="strobe">Chớp</option></select></div>
+    <div class="row sh-look"><label class="hint" for="lkSpd">Tốc độ</label><input type="range" id="lkSpd" min="0.05" max="1.5" step="0.05" value="0.25"><label class="check"><input type="checkbox" id="lkBl"> Blinder</label></div>
     <div class="sh-cues" id="shCues"></div>
     <div class="row sh-tr"><button class="btn sm ic" id="shPlay" aria-label="Play">▶</button><input type="range" id="shTime" min="0" max="30" step="0.01" value="0" aria-label="Thời gian"><span class="mono hint" id="shClock">0:00 / 0:30</span><label class="check"><input type="checkbox" id="shLoop" checked> Loop</label></div>
     <div class="row"><label class="hint" for="shHaze">Khói</label><input type="range" id="shHaze" min="0" max="2" step="0.05" value="1"><label class="check"><input type="checkbox" id="shSpots" checked> Vệt sáng sàn</label></div>
@@ -548,38 +549,43 @@ const DEF_LIB = {
   kDuck: 8,      // kg mỏ vịt, ước tính
   hoistDrop: 0.7, // chiều dài pa lăng + móc + sling thòng dưới mỏ vịt (m), giả định
   eqGap: 0.05,    // khe hở tối thiểu giữa 2 thiết bị dọc thanh (m)
+  // Thư viện đèn / loa / LED mẫu. Kích thước [dọc thanh, sâu, cao] (m) và kg lấy theo 1 model tham khảo cùng loại (ghi ở src);
+  // đèn thật của từng đơn vị khác nhau: chọn mẫu gần nhất rồi sửa kg (và kích thước nếu cần) ở tab Library
   equip: {
-    mh_beam: { name: 'Moving head Beam (chung)', kg: 18, kind: 'point', clamps: 0, hang: 'Omega + cùm kèm sẵn', cat: 'light', src: 'mẫu' },
-    katana: { name: 'Katana (thanh LED quay)', kg: 0, kind: 'point', clamps: 2, hang: 'Cùm', cat: 'light', src: 'nhập kg' },
-    pixelbar: { name: 'Pixel bar', kg: 0, kind: 'point', clamps: 2, hang: 'Cùm', cat: 'light', src: 'nhập kg' },
-    mh_spot: { name: 'Moving head Spot / Profile (chung)', kg: 30, kind: 'point', clamps: 2, cat: 'light', src: 'mẫu' },
-    par: { name: 'Par LED (chung)', kg: 5, kind: 'point', clamps: 1, cat: 'light', src: 'mẫu' },
-    blinder: { name: 'Blinder 4 mắt (chung)', kg: 8, kind: 'point', clamps: 2, cat: 'light', src: 'mẫu' },
-    strobe: { name: 'Strobe / Wash bar (chung)', kg: 10, kind: 'point', clamps: 2, cat: 'light', src: 'mẫu' },
-    la_box: { name: 'Loa line array 1 thùng (chung)', kg: 40, kind: 'point', clamps: 0, cat: 'audio', src: 'mẫu' },
-    la_frame: { name: 'Khung treo loa bumper (chung)', kg: 25, kind: 'point', clamps: 0, cat: 'audio', src: 'mẫu' },
-    led: { name: 'Màn LED cabinet 500×500', kg: 30, kind: 'area', clamps: 0, cat: 'led', src: 'mẫu' },
-    cable: { name: 'Cáp nguồn + tín hiệu trên truss', kg: 2, kind: 'line', clamps: 0, cat: 'cable', src: 'mẫu' }
+    mh_beam: { grp: 'Moving head', name: 'Moving head Beam 7R 230W', kg: 12.8, kind: 'point', clamps: 0, hang: 'Omega + cùm kèm sẵn', cat: 'light', shape: 'mh', dim: [0.307, 0.224, 0.435], beamDeg: 3, src: 'tham khảo Evolite Moving Beam 7R' },
+    mh_beam17: { grp: 'Moving head', name: 'Moving head Beam/Spot 17R 350W', kg: 21, kind: 'point', clamps: 2, hang: 'Omega + cùm', cat: 'light', shape: 'mh', dim: [0.4, 0.3, 0.65], beamDeg: 3, src: 'tham khảo Evolite Hybrid 17R' },
+    mh_spot: { grp: 'Moving head', name: 'Moving head Spot LED 200W', kg: 13.7, kind: 'point', clamps: 2, hang: 'Omega + cùm', cat: 'light', shape: 'mh', dim: [0.334, 0.27, 0.509], beamDeg: 14, src: 'tham khảo Procom LEDE 200S (zoom 7–20°)' },
+    mh_wash: { grp: 'Moving head', name: 'Moving head Wash LED 19×15W zoom', kg: 14.5, kind: 'point', clamps: 2, hang: 'Omega + cùm', cat: 'light', shape: 'wash', dim: [0.366, 0.303, 0.427], beamDeg: 25, src: 'tham khảo Showtec Infinity iW 1915 (zoom 7–50°)' },
+    katana: { grp: 'Moving head', name: 'Katana / moving LED bar', kg: 14, kind: 'point', clamps: 2, hang: 'Omega + cùm', cat: 'light', shape: 'bar', dim: [1.08, 0.32, 0.23], beamDeg: 4, tilt: true, src: 'chưa có datasheet Katana; tham khảo moving bar Eurolite TMH Bar B240' },
+    par: { grp: 'Par / COB / Daylight', name: 'Par LED 54×3W RGBW', kg: 4.2, kind: 'point', clamps: 1, hang: 'Cùm', cat: 'light', shape: 'par', dim: [0.23, 0.23, 0.33], beamDeg: 25, src: 'tham khảo par 54×3W (Guangdong Phoenix), góc 15/25/45°' },
+    cob: { grp: 'Par / COB / Daylight', name: 'Par COB 200W trắng ấm/lạnh', kg: 4, kind: 'point', clamps: 1, hang: 'Cùm', cat: 'light', shape: 'par', dim: [0.234, 0.313, 0.29], beamDeg: 60, src: 'tham khảo Centolight Scenic COB-200W' },
+    daylight: { grp: 'Par / COB / Daylight', name: 'Daylight / Fresnel LED 200W 5600K', kg: 8, kind: 'point', clamps: 1, hang: 'Cùm', cat: 'light', shape: 'par', dim: [0.315, 0.296, 0.33], beamDeg: 40, white: '#f4f6ff', src: 'tham khảo Procom FR 200C (zoom 15–60°)' },
+    pixelbar: { grp: 'Bar / Strobe', name: 'Pixel bar LED 18×3W 1 m', kg: 4, kind: 'point', clamps: 2, hang: 'Cùm', cat: 'light', shape: 'bar', dim: [1.0, 0.07, 0.07], beamDeg: 35, src: 'tham khảo Power Lighting 18×3W' },
+    strobe: { grp: 'Bar / Strobe', name: 'Strobe LED 1000W', kg: 7.92, kind: 'point', clamps: 1, hang: 'Cùm', cat: 'light', shape: 'bar', dim: [0.407, 0.2, 0.154], beamDeg: 90, src: 'tham khảo Showtec Titan Strobe 1000 FX' },
+    blinder: { grp: 'Blinder', name: 'Blinder 2 mắt COB 2×100W', kg: 5.22, kind: 'point', clamps: 1, hang: 'Cùm', cat: 'light', shape: 'blinder', eyes: 2, dim: [0.41, 0.153, 0.224], beamDeg: 70, white: '#ffd9a0', src: 'tham khảo Eurolite Audience Blinder 2×100W' },
+    la_box: { grp: 'Loa', name: 'Loa line array 2×10"', kg: 26, kind: 'point', clamps: 0, hang: 'Bumper + ma ní', cat: 'audio', shape: 'la', dim: [0.78, 0.474, 0.306], src: 'tham khảo Multi-Line LA1421F' },
+    la_frame: { grp: 'Loa', name: 'Khung treo loa bumper', kg: 25, kind: 'point', clamps: 0, hang: 'Ma ní', cat: 'audio', shape: 'bumper', dim: [1.1, 0.5, 0.15], src: 'ước lượng, chưa có model' },
+    led: { grp: 'Màn LED', name: 'Màn LED P3.91 outdoor 500×500', kg: 32, kind: 'area', clamps: 0, hang: 'Thanh treo + cùm', cat: 'led', shape: 'led', dim: [0.5, 0.087, 0.5], src: 'tham khảo Hikvision / Vegoo P3.91: 7,5–8 kg mỗi tấm 0,25 m², dày 85–87 mm' },
+    led26: { grp: 'Màn LED', name: 'Màn LED P2.6 indoor 500×500', kg: 28, kind: 'area', clamps: 0, hang: 'Thanh treo + cùm', cat: 'led', shape: 'led', dim: [0.5, 0.069, 0.5], src: 'tham khảo Hikvision DS-D4626CD-1A: 7 kg mỗi tấm, dày 69 mm' },
+    cable: { grp: 'Khác', name: 'Cáp nguồn + tín hiệu trên truss', kg: 2, kind: 'line', clamps: 0, cat: 'cable', shape: 'cable', dim: [0, 0, 0], src: 'ước lượng' }
   },
-  // Kích thước thiết bị [dọc thanh, sâu, cao] (m) + kiểu mô hình 3D. Số là ước lượng cỡ phổ biến, sửa theo datasheet đèn/loa thật ở tab Library
 
   stock: [3, 2.5, 2, 1.5, 1, 0.5]
 };
 // Kích thước mặc định theo loại (ước lượng cỡ phổ biến, KHÔNG phải số hãng): [dọc thanh, sâu, cao] m
-const SHAPES = { mh: 'Moving head', par: 'Par', blinder: 'Blinder', bar: 'Bar / batten', la: 'Loa line array', bumper: 'Bumper loa', box: 'Hộp' };
-const EQ_DIM = { mh_beam: ['mh', [0.33, 0.25, 0.52]], mh_spot: ['mh', [0.42, 0.3, 0.68]], katana: ['bar', [1.0, 0.2, 0.3]], pixelbar: ['bar', [1.0, 0.1, 0.1]], par: ['par', [0.25, 0.25, 0.3]], blinder: ['blinder', [0.55, 0.2, 0.55]], strobe: ['bar', [1.0, 0.2, 0.15]], la_box: ['la', [1.1, 0.45, 0.35]], la_frame: ['bumper', [1.1, 0.5, 0.15]], led: ['led', [0.5, 0.08, 0.5]], cable: ['cable', [0, 0, 0]] };
-function eqDimDef(k, e) {
-  if (EQ_DIM[k]) return { shape: EQ_DIM[k][0], dim: EQ_DIM[k][1].slice() };
-  if (e.kind === 'area') return { shape: 'led', dim: [0.5, 0.08, 0.5] };
-  if (e.kind === 'line') return { shape: 'cable', dim: [0, 0, 0] };
+const SHAPES = { mh: 'Moving head', wash: 'Moving head wash', par: 'Par / COB / fresnel', blinder: 'Blinder', bar: 'Bar / strobe / katana', la: 'Loa line array', bumper: 'Bumper loa', box: 'Hộp' };
+// Thiết bị mới (nhập GDTF / MVR / CSV hoặc tự thêm) lấy hình khối, kích thước, góc chiếu từ mẫu gần nhất theo tên
+function presetKey(k, e) {
+  if (DEF_LIB.equip[k]) return k;
   const n = ascii(e.name || '').toLowerCase();
-  if (e.cat === 'audio') return /bumper|frame|khung/.test(n) ? { shape: 'bumper', dim: [1.1, 0.5, 0.15] } : { shape: 'la', dim: [1.1, 0.45, 0.35] };
-  if (/par\b|par /.test(n)) return { shape: 'par', dim: [0.25, 0.25, 0.3] };
-  if (/blind|molefay/.test(n)) return { shape: 'blinder', dim: [0.55, 0.2, 0.55] };
-  if (/bar|batten|strobe|katana/.test(n)) return { shape: 'bar', dim: [1.0, 0.15, 0.15] };
-  return { shape: 'mh', dim: [0.38, 0.28, 0.6] };
+  if (e.kind === 'area') return /p2\.?[0-9]|indoor/.test(n) ? 'led26' : 'led';
+  if (e.kind === 'line') return 'cable';
+  if (e.cat === 'audio') return /bumper|frame|khung/.test(n) ? 'la_frame' : 'la_box';
+  const R = [[/katana/, 'katana'], [/blind|molefay/, 'blinder'], [/strobe/, 'strobe'], [/daylight|fresnel|5600/, 'daylight'], [/\bcob\b/, 'cob'], [/wash/, 'mh_wash'], [/17r|350w|hybrid/, 'mh_beam17'], [/beam|\b7r\b|sharpy/, 'mh_beam'], [/spot|profile/, 'mh_spot'], [/pixel|bar|batten/, 'pixelbar'], [/\bpar\b|par ?led|54x|18x/, 'par']];
+  return (R.find(([re]) => re.test(n)) || [0, 'mh_spot'])[1];
 }
-Object.entries(DEF_LIB.equip).forEach(([k, e]) => Object.assign(e, eqDimDef(k, e), { dimSrc: 'ước lượng' }));
+function eqDimDef(k, e) { const d = DEF_LIB.equip[presetKey(k, e)]; return { shape: d.shape, dim: d.dim.slice(), beamDeg: d.beamDeg, ...(d.eyes ? { eyes: d.eyes } : {}), ...(d.tilt ? { tilt: true } : {}), ...(d.white ? { white: d.white } : {}) }; }
+Object.entries(DEF_LIB.equip).forEach(([k, e]) => { if (!e.dim || !e.shape) Object.assign(e, eqDimDef(k, e), { dimSrc: 'ước lượng' }); });
 const KINDS = { flown: 'Thanh treo motor', box: 'Khung vuông treo motor', goal: 'Goalpost 2 chân', grid: 'Ground support 4 chân' };
 
 function sampleProject() {
@@ -639,6 +645,10 @@ let state = loadState() || sampleProject();
   Object.entries(DEF_LIB.systems).forEach(([k, v]) => { if (!state.lib.systems[k]) state.lib.systems[k] = clone(v); });
   if (eq.mh_beam && eq.mh_beam.src === 'mẫu' && !eq.mh_beam.hang) Object.assign(eq.mh_beam, { clamps: 0, hang: 'Omega + cùm kèm sẵn' });
   Object.values(eq).forEach(e => { if (!e.hang) e.hang = HANG[e.kind] || (e.cat === 'audio' ? 'Bumper + ma ní' : 'Cùm'); });
+  // mẫu cũ (bản trước) chưa chỉnh: thay bằng mẫu mới có số tham khảo; đã sửa kg thì giữ kg
+  const OLD = { mh_beam: 18, mh_spot: 30, par: 5, blinder: 8, strobe: 10, la_box: 40, la_frame: 25, katana: 0, pixelbar: 0, led: 30 };
+  Object.entries(OLD).forEach(([k, kg0]) => { const e = eq[k]; if (!e || !['mẫu', 'nhập kg'].includes(e.src)) return; const kg = e.kg; Object.assign(e, clone(DEF_LIB.equip[k])); if (kg !== kg0) e.kg = kg; delete e.dimSrc; });
+  Object.entries(eq).forEach(([k, e]) => { if (!e.grp) e.grp = DEF_LIB.equip[k]?.grp || 'Đã thêm'; if (e.beamDeg === undefined && e.kind === 'point') e.beamDeg = DEF_LIB.equip[presetKey(k, e)]?.beamDeg; });
   Object.entries(eq).forEach(([k, e]) => { if (!e.dim || !e.shape) { const d = eqDimDef(k, e); e.dim = e.dim || d.dim; e.shape = e.shape || d.shape; e.dimSrc = e.dimSrc || 'ước lượng'; } });
 })();
 HIST.cur = histSnap();
@@ -1411,8 +1421,6 @@ function warnings() {
     if (low < 0) out.push({ lv: 'crit', t: `${nm}: thiết bị treo chạm sàn (đáy ở ${fmt(low, 2)} m).` });
     else if (low < 2.3 && st.kind !== 'grid') out.push({ lv: 'warn', t: `${nm}: đáy thiết bị chỉ cách sàn ${fmt(low, 2)} m, kiểm tra lối đi khán giả.` });
   }
-  const sh = invPlan(buildBOM()).rows.filter(r => r.short > 0);
-  if (sh.length) out.push({ lv: 'warn', t: `Kho AZ thiếu ${sh.length} loại: ${sh.slice(0, 4).map(r => `${r.name} (${fmt(r.short)})`).join(', ')}${sh.length > 4 ? '…' : ''}. Xem tab BOM.` });
   return out;
 }
 
@@ -1506,9 +1514,9 @@ function eqGeo(it) {
   const [w, d, h] = eqDim(it), V3 = (x, y, z) => new THREE.Vector3(x, y, z), c = CLAMP_DROP, B = [], Ls = [];
   const hook = () => B.push(boxAt(0.05, c, 0.06, 0, -c / 2, 0));
   const sh = it?.shape || 'mh';
-  if (sh === 'mh') {
-    // đầu quay: đế, càng chữ U, đầu đèn trụ, mắt đèn
-    hook(); const bh = h * 0.24, y0 = -c, R = Math.min(w * 0.36, d * 0.45);
+  if (sh === 'mh' || sh === 'wash') {
+    // đầu quay: đế, càng chữ U, đầu đèn trụ, mắt đèn (wash: đầu to, mặt LED rộng)
+    hook(); const bh = h * 0.24, y0 = -c, R = sh === 'wash' ? Math.min(w * 0.42, d * 0.48) : Math.min(w * 0.36, d * 0.45);
     B.push(boxAt(w * 0.82, bh, d * 0.9, 0, y0 - bh / 2, 0));
     B.push(cyl(V3(0, y0 - bh, 0), V3(0, y0 - bh - 0.03, 0), w * 0.2, 12));
     const ya = y0 - bh - 0.03, al = h * 0.5;
@@ -1516,7 +1524,7 @@ function eqGeo(it) {
     B.push(boxAt(2 * R + 0.09, 0.03, d * 0.32, 0, ya - 0.015, 0));
     const hy0 = ya - h * 0.12, hy1 = -c - h;
     B.push(cyl(V3(0, hy0, 0), V3(0, hy1 + 0.012, 0), R, 16));
-    Ls.push(cyl(V3(0, hy1 + 0.012, 0), V3(0, hy1, 0), R * 0.78, 16));
+    Ls.push(cyl(V3(0, hy1 + 0.012, 0), V3(0, hy1, 0), R * (sh === 'wash' ? 0.9 : 0.78), 16));
   } else if (sh === 'par') {
     hook(); const R = Math.min(w, d) * 0.45, dir = V3(0, -Math.cos(0.6), Math.sin(0.6)), C = V3(0, -c - h * 0.55, 0);
     const p1 = C.clone().addScaledVector(dir, -h * 0.45), p2 = C.clone().addScaledVector(dir, h * 0.45);
@@ -1528,7 +1536,8 @@ function eqGeo(it) {
     B.push(boxAt(0.04, 0.04, 0.04, -w * 0.3, -c - 0.02, 0), boxAt(0.04, 0.04, 0.04, w * 0.3, -c - 0.02, 0), boxAt(w * 0.7, 0.02, 0.04, 0, -c - 0.03, 0));
     B.push(boxAt(w, h, d, 0, y, 0));
     const r = Math.min(w, h) * 0.2;
-    [-1, 1].forEach(i => [-1, 1].forEach(j => Ls.push(cyl(V3(i * w / 4, y + j * h / 4, d / 2), V3(i * w / 4, y + j * h / 4, d / 2 + 0.012), r, 14))));
+    const P = (it?.eyes || 4) === 2 ? [[-1, 0], [1, 0]] : [[-1, -1], [-1, 1], [1, -1], [1, 1]], rr = (it?.eyes || 4) === 2 ? Math.min(w / 4, h / 2) * 0.8 : r;
+    P.forEach(([i, j]) => Ls.push(cyl(V3(i * w / 4, y + j * h / 4, d / 2), V3(i * w / 4, y + j * h / 4, d / 2 + 0.012), rr, 16)));
   } else if (sh === 'bar') {
     const y = -c - 0.02 - h / 2;
     [-1, 1].forEach(sx => { B.push(boxAt(0.05, c, 0.06, sx * w * 0.32, -c / 2, 0), boxAt(0.03, 0.02 + h * 0.2, 0.03, sx * w * 0.32, -c - 0.01, 0)); });
@@ -2578,11 +2587,11 @@ function glowTex() {
 }
 // điểm phát và hướng gốc của từng loại đèn trong hệ toạ độ thiết bị (khớp với eqGeo)
 function emitters(it) {
-  const [w, d, h] = eqDim(it), c = CLAMP_DROP, V = (x, y, z) => new THREE.Vector3(x, y, z), sh = it.shape;
-  if (sh === 'mh') return [{ o: V(0, -c - h, 0), d: V(0, -1, 0), ang: w < 0.37 ? 4 : 14, mover: true }];
-  if (sh === 'par') { const dir = V(0, -Math.cos(0.6), Math.sin(0.6)); return [{ o: V(0, -c - h * 0.55, 0).addScaledVector(dir, h * 0.47), d: dir, ang: 25 }]; }
-  if (sh === 'blinder') { const y = -c - 0.04 - h / 2, dir = V(0, -0.35, 1).normalize(); return [-1, 1].flatMap(i => [-1, 1].map(j => ({ o: V(i * w / 4, y + j * h / 4, d / 2 + 0.01), d: dir, ang: 45, short: true }))); }
-  if (sh === 'bar') { const y = -c - 0.02 - h / 2, dir = V(0, -0.55, 1).normalize(); return [-1, 0, 1].map(i => ({ o: V(i * w / 3, y, d / 2 + 0.01), d: dir, ang: 18, tilter: true })); }
+  const [w, d, h] = eqDim(it), c = CLAMP_DROP, V = (x, y, z) => new THREE.Vector3(x, y, z), sh = it.shape, A = it.beamDeg, wh = it.white;
+  if (sh === 'mh' || sh === 'wash') return [{ o: V(0, -c - h, 0), d: V(0, -1, 0), ang: A ?? (sh === 'wash' ? 25 : 4), mover: true, wh }];
+  if (sh === 'par') { const dir = V(0, -Math.cos(0.6), Math.sin(0.6)); return [{ o: V(0, -c - h * 0.55, 0).addScaledVector(dir, h * 0.47), d: dir, ang: A ?? 25, wh }]; }
+  if (sh === 'blinder') { const y = -c - 0.04 - h / 2, dir = V(0, -0.35, 1).normalize(), P = (it.eyes || 4) === 2 ? [[-1, 0], [1, 0]] : [[-1, -1], [-1, 1], [1, -1], [1, 1]]; return P.map(([i, j]) => ({ o: V(i * w / 4, y + j * h / 4, d / 2 + 0.01), d: dir, ang: A ?? 60, short: true, wh: wh || '#ffd9a0' })); }
+  if (sh === 'bar') { const y = -c - 0.02 - h / 2, dir = V(0, -0.55, 1).normalize(), n = w > 0.6 ? 3 : 1; return Array.from({ length: n }, (_, k) => ({ o: V(n === 1 ? 0 : (k - 1) * w / 3, y, d / 2 + 0.01), d: dir, ang: A ?? 18, tilter: !!it.tilt, mover: false, wh })); }
   return [];
 }
 function showBuild() {
@@ -2593,8 +2602,8 @@ function showBuild() {
   const lib = LIB(), count = {};
   partObjs.forEach(m => {
     const p = m.userData.part; if (p.cat === 'ledcab') { m.userData.mat0 = m.material; return; }
-    if (p.cat !== 'eq') return; const it = lib.equip[p.key.split('|')[1]]; if (!it || !['mh', 'par', 'blinder', 'bar'].includes(it.shape)) return;
-    const g = it.shape, i = count[g] = (count[g] || 0) + 1;
+    if (p.cat !== 'eq') return; const it = lib.equip[p.key.split('|')[1]]; if (!it || !['mh', 'wash', 'par', 'blinder', 'bar'].includes(it.shape)) return;
+    const g = it.shape === 'wash' ? 'mh' : it.shape, i = count[g] = (count[g] || 0) + 1;
     emitters(it).forEach((em, k) => {
       const beam = new THREE.Mesh(BEAM_GEO, beamMat()), spot = new THREE.Mesh(SPOT_GEO, beamMat(SPOT_FS, `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`));
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
@@ -2656,13 +2665,13 @@ function showTick() {
     const n = SHOW.count[f.g] || 1, on = G.includes(f.g) || (f.g === 'blinder' && c.blinder && c.blinder !== 'off');
     let I = on ? fxDim(c, f.i, n, lt, f.g) * Math.max(0, fade) : 0;
     fxColor(c, f.g === 'bar' ? f.i * 3 + f.k : f.i, f.g === 'bar' ? n * 3 : n, lt, _c);
-    if (f.g === 'blinder') _c.set('#ffd9a0');
+    if (f.em.wh) _c.set(f.em.wh);
     f.mesh.getWorldQuaternion(_sq); f.mesh.localToWorld(_o.copy(f.em.o));
     const dir = _v.copy(f.em.d);
     if (f.em.mover) {
       if (c.move === 'focus') dir.copy(focus).sub(_o).normalize();
       else { const [pan, tilt] = fxMove(c, f.i, n, lt); dir.set(Math.sin(tilt) * Math.sin(pan), -Math.cos(tilt), Math.sin(tilt) * Math.cos(pan)).applyQuaternion(_sq); }
-    } else { if (f.em.tilter && ['wave', 'sweep'].includes(c.move)) { const [, tl] = fxMove({ ...c, move: 'wave' }, f.i, n, lt); dir.set(0, -Math.cos(tl + 0.4), Math.sin(tl + 0.4)); } dir.applyQuaternion(_sq); }
+    } else { if (f.em.tilter && c.move !== 'static' && c.move !== 'focus') { const [, tl] = fxMove({ ...c, move: 'wave' }, f.i, n, lt); dir.set(0, -Math.cos(tl + 0.4), Math.sin(tl + 0.4)); } dir.applyQuaternion(_sq); }
     const ang = (f.em.mover && c.beam ? clamp(+c.beam, 2, 40) : f.em.ang) * Math.PI / 180;
     let L = f.em.short ? 2.2 : 14, hit = null;
     if (dir.y < -0.05) {
@@ -2694,7 +2703,7 @@ function setShow(on) {
   if (on) {
     if (ui.explode) setExplode(false); if (spTarget) setSplit(false); if (measure.on) $('#btnMeasure').click();
     showBuild(); renderShowUI(); SHOW.last = performance.now(); frameHook = showTick; setPlay(true);
-    initShowAI();
+    readLook();
   } else {
     if (SHOW.rec) recStop(true);
     frameHook = null; setPlay(false);
@@ -2710,47 +2719,14 @@ $('#shTime').addEventListener('input', e => { SHOW.t = +e.target.value; SHOW.dir
 $('#shHaze').addEventListener('input', e => { SHOW.haze = +e.target.value; });
 $('#shSpots').addEventListener('change', e => { SHOW.spots = e.target.checked; });
 $('#shCues').addEventListener('click', e => { const b = e.target.closest('[data-cue]'); if (!b) return; let a = 0; for (let k = 0; k < +b.dataset.cue; k++) a += Math.max(0.5, +SHOW.prog.cues[k].dur || 4); SHOW.t = a + 0.001; SHOW.dirty = true; });
-$('#shBase').addEventListener('click', () => { SHOW.prog = SHOW_BASE; SHOW.t = 0; renderShowUI(); setPlay(true); });
-// AI soạn kịch bản: gửi danh sách đèn đang có + mô tả của người dùng, nhận về JSON cue
-const SHOW_MOVES = ['static', 'sweep', 'fan', 'circle', 'ballyhoo', 'wave', 'focus'], SHOW_DIMS = ['on', 'pulse', 'chase', 'strobe', 'random'], SHOW_CM = ['solid', 'alt', 'cycle', 'rainbow'];
-function cleanProg(o) {
-  const hex = v => /^#[0-9a-f]{6}$/i.test(String(v)) ? String(v) : null;
-  const cues = (Array.isArray(o?.cues) ? o.cues : []).slice(0, 16).map((c, k) => ({
-    name: String(c.name || `Cue ${k + 1}`).slice(0, 24), dur: clamp(+c.dur || 4, 1, 30),
-    colors: (Array.isArray(c.colors) ? c.colors.map(hex).filter(Boolean) : []).slice(0, 4).concat(Array.isArray(c.colors) && c.colors.some(hex) ? [] : ['#ffffff']),
-    colorMode: SHOW_CM.includes(c.colorMode) ? c.colorMode : 'solid', move: SHOW_MOVES.includes(c.move) ? c.move : 'static', dimmer: SHOW_DIMS.includes(c.dimmer) ? c.dimmer : 'on',
-    speed: clamp(+c.speed || 0.3, 0.03, 3), beam: c.beam ? clamp(+c.beam, 2, 40) : undefined, blinder: ['off', 'hit', 'strobe'].includes(c.blinder) ? c.blinder : 'off',
-    groups: (Array.isArray(c.groups) ? c.groups.filter(g => ['mh', 'par', 'bar', 'blinder'].includes(g)) : []).concat(Array.isArray(c.groups) && c.groups.length ? [] : ['mh', 'par', 'bar'])
-  }));
-  return cues.length ? { title: String(o.title || 'AI show').slice(0, 40) + ' (AI)', cues } : null;
+$('#shBase').addEventListener('click', () => { SHOW.prog = SHOW_BASE; ['lkC1', 'lkC2'].forEach(k => { $('#' + k).value = '#ffffff'; }); $('#lkMove').value = 'static'; $('#lkDim').value = 'on'; $('#lkBl').checked = false; SHOW.t = 0; renderShowUI(); setPlay(true); });
+// Look tự chỉnh: 2 màu, chuyển động, độ sáng, tốc độ; áp ngay cho mọi đèn trên khung
+function readLook() {
+  const c1 = $('#lkC1').value, c2 = $('#lkC2').value;
+  SHOW.prog = { title: 'Look tự chỉnh', cues: [{ name: 'Look', dur: 60, colors: c1 === c2 ? [c1] : [c1, c2], colorMode: c1 === c2 ? 'solid' : 'alt', move: $('#lkMove').value, dimmer: $('#lkDim').value, speed: +$('#lkSpd').value, blinder: $('#lkBl').checked ? 'hit' : 'off', groups: ['mh', 'par', 'bar', 'blinder'] }] };
+  renderShowUI();
 }
-let sampleNS, shCtl = null;
-async function initShowAI() {
-  if (sampleNS === undefined) { try { sampleNS = window.claude?.use ? await window.claude.use('sample') : null; } catch (e) { sampleNS = null; } }
-  $('#shAI').hidden = !sampleNS;
-  if (!sampleNS) $('#shMsg').textContent = 'AI soạn cue chỉ chạy khi mở link trong claude.ai. Ngoài đó chỉ có đèn sáng tĩnh.';
-}
-$('#shGen').addEventListener('click', async () => {
-  const want = $('#shPrompt').value.trim(); if (!want) { $('#shPrompt').focus(); return; }
-  const inv = Object.entries(SHOW.count || {}).map(([g, n]) => `${g}: ${n}`).join(', ') || 'none';
-  const prompt = `You program stage lighting for a live-event preview. Write a cue list for this description (Vietnamese is fine): "${want.slice(0, 600)}".
-Rig: ${inv} (mh = moving heads, par = LED pars, bar = pixel/strobe bars, blinder = audience blinders). Stage is in front of the truss.
-Reply with only JSON: {"title": string, "cues": [{"name": short Vietnamese name, "dur": seconds 2-15, "colors": ["#rrggbb", ...1-4], "colorMode": "solid|alt|cycle|rainbow", "move": "static|sweep|fan|circle|ballyhoo|wave|focus", "dimmer": "on|pulse|chase|strobe|random", "speed": cycles per second 0.05-2, "beam": degrees 3-30 for moving heads, "blinder": "off|hit|strobe", "groups": ["mh","par","bar","blinder"]}]}.
-4-12 cues, total 20-60 seconds unless the description says otherwise. Build energy with the music arc; use strobe and blinder sparingly.`;
-  shCtl = new AbortController(); $('#shGen').disabled = true; $('#shStop').hidden = false; $('#shMsg').textContent = 'Thinking…';
-  try {
-    const o = await sampleNS.json(prompt, { signal: shCtl.signal, cache: false, onText: () => { $('#shMsg').textContent = 'Đang soạn cue…'; } });
-    const pr = cleanProg(o); if (!pr) throw { code: 'invalid_json' };
-    SHOW.ai = pr; SHOW.prog = pr; SHOW.t = 0;
-    renderShowUI(); setPlay(true); $('#shMsg').textContent = `AI soạn ${pr.cues.length} cue · ${fmt(showTotal(), 0)} s. Bấm từng cue để xem.`;
-  } catch (e) {
-    const M = { cancelled: '', not_granted: 'Chưa cho phép trang dùng Claude.', sampling_disabled: 'Tài khoản này chưa bật dùng Claude trong artifact.', rate_limited: 'Gọi AI nhiều quá, chờ chút rồi thử lại.', invalid_json: 'AI trả về không đọc được, bấm Generate lần nữa.', refused: 'AI từ chối mô tả này, đổi cách mô tả.' };
-    $('#shMsg').textContent = M[e?.code] ?? 'AI lỗi tạm thời, thử lại.';
-    if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled'].includes(e?.code)) $('#shAI').hidden = true;
-  } finally { $('#shGen').disabled = false; $('#shStop').hidden = true; shCtl = null; }
-});
-$('#shStop').addEventListener('click', () => shCtl?.abort());
-$('#shPrompt').addEventListener('keydown', e => { if (e.key === 'Enter') $('#shGen').click(); });
+['lkC1', 'lkC2', 'lkMove', 'lkDim', 'lkSpd', 'lkBl'].forEach(k => $('#' + k).addEventListener('input', readLook));
 // Xuất: ảnh PNG khung hình hiện tại · clip quay lại cả show từ đầu (mp4 nếu trình duyệt hỗ trợ, không thì webm)
 $('#shSnap').addEventListener('click', () => {
   renderer.render(scene, camera);
@@ -2946,7 +2922,7 @@ async function readGDTF(zip) {
 function addEquip(name, kg, src) {
   const lib = LIB(); const found = Object.entries(lib.equip).find(([, e]) => e.name === name);
   if (found) { if (Number.isFinite(kg) && kg > 0) found[1].kg = kg; found[1].src = src; return found[0]; }
-  const key = 'x' + uid(); lib.equip[key] = { name, kg: Number.isFinite(kg) ? kg : 0, kind: 'point', clamps: 2, cat: 'light', src }; Object.assign(lib.equip[key], eqDimDef(key, lib.equip[key]), { dimSrc: 'ước lượng' }); return key;
+  const key = 'x' + uid(); lib.equip[key] = { grp: 'Đã thêm', name, kg: Number.isFinite(kg) ? kg : 0, kind: 'point', clamps: 2, cat: 'light', src }; Object.assign(lib.equip[key], eqDimDef(key, lib.equip[key]), { dimSrc: `theo mẫu ${DEF_LIB.equip[presetKey(key, lib.equip[key])].name}` }); return key;
 }
 async function importFiles(files) {
   const results = [];
@@ -3124,7 +3100,7 @@ function tbHTML() {
   if (!st) return imp + '<div class="hint">Chọn một khung ở tab Khung để gắn thiết bị.</div>';
   const g = RES.find(r => r.st.id === st.id), i = state.structs.indexOf(st), bmSel = g.beams[state.sel.bi] || g.beams[0];
   const beamOpt = sel => g.beams.map((b, bi) => `<option value="${bi}" ${bi == sel ? 'selected' : ''}>${b.label} (${fmt(b.L, 1)} m)</option>`).join('');
-  const eqOpts = Object.entries(lib.equip).map(([k, v]) => `<option value="${k}">${esc(v.name)} · ${fmt(v.kg, 1)} ${v.kind === 'area' ? 'kg/m²' : v.kind === 'line' ? 'kg/m' : 'kg'}</option>`).join('');
+  const eqOpts = eqGroups(lib).map(([gn, rows]) => `<optgroup label="${esc(gn)}">${rows.map(([k, v]) => `<option value="${k}">${esc(v.name)} · ${fmt(v.kg, 1)} ${v.kind === 'area' ? 'kg/m²' : v.kind === 'line' ? 'kg/m' : 'kg'}</option>`).join('')}</optgroup>`).join('');
   // Danh sách đang treo + tổng theo loại (để tính cùm)
   const unit = it => it.kind === 'area' ? 'kg/m²' : it.kind === 'line' ? 'kg/m' : 'kg';
   const qtyOf = (e, it) => it.kind === 'area' ? Math.round((e.w || 1) * (e.h || 1) / 0.25) * (e.qty || 1) : it.kind === 'line' ? (e.len || 0) : Math.max(0, e.qty || 1);
@@ -3188,6 +3164,12 @@ function tbHTML() {
   </div></div></details>
   <details class="more"><summary>Tra khối lượng từ GDTF / MVR / danh sách</summary>${imp}</details>`;
 }
+// thư viện thiết bị xếp theo nhóm (thứ tự nhóm theo mẫu, nhóm "Đã thêm" cuối)
+function eqGroups(lib) {
+  const order = [...new Set(Object.values(DEF_LIB.equip).map(e => e.grp))], m = new Map();
+  Object.entries(lib.equip).forEach(([k, e]) => { const g = e.grp || 'Đã thêm'; if (!m.has(g)) m.set(g, []); m.get(g).push([k, e]); });
+  return [...m.entries()].sort((a, b) => (order.indexOf(a[0]) + 1 || 99) - (order.indexOf(b[0]) + 1 || 99));
+}
 function libHTML() {
   const lib = LIB();
   const sk = lib.systems[ui.libSys] ? ui.libSys : (curG()?.st.sys in lib.systems ? curG().st.sys : Object.keys(lib.systems)[0]);
@@ -3223,10 +3205,14 @@ function libHTML() {
   const mt = Object.entries(lib.materials).map(([k, m]) => `<tr><td>${esc(m.name)}</td>${['E', 'rho', 'fy', 'haz', 'gamma'].map(f => `<td class="n"><input type="number" step="${f === 'haz' || f === 'gamma' ? 0.05 : 1}" value="${m[f]}" data-k="lib.materials.${k}.${f}" aria-label="${f}"></td>`).join('')}<td class="n">${fmt(m.fy * m.haz / m.gamma, 1)}</td></tr>`).join('');
   const cn = Object.entries(lib.conns).map(([k, c]) => `<tr><td>${esc(c.name)}</td><td class="n"><input type="number" step="0.05" value="${c.eff}" data-k="lib.conns.${k}.eff" aria-label="hiệu suất"></td><td class="n"><input type="number" step="0.05" value="${c.kgChord}" data-k="lib.conns.${k}.kgChord" aria-label="kg mỗi ống"></td><td>${c.parts.map(p => `${p[1]}× ${esc(p[0])}`).join('<br>')}</td></tr>`).join('');
   const ho = lib.hoists.map((h, i) => `<tr><td class="n">${tons(h.wll)}</td><td class="n"><input type="number" step="1" value="${h.kg}" data-k="lib.hoists.${i}.kg" aria-label="kg pa lăng"></td><td class="n" style="white-space:nowrap">${[0, 1, 2].map(j => `<input type="number" step="10" min="0" value="${Math.round(hoistDim(h.wll)[j] * 1000)}" data-k="lib.hoists.${i}.dim.${j}" data-scale="0.001" data-hdim="${i}" aria-label="${['rộng', 'sâu', 'cao'][j]} mm" style="width:50px">`).join('×')}${h.dim ? '' : '<br><span class="hint">ước lượng</span>'}</td></tr>`).join('');
-  const eq = Object.entries(lib.equip).map(([k, e]) => `<tr><td><input class="w" value="${esc(e.name)}" data-k="lib.equip.${k}.name" data-text="1" aria-label="tên"></td><td class="n"><input type="number" step="0.5" value="${e.kg}" data-k="lib.equip.${k}.kg" aria-label="kg"></td><td>${e.kind === 'area' ? 'kg/m²' : e.kind === 'line' ? 'kg/m' : 'kg/cái'}</td><td class="n"><input type="number" step="1" value="${e.clamps}" data-k="lib.equip.${k}.clamps" aria-label="kẹp"></td>
+  const used = new Set(state.structs.flatMap(st => st.eq.map(e => e.lib)));
+  const eqRowL = ([k, e]) => `<tr data-cgb="Q:${esc(e.grp || 'Đã thêm')}"><td><input class="w" value="${esc(e.name)}" data-k="lib.equip.${k}.name" data-text="1" aria-label="tên"></td><td class="n"><input type="number" step="0.1" value="${e.kg}" data-k="lib.equip.${k}.kg" aria-label="kg"></td><td>${e.kind === 'area' ? 'kg/m²' : e.kind === 'line' ? 'kg/m' : 'kg/cái'}</td><td class="n"><input type="number" step="1" value="${e.clamps}" data-k="lib.equip.${k}.clamps" aria-label="kẹp"></td>
     <td>${e.kind === 'point' ? `<select data-k="lib.equip.${k}.shape" aria-label="kiểu mô hình">${Object.entries(SHAPES).map(([v, t]) => `<option value="${v}" ${e.shape === v ? 'selected' : ''}>${t}</option>`).join('')}</select>` : '—'}</td>
-    <td class="n" style="white-space:nowrap">${e.kind === 'point' ? [0, 1, 2].map(j => `<input type="number" step="10" min="0" value="${Math.round(eqDim(e)[j] * 1000)}" data-k="lib.equip.${k}.dim.${j}" data-scale="0.001" aria-label="${['dọc thanh', 'sâu', 'cao'][j]} mm" style="width:52px">`).join('×') : '—'}${e.kind === 'point' && e.dimSrc === 'ước lượng' ? '<br><span class="hint">ước lượng</span>' : ''}</td>
-    <td class="src">${esc(e.src || '')}</td></tr>`).join('');
+    <td class="n" style="white-space:nowrap">${e.kind === 'point' ? [0, 1, 2].map(j => `<input type="number" step="10" min="0" value="${Math.round(eqDim(e)[j] * 1000)}" data-k="lib.equip.${k}.dim.${j}" data-scale="0.001" aria-label="${['dọc thanh', 'sâu', 'cao'][j]} mm" style="width:52px">`).join('×') : '—'}${e.kind === 'point' && e.dimSrc ? `<br><span class="hint">${esc(e.dimSrc)}</span>` : ''}</td>
+    <td class="n">${e.kind === 'point' && e.cat === 'light' ? `<input type="number" step="1" min="1" max="90" value="${e.beamDeg ?? ''}" data-k="lib.equip.${k}.beamDeg" aria-label="góc chiếu" style="width:44px">` : '—'}</td>
+    <td class="src">${esc(e.src || '')}</td><td>${!DEF_LIB.equip[k] && !used.has(k) ? `<button class="btn sm ic danger" data-act="eq-libdel" data-k2="${k}" title="Xoá khỏi thư viện" aria-label="Xoá">✕</button>` : ''}</td></tr>`;
+  const eq = eqGroups(lib).map(([gn, rows]) => `<tr class="gh" data-cg="Q:${esc(gn)}"><td colspan="9">${esc(gn)} <span class="hint">${rows.length}</span></td></tr>` + rows.map(eqRowL).join('')).join('');
+  const tpl = Object.entries(DEF_LIB.equip).filter(([, e]) => e.kind !== 'line').map(([k, e]) => `<option value="${k}">${esc(e.grp)} · ${esc(e.name)}</option>`).join('');
   return `
   <div class="hint">Số tham khảo · sửa theo hàng thật AZ trước khi dùng.</div>
   <h3>Hệ truss</h3>
@@ -3246,7 +3232,11 @@ function libHTML() {
   <h3>Cách nối</h3>
   <div class="tblwrap"><table class="lib"><thead><tr><th>Kiểu</th><th class="n">Hiệu suất</th><th class="n">kg/ống</th><th>Phụ kiện mỗi ống chủ</th></tr></thead><tbody>${cn}</tbody></table></div>
   <h3>Thiết bị</h3>
-  <div class="tblwrap"><table class="lib"><thead><tr><th>Thiết bị</th><th class="n">Tải</th><th>Đơn vị</th><th class="n">Kẹp</th><th>Mô hình</th><th class="n">Dọc × sâu × cao (mm)</th><th>Nguồn</th></tr></thead><tbody>${eq}</tbody></table></div>
+  <div class="card"><div class="card-b" style="padding-top:10px"><span class="lbl">Thêm đèn của mình từ mẫu</span>
+    <div class="fields"><div class="f wide"><label for="tplKey">Mẫu gần nhất</label><select id="tplKey">${tpl}</select></div>
+      <div class="f"><label for="tplName">Tên đèn</label><input id="tplName" placeholder="vd Beam 7R kho AZ"></div><div class="f"><label for="tplKg">Cân nặng <span class="unit">(kg)</span></label><input id="tplKg" type="number" step="0.1" min="0"></div></div>
+    <div class="row"><button class="btn sm primary" data-act="eq-tpl">Thêm vào thư viện</button><span class="hint">Lấy hình khối, kích thước, góc chiếu của mẫu; sửa tiếp trong bảng dưới.</span></div></div></div>
+  <div class="tblwrap"><table class="lib"><thead><tr><th>Thiết bị</th><th class="n">Tải</th><th>Đơn vị</th><th class="n">Kẹp</th><th>Mô hình</th><th class="n">Dọc × sâu × cao (mm)</th><th class="n">Góc °</th><th>Nguồn</th><th></th></tr></thead><tbody>${eq}</tbody></table></div>
   <div class="row"><button class="btn sm danger" data-act="lib-reset">Khôi phục thư viện mặc định</button></div>`;
 }
 
@@ -3376,6 +3366,12 @@ left.addEventListener('click', e => {
     delete state.lib.systems[b.dataset.k]; ui.libSys = null; schedule(true, true); return;
   }
   if (act === 'imp-text') { const res = parseList($('#impText').value, 'dán tay'); schedule(true); showImportResults(res); return; }
+  if (act === 'eq-tpl') {
+    const k0 = $('#tplKey').value, base = DEF_LIB.equip[k0], name = $('#tplName').value.trim() || `${base.name} (của mình)`, kg = parseFloat(String($('#tplKg').value).replace(',', '.'));
+    const key = 'u' + uid(); state.lib.equip[key] = { ...clone(base), grp: 'Đã thêm', name, kg: Number.isFinite(kg) ? kg : base.kg, src: `theo mẫu ${base.name}${Number.isFinite(kg) ? '' : ' · kg chưa nhập, đang lấy kg mẫu'}` };
+    schedule(true, true); toast(`Đã thêm ${name} vào nhóm "Đã thêm"`); return;
+  }
+  if (act === 'eq-libdel') { delete state.lib.equip[b.dataset.k2]; schedule(true, true); return; }
   if (act === 'lib-reset') {
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Bấm lần nữa: mất mọi chỉnh sửa thư viện'; return; }
     state.lib = clone(DEF_LIB); schedule(true, true); toast('Đã khôi phục thư viện'); return;
@@ -3556,67 +3552,12 @@ function renderBOM() {
     <div class="row"><button class="btn primary sm" id="btnBung">${ui.explode ? 'Lắp lại khung' : 'Bung item trên 3D'}</button><button class="btn sm" id="btnCsv">Sao chép bảng</button><button class="btn sm" id="btnCsvDl">Tải CSV</button></div>
     <div class="tblwrap"><table><thead><tr><th>Hạng mục</th><th>Quy cách</th><th class="n">SL</th><th class="n">kg</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="hint">Thiết bị trên khung: ${fmt(eqkg)} kg · KL phụ kiện là số ước tính.</div>
-    ${invHTML(items)}`;
+`;
   $('#btnCsv').onclick = () => copyText(bomCSV(items), 'Đã sao chép bảng, dán vào Excel/Sheets');
   $('#btnCsvDl').onclick = () => saveFile(`${fileBase()}_BocItem.csv`, '﻿' + bomCSV(items, ','));
   $('#btnBung').onclick = () => setExplode(!ui.explode);
-  $('#rp-bom').querySelectorAll('[data-inv]').forEach(el => el.addEventListener('change', () => { const v = el.value.trim(); setInv(el.dataset.inv, v === '' ? undefined : Math.max(0, Math.round(+v) || 0), el.dataset.nm); renderRight(); }));
-  $('#btnInvDl').onclick = () => saveFile(`${yymmdd()}_KhoAZ.csv`, '\ufeff' + 'key;item;qty\n' + Object.entries(loadInv()).map(([k, o]) => `${k};${o.name || ''};${o.qty}`).join('\n'));
-  $('#btnInvIn').onclick = () => {
-    openModal('Nạp kho AZ', `<div class="hint">Mỗi dòng: tên item (như cột Item) hoặc key; số lượng.</div><textarea id="invText" spellcheck="false" placeholder="Truss F44 40×40 · 3 m; 12"></textarea><div class="row"><button class="btn primary" id="invGo">Nạp</button></div>`);
-    $('#invGo').onclick = () => {
-      const byName = new Map(invPlan(buildBOM()).rows.map(r => [r.name.toLowerCase(), r.k])); let n = 0;
-      $('#invText').value.split(/\r?\n/).forEach(l => { const f = l.split(/[;\t,]/).map(x => x.trim()).filter(Boolean); if (f.length < 2) return; const q = parseFloat(f[f.length - 1]); if (!Number.isFinite(q)) return; const k = f[0].includes('|') ? f[0] : byName.get(f[0].toLowerCase()); if (!k) return; setInv(k, Math.max(0, Math.round(q)), f.length > 2 ? f[1] : f[0]); n++; });
-      $('#modal').hidden = true; toast(`Đã nạp ${n} dòng kho`); renderRight();
-    };
-  };
 }
-/* ---------- Kho AZ: tồn kho lưu riêng trên máy, dùng chung mọi dự án ---------- */
-const INV_KEY = 'truss-planner-inv';
-function loadInv() { try { return JSON.parse(localStorage.getItem(INV_KEY) || '{}'); } catch (e) { return {}; } }
-function setInv(k, qty, name) { const o = loadInv(); if (qty === undefined) delete o[k]; else o[k] = { qty, name }; try { localStorage.setItem(INV_KEY, JSON.stringify(o)); } catch (e) {} }
-const invKey = i => i.key || `${i.name}|${i.spec}`;
-function invPlan(items) {
-  const INV = loadInv(), need = new Map(), have = k => INV[k]?.qty;
-  items.forEach(i => { const k = invKey(i), o = need.get(k) || { k, name: i.name, grp: i.grp, qty: 0 }; o.qty += i.qty; need.set(k, o); });
-  const rows = [...need.values()].map(o => ({ ...o, have: have(o.k), short: have(o.k) === undefined ? null : Math.max(0, Math.ceil(o.qty - have(o.k))) }));
-  // Gợi ý ghép: thiếu cây dài thì ghép từ cây ngắn cùng hệ còn dư; hết thì chỉ hệ cùng cỡ còn dư
-  const sugg = [], bySys = {};
-  new Set([...Object.keys(INV), ...need.keys()].filter(k => k.startsWith('truss|'))).forEach(k => { const [, sys, len] = k.split('|'); (bySys[sys] ||= {})[len] = { need: need.get(k)?.qty || 0, have: have(k) }; });
-  for (const [sys, L] of Object.entries(bySys)) {
-    const surplus = {}; Object.entries(L).forEach(([len, o]) => { if (o.have !== undefined && o.have > o.need) surplus[len] = o.have - o.need; });
-    const nm = sysOf(sys).name;
-    Object.entries(L).filter(([, o]) => o.have !== undefined && o.need > o.have).sort((a, b) => b[0] - a[0]).forEach(([len, o]) => {
-      let miss = o.need - o.have; const combos = {};
-      while (miss > 0) { const c = findCombo(+len, surplus); if (!c) break; c.forEach(l => surplus[l]--); const ck = c.map(l => fmtL(+l)).join(' + '); combos[ck] = (combos[ck] || 0) + 1; miss--; }
-      Object.entries(combos).forEach(([c, n]) => sugg.push({ lv: 'ok', t: `${nm}: ${n} cây ${fmtL(+len)} m → ghép ${c} m (thêm ${n * (c.split('+').length - 1)} mối nối)` }));
-      if (miss > 0) {
-        const alt = Object.keys(LIB().systems).filter(s2 => s2 !== sys && sameSize(s2, sys) && (have(`truss|${s2}|${len}`) || 0) - (need.get(`truss|${s2}|${len}`)?.qty || 0) > 0);
-        sugg.push({ lv: 'crit', t: `${nm}: còn thiếu ${miss} cây ${fmtL(+len)} m${alt.length ? ` · cùng cỡ còn dư: ${alt.map(a => sysOf(a).name).join(', ')} (kiểm tra khớp nối)` : ' · cần thuê / mượn'}` });
-      }
-    });
-  }
-  return { rows, sugg };
-}
-// Ít cây nhất (tối đa 4) có tổng đúng L từ các cây ngắn hơn còn dư
-function findCombo(L, surplus) {
-  const lens = Object.keys(surplus).filter(l => surplus[l] > 0 && +l < L - 1e-6).sort((a, b) => b - a);
-  let best = null; const use = {};
-  (function dfs(rem, i, cur) {
-    if (Math.abs(rem) < 1e-6) { if (!best || cur.length < best.length) best = cur.slice(); return; }
-    if (cur.length >= (best ? best.length - 1 : 4)) return;
-    for (let j = i; j < lens.length; j++) { const l = lens[j]; if (+l > rem + 1e-6 || (use[l] || 0) >= surplus[l]) continue; use[l] = (use[l] || 0) + 1; cur.push(l); dfs(rem - l, j, cur); cur.pop(); use[l]--; }
-  })(L, 0, []);
-  return best;
-}
-function invHTML(items) {
-  const { rows, sugg } = invPlan(items), known = rows.filter(r => r.have !== undefined).length;
-  const tr = rows.filter(r => !r.grp.startsWith('6.')).map(r => `<tr><td>${esc(r.name)}</td><td class="n">${fmt(r.qty, Number.isInteger(r.qty) ? 0 : 1)}</td><td class="n"><input type="number" min="0" step="1" data-inv="${esc(r.k)}" data-nm="${esc(r.name)}" value="${r.have ?? ''}" aria-label="Kho ${esc(r.name)}"></td><td class="n ${r.short > 0 ? 'short' : ''}">${r.short === null ? '—' : r.short > 0 ? fmt(r.short) : '✓'}</td></tr>`).join('');
-  return `<h3 data-cg="B:kho">Kho AZ</h3><div data-cgb="B:kho" class="cgw">
-    <div class="row"><button class="btn sm" id="btnInvIn">Nạp kho</button><button class="btn sm" id="btnInvDl">Tải kho CSV</button><span class="hint">${known ? `${known} item có số kho` : 'Nhập số kho vào cột Kho'}</span></div>
-    <div class="tblwrap inv"><table><thead><tr><th>Item</th><th class="n">Cần</th><th class="n">Kho</th><th class="n">Thiếu</th></tr></thead><tbody>${tr}</tbody></table></div>
-    ${sugg.length ? `<h3>Gợi ý ghép</h3>${sugg.map(x => `<div class="warn-item ${x.lv === 'crit' ? 'crit' : 'info'}"><span>${esc(x.t)}</span></div>`).join('')}` : ''}</div>`;
-}
+
 /* ---------- Kích thước ---------- */
 function dimsOf(g) {
   const st = g.st, V = state.venue;
@@ -3765,5 +3706,5 @@ analyze();
 renderLeft(); setRTab(state.ui.rtab || 'tai', !!state.ui.rOpen); renderRight(); updateLiftUI(); renderVis();
 if (initGL()) { rebuildScene(); setView('persp'); }
 document.fonts?.ready?.then(() => rebuildScene());
-window.__tp = { state: () => state, RES: () => RES, schedule: (a, b) => schedule(a, b), buildDAE, buildBOM, invPlan, setExplode, cam: () => [camera, controls], parts: () => partObjs };
+window.__tp = { state: () => state, RES: () => RES, schedule: (a, b) => schedule(a, b), buildDAE, buildBOM, setExplode, cam: () => [camera, controls], parts: () => partObjs };
 </script>
