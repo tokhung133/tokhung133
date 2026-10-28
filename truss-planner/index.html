@@ -1210,7 +1210,7 @@ function attachLoads(g) {
   g.att.ends.forEach((E, i) => {
     const R = Math.max(0, g.sup['attach' + i]?.kg ?? 0);
     if (!SIDE(E.lvl)) {
-      const kg = R + C.kg * C.n * df; E.kg = kg; E.util = kg / (C.wll * C.n); E.how = `${C.n} × ${C.name}`;
+      const kg = R + C.kg * C.n * df; E.kg = kg; E.util = kg / (C.wll * C.n); E.uC = E.util; E.perC = kg / C.n; E.how = `${C.n} × ${C.name}`;
       (ATT_LOADS[`${E.sid}|${E.bi}`] ||= []).push({ x: E.x, kg, src: 'attach', from: st.name }); return;
     }
     const H = E.host, swH = Math.max(0.15, H.P.sw), outer = swH / 2, gB = g.beams[0];
@@ -1220,14 +1220,14 @@ function attachLoads(g) {
       const P = pipeOf(), n = Math.max(1, st.attPipeN || 2), Lp = st.attPipeL || 2, cap = pipeMcap() * n;
       const kgDev = (P.kgm * Lp * n + CL.kg * 3 * n) * df;
       E.M = M; E.Mcap = cap; E.up = up / n; E.down = down / n; E.clampN = 3 * n;
-      E.util = Math.max(M / cap, (up / n) / CL.wll, (down / n) / CL.wll, (R / n) / CL.wll);
+      E.uP = M / cap; E.perC = Math.max(up / n, down / n, R / n); E.uC = E.perC / CL.wll; E.util = Math.max(E.uP, E.uC);
       E.how = `${n} ống Ø${fmt(P.D, 1)}×${fmt(P.t, 1)} dài ${fmtL(Lp)} m + ${3 * n} cùm số 8`;
       E.kg = R + kgDev;
     } else {
       const sk = attStubKey(st), PS = propsOf(sk), Ls = st.attStubL || 1, cap = Math.min(PS.Mpos, PS.Mneg) * 0.85;
       const kgDev = (PS.wkg * Ls + CL.kg * 6) * df;
       E.M = M; E.Mcap = cap; E.up = up / 2; E.down = down / 2; E.clampN = 6;
-      E.util = Math.max(M / cap, (up / 2) / CL.wll, (down / 2) / CL.wll, (R / 2) / CL.wll);
+      E.uS = M / cap; E.perC = Math.max(up / 2, down / 2, R / 2); E.uC = E.perC / CL.wll; E.util = Math.max(E.uS, E.uC);
       E.how = `gối ${sysOf(sk).short} ${fmtL(Ls)} m ${E.lvl === 'side-stub-over' ? 'trên' : 'dưới'} + 6 cùm số 8`;
       E.kg = R + kgDev;
     }
@@ -1382,7 +1382,7 @@ function analyze() {
       g.wll = hoistPick(g, st);
     }
     g.hoists.forEach(h => { h.util = h.kg / g.wll; });
-    let mx = 0; g.br.forEach(b => { if (Number.isFinite(b.maxU)) mx = Math.max(mx, b.maxU); (b.stubs || []).forEach(sb => mx = Math.max(mx, sb.util)); });
+    let mx = 0; g.br.forEach(b => { if (Number.isFinite(b.maxU)) mx = Math.max(mx, b.maxU); (b.stubs || []).forEach(sb => mx = Math.max(mx, sb.util, riserClampLoad(st, sb, Math.max(1, Math.round(st.riserClamps || 4))).util || 0)); });
     g.hoists.forEach(h => mx = Math.max(mx, h.util || 0)); g.towerRes.forEach(t => mx = Math.max(mx, t.util, t.sleeveUtil || 0));
     g.maxU = mx;
     return g;
@@ -1390,7 +1390,7 @@ function analyze() {
   // 1. khung thường · 2. thanh bắt cùm: hình học theo khung chủ, giải trước, lấy phản lực 2 đầu đặt làm tải điểm lên thanh chủ · 3. giải khung thường
   const base = new Map(), done = new Map(); ATT_LOADS = {};
   state.structs.forEach(st => { if (st.kind !== 'attach') base.set(st.id, geom(st)); });
-  state.structs.forEach(st => { if (st.kind !== 'attach') return; const g = geomAttach(st, base); if (!g) return; done.set(st.id, solve(st, g)); attachLoads(g); });
+  state.structs.forEach(st => { if (st.kind !== 'attach') return; const g = geomAttach(st, base); if (!g) return; done.set(st.id, solve(st, g)); attachLoads(g); g.att.ends.forEach(E => { if (Number.isFinite(E.util)) g.maxU = Math.max(g.maxU || 0, E.util); }); });
   RES = state.structs.map(st => done.get(st.id) || (base.has(st.id) ? solve(st, base.get(st.id)) : null)).filter(Boolean);
   spaceCheck();
   if (!state.structs.find(s => s.id === state.sel.sid)) state.sel = { sid: state.structs[0]?.id || null, bi: 0, x: 1 };
@@ -1456,6 +1456,11 @@ function itemKg(key) {
   if (cat === 'ledcab') return (lib.equip[a]?.kg || 30) * 0.25;
   return 0;
 }
+// cùm gối khung: tính an toàn như thể cùm giữ toàn bộ tải đứng ở đầu gối (thực tế tải đi qua mặt tì)
+function riserClampLoad(st, sb, n) {
+  if (!sb || st.riserConn !== 'clamp8') return {};
+  const W = (LIB().attConn || DEF_LIB.attConn).clamp8.wll, ld = sb.V / n; return { ld, wll: W, util: ld / W };
+}
 function buildParts(g) {
   const parts = [], st = g.st, sk = g.fk;
   const Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -1485,7 +1490,7 @@ function buildParts(g) {
         // treo dưới ống (hoặc đứng trên mặt truss), quay mặt đèn ra phía ngoài khung
         const ei = g.st.eq.indexOf(e), n0x = -bm.a.z, n0z = bm.a.x;
         eqInstOf(g, bm, e, it).forEach(I => {
-          if (I.arm) { const pa = at(clamp(I.x, 0, bm.L)); pa.x += n0x * I.arm.chord; pa.z += n0z * I.arm.chord; pa.y = I.arm.y; add(`arm|${Math.round(I.arm.len * 100)}`, pa, qYaw(yaw + (I.arm.dir < 0 ? Math.PI : 0)), { drop, bi, ei }); }
+          if (I.arm) { const pa = at(clamp(I.x, 0, bm.L)); pa.x += n0x * I.arm.chord; pa.z += n0z * I.arm.chord; pa.y = I.arm.y; const AW = (LIB().arm || DEF_LIB.arm).wll; add(`arm|${Math.round(I.arm.len * 100)}`, pa, qYaw(yaw + (I.arm.dir < 0 ? Math.PI : 0)), { drop, bi, ei, util: AW > 0 ? it.kg / AW : NaN, ld: it.kg, wll: AW }); }
           const p = at(clamp(I.x, 0, bm.L)); p.x += n0x * I.off; p.z += n0z * I.off; p.y = I.my;
           let q = qYaw(yaw + (I.face < 0 ? Math.PI : 0) + (I.top ? Math.PI : 0));
           if (I.top) q = q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI));
@@ -1503,7 +1508,7 @@ function buildParts(g) {
       const n = Math.max(1, Math.round(st.riserClamps || 4)), s2 = Math.min(g.PS.sw, bm.P.sw) / 2, px = -bm.a.z, pz = bm.a.x, yy = r.y + g.PS.d / 2;
       for (let k = 0; k < n; k++) {
         const xc = r.clampXs[Math.floor(k / 2) % r.clampXs.length], side = k % 2 ? 1 : -1;
-        add(`clamp|${st.riserConn}`, new THREE.Vector3(bm.o.x + bm.a.x * xc + px * side * s2, yy, bm.o.z + bm.a.z * xc + pz * side * s2), qYaw(yaw + Math.PI / 2), { drop, ti: r.tower, stubOf: r });
+        add(`clamp|${st.riserConn}`, new THREE.Vector3(bm.o.x + bm.a.x * xc + px * side * s2, yy, bm.o.z + bm.a.z * xc + pz * side * s2), qYaw(yaw + Math.PI / 2), { drop, ti: r.tower, stubOf: r, ...riserClampLoad(st, stubs?.[r.e], n) });
       }
     }
   });
@@ -1515,39 +1520,39 @@ function buildParts(g) {
     t.pieces.forEach(p => { add(`truss|${sk}|${p}`, new THREE.Vector3(t.x, y, t.z), qVert(g.yaw), { util: u, tower: true, ti }); y += p; });
     if (st.kind === 'grid') {
       if (duckOn(st)) { const h = g.hoists[ti]; add(`duck|${sk}`, new THREE.Vector3(t.x, y, t.z), qYaw(h ? h.yaw : g.yaw), { ti }); }
-      add(`sleeve|${sk}`, new THREE.Vector3(t.x, g.sleeveY, t.z), qYaw(g.yaw), { drop, ti });
+      add(`sleeve|${sk}`, new THREE.Vector3(t.x, g.sleeveY, t.z), qYaw(g.yaw), { drop, ti, util: tr?.sleeveUtil, ld: tr?.sleeveKg, wll: g.sys.sleeveWLL || undefined });
     }
   });
   // thanh bắt cùm: cùm số 8 ở chỗ ống chủ 2 thanh bắt chéo nhau, hoặc ma ní + spanset quấn thanh chủ
   if (g.att) {
-    const C = attConnOf(st), bm = g.beams[0];
+    const C = attConnOf(st), bm = g.beams[0], CL8 = (LIB().attConn || DEF_LIB.attConn).clamp8;
     g.att.ends.forEach((E, ei) => {
       const H = E.host, nH = { x: -H.a.z, z: H.a.x }, nB = { x: -bm.a.z, z: bm.a.x }, yC = E.lvl === 'over' ? H.yc + H.P.d / 2 : H.yc - H.P.d / 2;
       if (SIDE(E.lvl)) {
         // nối ngang: gối truss / ống sắt chạy theo hướng thanh mới, vắt qua thanh chủ, kèm cùm ở chỗ ống bắt chéo nhau
         const dir = { x: g.att.u.x * E.sign, z: g.att.u.z * E.sign }, yawD = -Math.atan2(dir.z, dir.x), back = H.P.w / 2 + 0.08;
         const ox = E.wx - dir.x * back, oz = E.wz - dir.z * back, CQ = qYaw(yawD + Math.PI / 2);
-        const clampAt = (x, y, z) => add('clamp|clamp8', new THREE.Vector3(x, y, z), CQ, { drop, bi: 0, att: true });
+        const clampAt = (x, y, z) => add('clamp|clamp8', new THREE.Vector3(x, y, z), CQ, { drop, bi: 0, att: true, util: E.uC, ld: E.perC, wll: CL8.wll });
         if (E.lvl === 'side-pipe') {
           const n = Math.max(1, st.attPipeN || 2), Lp = st.attPipeL || 2, r = pipeOf().D / 2000, yP = H.yc + H.P.d / 2 + r;
           for (let k = 0; k < n; k++) {
             const lo = n === 1 ? 0 : (k - (n - 1) / 2) * 2 * (bm.P.sw / 2) / Math.max(1, n - 1), px = ox + nB.x * lo, pz = oz + nB.z * lo;
-            add(`pipe|${Math.round(Lp * 100)}`, new THREE.Vector3(px, yP, pz), qYaw(yawD), { drop, bi: 0, att: true });
+            add(`pipe|${Math.round(Lp * 100)}`, new THREE.Vector3(px, yP, pz), qYaw(yawD), { drop, bi: 0, att: true, util: E.uP, ldM: E.M, capM: E.Mcap });
             [-1, 1].forEach(sg => clampAt(E.wx + nH.x * sg * H.P.sw / 2 + nB.x * lo, yP - r, E.wz + nH.z * sg * H.P.sw / 2 + nB.z * lo));
             clampAt(px + dir.x * (back + H.P.w / 2 + 0.2), yP - r, pz + dir.z * (back + H.P.w / 2 + 0.2));
           }
           return;
         }
         const sk = attStubKey(st), dS = propsOf(sk).d, Ls = st.attStubL || 1, yS = E.lvl === 'side-stub-over' ? H.yc + H.P.d / 2 + dS / 2 : H.yc - H.P.d / 2 - dS / 2;
-        add(`truss|${sk}|${Ls}`, new THREE.Vector3(ox, yS, oz), qYaw(yawD), { drop, bi: 0, att: true, riser: true });
+        add(`truss|${sk}|${Ls}`, new THREE.Vector3(ox, yS, oz), qYaw(yawD), { drop, bi: 0, att: true, riser: true, util: E.uS, ldM: E.M, capM: E.Mcap });
         const yc2 = E.lvl === 'side-stub-over' ? H.yc + H.P.d / 2 : H.yc - H.P.d / 2;
         [-1, 1].forEach(i => [-1, 1].forEach(j => clampAt(E.wx + nH.x * i * H.P.sw / 2 + nB.x * j * bm.P.sw / 2, yc2, E.wz + nH.z * i * H.P.sw / 2 + nB.z * j * bm.P.sw / 2)));
         [-1, 1].forEach(j => clampAt(E.wx + dir.x * (H.P.w / 2 + 0.25) + nB.x * j * bm.P.sw / 2, yc2, E.wz + dir.z * (H.P.w / 2 + 0.25) + nB.z * j * bm.P.sw / 2));
         return;
       }
-      if (st.attConn === 'shackle') { for (let k = 0; k < C.n; k++) { const o = (k - (C.n - 1) / 2) * 0.25; add('shackle|1', new THREE.Vector3(E.wx + bm.a.x * o, yC, E.wz + bm.a.z * o), qYaw(-Math.atan2(H.a.z, H.a.x)), { drop, bi: 0, att: true }); } return; }
+      if (st.attConn === 'shackle') { for (let k = 0; k < C.n; k++) { const o = (k - (C.n - 1) / 2) * 0.25; add('shackle|1', new THREE.Vector3(E.wx + bm.a.x * o, yC, E.wz + bm.a.z * o), qYaw(-Math.atan2(H.a.z, H.a.x)), { drop, bi: 0, att: true, util: E.uC, ld: E.perC, wll: C.wll }); } return; }
       const sH = H.P.sw / 2, sB = bm.P.sw / 2, P4 = [[1, 1], [-1, -1], [1, -1], [-1, 1]];
-      for (let k = 0; k < C.n; k++) { const [i, j] = P4[k % 4], o = Math.floor(k / 4) * 0.08; add('clamp|clamp8', new THREE.Vector3(E.wx + nH.x * i * sH + nB.x * j * sB + bm.a.x * o, yC, E.wz + nH.z * i * sH + nB.z * j * sB + bm.a.z * o), qYaw(-Math.atan2(H.a.z, H.a.x)), { drop, bi: 0, att: true }); }
+      for (let k = 0; k < C.n; k++) { const [i, j] = P4[k % 4], o = Math.floor(k / 4) * 0.08; add('clamp|clamp8', new THREE.Vector3(E.wx + nH.x * i * sH + nB.x * j * sB + bm.a.x * o, yC, E.wz + nH.z * i * sH + nB.z * j * sB + bm.a.z * o), qYaw(-Math.atan2(H.a.z, H.a.x)), { drop, bi: 0, att: true, util: E.uC, ld: E.perC, wll: C.wll }); }
     });
   }
   g.hoists.forEach(h => {
@@ -1629,6 +1634,9 @@ function warnings() {
       const lb = `${nm} · ${br.bm.label}: gối đầu ${sb.e ? 'phải' : 'trái'}`;
       if (sb.util > 1) out.push({ lv: 'crit', t: `${lb} quá tải ${fmt(sb.util * 100)}% (mô men chân gối ${fmt(sb.M)} / ${fmt(sb.capM)} kg·m). Rút ngắn gối hoặc dời tải ra xa đầu.` });
       else if (sb.util > 0.75) out.push({ lv: 'warn', t: `${lb} sát tải ${fmt(sb.util * 100)}% (mô men chân gối ${fmt(sb.M)} kg·m).` });
+      const nC = Math.max(1, Math.round(st.riserClamps || 4)), cl = riserClampLoad(st, sb, nC);
+      if (cl.util > 1) out.push({ lv: 'crit', t: `${lb}: mỗi cùm số 8 kẹp gối chịu ${fmt(cl.ld)} kg (tính an toàn: ${nC} cùm giữ cả ${fmt(sb.V)} kg tải đứng), vượt ${fmt(cl.wll)} kg. Thêm cùm hoặc cho truss tì hẳn lên mặt gối.` });
+      else if (cl.util > 0.75) out.push({ lv: 'warn', t: `${lb}: mỗi cùm số 8 kẹp gối chịu ${fmt(cl.ld)} / ${fmt(cl.wll)} kg, sát tải ${fmt(cl.util * 100)}%.` });
     }));
     if (g.risers.length && st.riserConn !== 'conical') out.push({ lv: 'info', t: `${nm}: truss gác lên gối, kẹp bằng ${RISER_CONN[st.riserConn]} (${fmt(st.riserClamps || 4)} cùm mỗi đầu). Tải đứng truyền qua mặt tì; cùm giữ chống trượt và lật. Dùng cùm có tải cho phép in trên thân.` });
     if (st.kind === 'grid' && g.towers[0]?.sleeveMax !== undefined && +st.towerH > 0 && g.sleeveY > g.towers[0].sleeveMax + 1e-6)
@@ -1847,6 +1855,7 @@ function catColor(p) {
   const sel = p.sid === state.sel.sid;
   if (p.clash && (p.cat === 'eq' || p.cat === 'ledcab')) return col('--crit');
   if (p.cat === 'truss' || p.cat === 'top' || p.cat === 'cube') return VIS.util && p.cat !== 'cube' ? utilColor(p.util) : col(sel ? '--accent' : '--truss');
+  if (CONN_CAT.has(p.cat) && Number.isFinite(p.util) && (VIS.util || p.util > 1)) return utilColor(p.util);
   if (p.cat === 'clamp') return col('--truss');
   if (p.cat === 'duck') return col('--gear');
   if (p.cat === 'hoist') return Number.isFinite(p.util) && p.util > 1 ? col('--crit') : col('--gear-2');
@@ -1857,7 +1866,9 @@ function catColor(p) {
 const paintGrp = p => ['truss', 'cube', 'top'].includes(p.cat) ? 'all' : ['eq', 'ledcab'].includes(p.cat) ? 'eq' : 'gear';
 const paintKey = p => p.cat === 'truss' ? splitKeyOf(p) : p.pid;
 // Đang tô màu theo tải thì màu tải luôn thắng màu tự chọn (truss, đầu tháp, pa lăng quá tải)
-const loadColored = p => (VIS.util && (p.cat === 'truss' || p.cat === 'top')) || (p.cat === 'hoist' && Number.isFinite(p.util) && p.util > 1);
+// điểm nối (lồng, cùm, ma ní, ống, tay cùm): tô theo tải khi bật màu tải; quá tải thì luôn đỏ
+const CONN_CAT = new Set(['clamp', 'shackle', 'pipe', 'sleeve', 'arm']);
+const loadColored = p => (VIS.util && (p.cat === 'truss' || p.cat === 'top')) || (p.cat === 'hoist' && Number.isFinite(p.util) && p.util > 1) || (CONN_CAT.has(p.cat) && Number.isFinite(p.util) && (VIS.util || p.util > 1));
 function paintOf(st, p) {
   if (loadColored(p) || p.clash) return null;
   // màu riêng của dòng thiết bị (đổi màu cả cụm) thắng màu chung
@@ -2591,6 +2602,7 @@ function openItemMenu(cx, cy) {
   const cur = '#' + (paintOf(st, p) || catColor(p)).getHexString(), mn = $('#itemMenu');
   mn.innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="t">${esc(itemName(p.key))}</span><button class="btn sm ic" data-im="close" aria-label="Đóng">✕</button></div>
     <div class="hint">${esc(st.name)}</div>
+    ${CONN_CAT.has(p.cat) && Number.isFinite(p.util) ? `<div class="elev"><div><span class="lbl">Tải điểm nối</span><span class="mono">${Number.isFinite(p.ldM) ? `${fmt(p.ldM, 1)} / ${fmt(p.capM, 1)} kg·m` : `${fmt(p.ld)} / ${fmt(p.wll)} kg`}</span></div><div><span class="lbl">Mức dùng</span>${pillFor(p.util)}</div></div>` : CONN_CAT.has(p.cat) ? '<div class="hint">Chưa có tải cho phép để kiểm điểm nối này (nhập trong Library).</div>' : ''}
     ${(() => { const bb = new THREE.Box3().setFromObject(hit.obj); return `<div class="elev"><div><span class="lbl">Mép trên</span><span class="mono">+${uv(bb.max.y)} ${UN()}</span></div><div><span class="lbl">Mép dưới</span><span class="mono">+${uv(Math.max(0, bb.min.y))} ${UN()}</span></div></div>`; })()}
     <span class="lbl">Change color</span>
     <div class="row"><label class="check"><input type="radio" name="imScope" value="item" checked> Item này</label><label class="check"><input type="radio" name="imScope" value="grp"> Cả khung</label></div>
@@ -3595,7 +3607,16 @@ function setPath(path, el) {
 let raf = 0;
 function schedule(rrLeft = false, geoChanged = false) {
   cancelAnimationFrame(raf);
-  raf = requestAnimationFrame(() => { if (geoChanged) { GEO.forEach(g => g?.dispose()); GEO.clear(); } analyze(); if (symAll()) analyze(); rebuildScene(); renderRight(); if (rrLeft) renderLeft(); else updatePills(); updateLiftUI(); saveState(); });
+  raf = requestAnimationFrame(() => { if (geoChanged) { GEO.forEach(g => g?.dispose()); GEO.clear(); } analyze(); if (symAll()) analyze(); rebuildScene(); connAlert(); renderRight(); if (rrLeft) renderLeft(); else updatePills(); updateLiftUI(); saveState(); });
+}
+// báo ngay khi có điểm nối (lồng, cùm, ma ní, ống, tay cùm) chuyển sang đỏ; chỉ báo lại khi danh sách đỏ đổi
+let CONN_RED = '';
+function connAlert() {
+  const by = new Map();
+  partObjs.forEach(o => { const p = o.userData.part; if (!CONN_CAT.has(p.cat) || !(p.util > 1)) return; const st = state.structs.find(s => s.id === p.sid), k = `${itemName(p.key)} · ${st?.name || ''}`; by.set(k, (by.get(k) || 0) + 1); });
+  const sig = [...by.keys()].sort().join('|');
+  if (sig && sig !== CONN_RED) toast(`⚠ Điểm nối quá tải: ${[...by].map(([k, n]) => `${n} × ${k}`).join('; ')}. Xem Checks.`, 6000);
+  CONN_RED = sig;
 }
 function updatePills() { RES.forEach(g => { const el = left.querySelector(`[data-pill="${g.st.id}"]`); if (el) el.innerHTML = pillFor(g.maxU); }); }
 function updateCardSel() { left.querySelectorAll('[data-card]').forEach(c => c.classList.toggle('sel', c.dataset.card === state.sel.sid)); }
@@ -4027,7 +4048,7 @@ function toastUndo(t, undo) {
   bt.style.color = 'inherit'; bt.style.background = 'transparent'; bt.style.borderColor = 'currentColor';
   bt.onclick = () => { undo(); d.remove(); }; d.append(sp, bt); document.body.appendChild(d); setTimeout(() => d.remove(), 6000);
 }
-function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+function toast(t, ms = 2600) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), ms); }
 function openModal(title, html) { $('#mTitle').textContent = title; $('#mBody').innerHTML = html; $('#modal').hidden = false; }
 function copyText(text, msg) {
   try { navigator.clipboard.writeText(text).then(() => toast(msg), () => fallbackCopy(text)); } catch (e) { fallbackCopy(text); }
