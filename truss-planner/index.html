@@ -2149,10 +2149,22 @@ function measureHint() {
     : p.length === 1 ? `P1 ${f(p[0])} · click điểm 2`
     : `${U(p[0].distanceTo(p[1]))} · click để đo lại`;
 }
-/* ---------- Người tham chiếu 1,75 m (nam / nữ), dựng bằng khối cơ bản; chân tại y = 0, mặt nhìn +z ---------- */
+/* ---------- Người tham chiếu 1,75 m (nam / nữ), dựng bằng khối cơ bản; chân tại y = 0, mặt nhìn +z ----------
+   Dựng một lần mỗi giới tính, gộp lưới theo vật liệu (~10 draw call) và giữ lại qua các lần rebuildScene để khỏi dựng / biên dịch shader lại */
+const HUMAN = {};
 function buildHuman(sex) {
+  sex = sex === 'f' ? 'f' : 'm';
+  if (HUMAN[sex]) return HUMAN[sex];
+  const raw = buildHumanParts(sex), byMat = new Map(), out = new THREE.Group();
+  raw.updateMatrixWorld(true);
+  raw.children.forEach(m => { const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(m.matrixWorld); if (!byMat.has(m.material)) byMat.set(m.material, []); byMat.get(m.material).push(g); });
+  byMat.forEach((gs, mat) => { const mesh = new THREE.Mesh(mergeGeometries(gs), mat); mesh.userData.shared = true; out.add(mesh); gs.forEach(g => g.dispose()); });
+  raw.children.forEach(m => m.geometry.dispose());
+  return HUMAN[sex] = out;
+}
+function buildHumanParts(sex) {
   const H = new THREE.Group(), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
-  const M = (c, r = 0.75, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: 0, ...o });
+  const M = (c, r, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
   const f = sex === 'f';
   const C = { skin: M(0xf3cfb0, 0.55), hair: M(f ? 0x17141b : 0x3a2c26, 0.5), dark: M(0x1a1717, 0.6), lip: M(f ? 0xd0707a : 0xc08a86, 0.5),
     white: M(0xf1f0ec, 0.8), jacket: M(0x1d1f26, 0.7, { side: THREE.DoubleSide }), pants: M(0x14151a, 0.8), skirt: M(0x16161c, 0.75, { side: THREE.DoubleSide, flatShading: true }),
