@@ -1162,7 +1162,8 @@ function geomAttach(st, base) {
   const dx = E[1].wx - E[0].wx, dz = E[1].wz - E[0].wz, L = Math.hypot(dx, dz); if (L < 0.5) return null;
   const u = { x: dx / L, z: dz / L };
   // cao độ tâm thanh mà mỗi đầu cần
-  const want = e => SIDE(e.lvl) ? e.bm.yc : e.lvl === 'over' ? e.top + d / 2 : e.bot - d / 2;
+  // gối dưới: đáy thanh mới bằng đáy thanh chủ (cùng tì lên gối); gối trên: đỉnh bằng đỉnh; ống sắt: cùng tâm
+  const want = e => e.lvl === 'side-stub-under' ? e.bot + d / 2 : e.lvl === 'side-stub-over' ? e.top - d / 2 : SIDE(e.lvl) ? e.bm.yc : e.lvl === 'over' ? e.top + d / 2 : e.bot - d / 2;
   const sides = E.filter(e => SIDE(e.lvl)), unders = E.filter(e => e.lvl === 'under'), overs = E.filter(e => e.lvl === 'over');
   let y;
   if (sides.length) y = want(sides[0]);
@@ -1188,13 +1189,21 @@ function geomAttach(st, base) {
   bm.sups = E.map((e, i) => ({ x: supAt(i, e), kind: 'attach', id: i }));
   g.drop = E[0].gh.drop || 0;
   g.att = { u, y, L, Lb, start, gapEnd: offA && offB ? need - Lb : 0, ends: E.map((e, i) => {
-    const k = i ? 'b' : 'a', w = want(e), gap = SIDE(e.lvl) ? Math.abs(y - e.bm.yc) : e.lvl === 'over' ? y - w : w - y;
+    const k = i ? 'b' : 'a', w = want(e), gap = SIDE(e.lvl) ? Math.abs(y - w) : e.lvl === 'over' ? y - w : w - y;
     return { sid: st.att[k].sid, bi: st.att[k].bi, x: e.x, lvl: e.lvl, y, wx: e.wx, wz: e.wz, host: e.bm, hostName: `${e.gh.st.name} · ${e.bm.label}`, gap, barEnd: i ? start + Lb : start, sign: i ? -1 : 1 };
   }) };
   return g;
 }
 // Mối nối ngang: gối / ống là công-xôn tì lên ống chủ phía ngoài của thanh chủ, ống chủ phía trong giữ chống nhổ
 const pipeOf = () => LIB().pipe || DEF_LIB.pipe;
+// gối luôn là truss hộp (vuông / chữ nhật); mặc định cùng cỡ thanh được gối nếu thanh đó vuông, không thì lấy hộp gần cỡ nhất
+const isBox = k => ['sq', 'rect'].includes(sysOf(k).shape);
+function attStubKey(st) {
+  if (st.attStubSys && st.attStubSys in LIB().systems && isBox(st.attStubSys)) return st.attStubSys;
+  const own = sysKey(st.sys); if (isBox(own)) return own;
+  const d = sysOf(own).depth, box = Object.keys(LIB().systems).filter(isBox);
+  return box.sort((a, b) => Math.abs(sysOf(a).depth - d) - Math.abs(sysOf(b).depth - d))[0] || own;
+}
 function pipeMcap() { const P = pipeOf(), D = P.D, di = D - 2 * P.t, W = Math.PI * (D ** 4 - di ** 4) / (32 * D) * 1e-9; return W * P.fy * 1e6 / 1.5 / G; } // kg·m
 function attachLoads(g) {
   const st = g.st, df = state.venue.df || 1, C = attConnOf(st), CL = (LIB().attConn || DEF_LIB.attConn).clamp8;
@@ -1215,7 +1224,7 @@ function attachLoads(g) {
       E.how = `${n} ống Ø${fmt(P.D, 1)}×${fmt(P.t, 1)} dài ${fmtL(Lp)} m + ${3 * n} cùm số 8`;
       E.kg = R + kgDev;
     } else {
-      const sk = sysKey(st.attStubSys || st.sys), PS = propsOf(sk), Ls = st.attStubL || 1, cap = Math.min(PS.Mpos, PS.Mneg) * 0.85;
+      const sk = attStubKey(st), PS = propsOf(sk), Ls = st.attStubL || 1, cap = Math.min(PS.Mpos, PS.Mneg) * 0.85;
       const kgDev = (PS.wkg * Ls + CL.kg * 6) * df;
       E.M = M; E.Mcap = cap; E.up = up / 2; E.down = down / 2; E.clampN = 6;
       E.util = Math.max(M / cap, (up / 2) / CL.wll, (down / 2) / CL.wll, (R / 2) / CL.wll);
@@ -1529,7 +1538,7 @@ function buildParts(g) {
           }
           return;
         }
-        const sk = sysKey(st.attStubSys || st.sys), dS = propsOf(sk).d, Ls = st.attStubL || 1, yS = E.lvl === 'side-stub-over' ? H.yc + H.P.d / 2 + dS / 2 : H.yc - H.P.d / 2 - dS / 2;
+        const sk = attStubKey(st), dS = propsOf(sk).d, Ls = st.attStubL || 1, yS = E.lvl === 'side-stub-over' ? H.yc + H.P.d / 2 + dS / 2 : H.yc - H.P.d / 2 - dS / 2;
         add(`truss|${sk}|${Ls}`, new THREE.Vector3(ox, yS, oz), qYaw(yawD), { drop, bi: 0, att: true, riser: true });
         const yc2 = E.lvl === 'side-stub-over' ? H.yc + H.P.d / 2 : H.yc - H.P.d / 2;
         [-1, 1].forEach(i => [-1, 1].forEach(j => clampAt(E.wx + nH.x * i * H.P.sw / 2 + nB.x * j * bm.P.sw / 2, yc2, E.wz + nH.z * i * H.P.sw / 2 + nB.z * j * bm.P.sw / 2)));
@@ -3261,8 +3270,8 @@ function showImportResults(res) {
 
 /* ---------- UI trái ---------- */
 const left = $('#leftBody');
-function sysOpts(sel) {
-  const by = {}; Object.entries(LIB().systems).forEach(([k, v]) => (by[v.brand || 'Khác'] ||= []).push([k, v]));
+function sysOpts(sel, keep) {
+  const by = {}; Object.entries(LIB().systems).filter(([k]) => !keep || keep(k)).forEach(([k, v]) => (by[v.brand || 'Khác'] ||= []).push([k, v]));
   return Object.entries(by).map(([b, list]) => `<optgroup label="${esc(b)}">${list.map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(v.model || v.name)} · ${v.shape === 'tri' ? 'tam giác ' + v.depth : v.shape === 'lad' ? 'thang ' + v.depth : v.shape === 'rect' ? `chữ nhật ${v.width}×${v.depth}` : 'vuông ' + v.depth}</option>`).join('')}</optgroup>`).join('');
 }
 function opt(map, sel) { return Object.entries(map).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(v.name || v)}</option>`).join(''); }
@@ -3368,7 +3377,7 @@ function attCardHTML(st, i, g) {
     <div class="f"><label for="i_c${i}">Cách nối truss</label><select id="i_c${i}" data-k="structs.${i}.conn" data-rr="1">${opt(lib.conns, st.conn)}</select></div>
     <div class="f"><label for="i_ac${i}">Bắt vào thanh có sẵn</label><select id="i_ac${i}" data-k="structs.${i}.attConn" data-rr="1"><option value="clamp8" ${st.attConn !== 'shackle' ? 'selected' : ''}>Cùm số 8</option><option value="shackle" ${st.attConn === 'shackle' ? 'selected' : ''}>Ma ní + spanset</option></select></div>
     ${num(`structs.${i}.attN`, C.n, st.attConn === 'shackle' ? 'Số bộ mỗi đầu (bắt chéo)' : 'Số cùm mỗi đầu (bắt chéo)', '', 1)}
-    ${['a', 'b'].some(k => /^side-stub/.test(st.att[k].lvl)) ? `<div class="f"><label for="i_sl${i}">Gối nối ngang dài</label><select id="i_sl${i}" data-k="structs.${i}.attStubL" data-num="1" data-rr="1">${[0.5, 1, 1.5, 2].map(v => `<option value="${v}" ${v == (st.attStubL || 1) ? 'selected' : ''}>${fmtL(v)} m</option>`).join('')}</select></div>` : ''}
+    ${['a', 'b'].some(k => /^side-stub/.test(st.att[k].lvl)) ? `<div class="f"><label for="i_ss${i}">Hệ gối (truss vuông, chọn riêng)</label><select id="i_ss${i}" data-k="structs.${i}.attStubSys" data-rr="1">${sysOpts(attStubKey(st), isBox)}</select></div><div class="f"><label for="i_sl${i}">Gối nối ngang dài</label><select id="i_sl${i}" data-k="structs.${i}.attStubL" data-num="1" data-rr="1">${[0.5, 1, 1.5, 2].map(v => `<option value="${v}" ${v == (st.attStubL || 1) ? 'selected' : ''}>${fmtL(v)} m</option>`).join('')}</select></div>` : ''}
     ${['a', 'b'].some(k => st.att[k].lvl === 'side-pipe') ? `<div class="f"><label for="i_pl${i}">Ống sắt dài</label><select id="i_pl${i}" data-k="structs.${i}.attPipeL" data-num="1" data-rr="1">${[1.5, 2, 2.5, 3].map(v => `<option value="${v}" ${v == (st.attPipeL || 2) ? 'selected' : ''}>${fmtL(v)} m</option>`).join('')}</select></div><div class="f"><label for="i_pn${i}">Số ống mỗi đầu</label><select id="i_pn${i}" data-k="structs.${i}.attPipeN" data-num="1" data-rr="1">${[1, 2, 3, 4].map(v => `<option value="${v}" ${v == (st.attPipeN || 2) ? 'selected' : ''}>${v}</option>`).join('')}</select></div>` : ''}
     ${g?.att ? `<div class="f wide hint">Khoảng cách 2 điểm bắt ${fmt(g.att.L, 2)} m · truss ${g.beams[0].pieces.map(fmtL).join(' + ')} = ${fmt(g.att.Lb, 2)} m (chìa mỗi đầu ${fmt((g.att.Lb - g.att.L) / 2 * 100)} cm) · mỗi ${st.attConn === 'shackle' ? 'bộ' : 'cùm'} chịu ${fmt(C.wll)} kg</div>` : '<div class="f wide hint" style="color:var(--crit)">Chưa bắt được: 2 đầu phải ở 2 điểm khác nhau, cách nhau ≥ 0,5 m.</div>'}
   </div>
