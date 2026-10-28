@@ -344,7 +344,7 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
 
   <aside class="tools" id="tools" aria-label="Công cụ">
     <div class="grip" id="tbGrip" title="Kéo để dời thanh công cụ (trái / trên / phải / dưới) · nhấp đúp: gộp / mở tất cả nhóm" aria-hidden="true">⠿ ⠿</div>
-    <div class="g2b tbrow"><button class="btn tgall" id="tgAll" title="Gộp / mở tất cả nhóm công cụ">⊟ Collapse all</button><button class="btn tgall" id="tbHide" title="Ẩn thanh công cụ (phím T)" aria-label="Ẩn thanh công cụ">✕</button></div>
+    <div class="g2b tbrow"><button class="btn tgall" id="tgAll" title="Gộp / mở tất cả nhóm công cụ" aria-label="Gộp / mở tất cả nhóm">⊟</button><button class="btn tgall" id="tbHide" title="Ẩn thanh công cụ (phím T)" aria-label="Ẩn thanh công cụ">✕</button></div>
     <div data-g="project" class="tg"><span class="lbl" role="button" tabindex="0" title="Bấm để gộp / tách nhóm">Project</span>
       <button class="btn" id="btnExport" data-k="save" title="Lưu / nạp file dự án .json">Save / Load</button>
       <button class="btn" id="btnPdf" data-k="pdf" title="Xuất PDF góc nhìn đang xem">Export PDF</button>
@@ -378,7 +378,7 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
       </div>
       <div class="dockwrap"><button class="btn" id="btnViews" data-k="views" aria-expanded="false" title="Góc nhìn đã lưu">Views</button><div class="pop" id="viewsPop" hidden></div></div>
       <div class="dockwrap"><button class="btn" id="btnNotes" data-k="notes" aria-expanded="false" title="Ghi chú trên 3D">Notes</button><div class="pop" id="notesPop" hidden></div></div>
-      <button class="btn" id="btnShow" data-k="show" aria-pressed="false" title="Mô phỏng đèn chạy hiệu ứng, xuất ảnh / clip">Show</button>
+      <button class="btn" id="btnShow" hidden data-k="show" aria-pressed="false" title="Mô phỏng đèn chạy hiệu ứng, xuất ảnh / clip">Show</button>
     </div>
     <div data-g="options" class="tg" id="optBox"><span class="lbl" role="button" tabindex="0" title="Bấm để gộp / tách nhóm">Options</span>
       <div class="dockwrap"><button class="btn" id="btnOpt" data-k="options" aria-expanded="false" title="Theme, đơn vị, vị trí thanh, phím tắt">Options ▾</button>
@@ -1162,8 +1162,8 @@ function geomAttach(st, base) {
   const dx = E[1].wx - E[0].wx, dz = E[1].wz - E[0].wz, L = Math.hypot(dx, dz); if (L < 0.5) return null;
   const u = { x: dx / L, z: dz / L };
   // cao độ tâm thanh mà mỗi đầu cần
-  // gối dưới: đáy thanh mới bằng đáy thanh chủ (cùng tì lên gối); gối trên: đỉnh bằng đỉnh; ống sắt: cùng tâm
-  const want = e => e.lvl === 'side-stub-under' ? e.bot + d / 2 : e.lvl === 'side-stub-over' ? e.top - d / 2 : SIDE(e.lvl) ? e.bm.yc : e.lvl === 'over' ? e.top + d / 2 : e.bot - d / 2;
+  // gối dưới: đáy thanh mới bằng đáy thanh chủ (cùng tì lên gối); gối trên / ống sắt: đỉnh bằng đỉnh (ống nằm trên cả 2 thanh)
+  const want = e => e.lvl === 'side-stub-under' ? e.bot + d / 2 : SIDE(e.lvl) ? e.top - d / 2 : e.lvl === 'over' ? e.top + d / 2 : e.bot - d / 2;
   const sides = E.filter(e => SIDE(e.lvl)), unders = E.filter(e => e.lvl === 'under'), overs = E.filter(e => e.lvl === 'over');
   let y;
   if (sides.length) y = want(sides[0]);
@@ -1209,6 +1209,7 @@ function attachLoads(g) {
   const st = g.st, df = state.venue.df || 1, C = attConnOf(st), CL = (LIB().attConn || DEF_LIB.attConn).clamp8;
   g.att.ends.forEach((E, i) => {
     const R = Math.max(0, g.sup['attach' + i]?.kg ?? 0);
+    E.bad = E.gap > 0.02 && (SIDE(E.lvl) || st.attConn !== 'shackle') || E.gap < -0.01; // không lắp được thật: tô đỏ phụ kiện ở đầu này
     if (!SIDE(E.lvl)) {
       const kg = R + C.kg * C.n * df; E.kg = kg; E.util = kg / (C.wll * C.n); E.uC = E.util; E.perC = kg / C.n; E.how = `${C.n} × ${C.name}`;
       (ATT_LOADS[`${E.sid}|${E.bi}`] ||= []).push({ x: E.x, kg, src: 'attach', from: st.name }); return;
@@ -1218,10 +1219,10 @@ function attachLoads(g) {
     const M = R * a, up = M / swH, down = R + up;
     if (E.lvl === 'side-pipe') {
       const P = pipeOf(), n = Math.max(1, st.attPipeN || 2), Lp = st.attPipeL || 2, cap = pipeMcap() * n;
-      const kgDev = (P.kgm * Lp * n + CL.kg * 3 * n) * df;
-      E.M = M; E.Mcap = cap; E.up = up / n; E.down = down / n; E.clampN = 3 * n;
+      const kgDev = (P.kgm * Lp * n + CL.kg * 4 * n) * df;
+      E.M = M; E.Mcap = cap; E.up = up / n; E.down = down / n; E.clampN = 4 * n;
       E.uP = M / cap; E.perC = Math.max(up / n, down / n, R / n); E.uC = E.perC / CL.wll; E.util = Math.max(E.uP, E.uC);
-      E.how = `${n} ống Ø${fmt(P.D, 1)}×${fmt(P.t, 1)} dài ${fmtL(Lp)} m + ${3 * n} cùm số 8`;
+      E.how = `${n} ống Ø${fmt(P.D, 1)}×${fmt(P.t, 1)} dài ${fmtL(Lp)} m + ${4 * n} cùm số 8`;
       E.kg = R + kgDev;
     } else {
       const sk = attStubKey(st), PS = propsOf(sk), Ls = st.attStubL || 1, cap = Math.min(PS.Mpos, PS.Mneg) * 0.85;
@@ -1248,7 +1249,7 @@ function attachWarn(g, out) {
       else if (E.util > 0.75) out.push({ lv: 'warn', t: `${t}, sát tải ${fmt(E.util * 100)}%.` });
       return;
     }
-    if (E.gap > 0.02) out.push({ lv: 'warn', t: `${tag}: thanh mới lệch tâm ${fmt(E.gap * 100)} cm so với thanh chủ (đầu kia quyết định cao độ).` });
+    if (E.gap > 0.02) out.push({ lv: 'crit', t: `${tag}: thanh chủ ở đầu này lệch ${fmt(E.gap * 100)} cm so với cao độ thanh mới (đầu kia quyết định), nên ${E.lvl === 'side-pipe' ? 'ống sắt không tì lên thanh mới' : 'gối không đỡ được thanh mới'}. Đổi đầu này sang treo dưới / gác trên, bắt vào thanh cùng cao độ, hoặc chỉnh cao độ khung.` });
     const t = `${tag}: thanh mới đè ${fmt(E.R)} kg lên ${E.how}. Mô men tại ống chủ ngoài ${fmt(E.M, 1)} / ${fmt(E.Mcap, 1)} kg·m, cùm phía trong bị nhổ ${fmt(E.up)} kg, cùm phía ngoài nén ${fmt(E.down)} kg (mỗi cùm cho phép ${fmt((LIB().attConn || DEF_LIB.attConn).clamp8.wll)} kg)`;
     if (E.util > 1) out.push({ lv: 'crit', t: `${t}, vượt ${fmt(E.util * 100)}%. Bớt tải trên thanh mới, thêm ${E.lvl === 'side-pipe' ? 'ống' : 'cùm'}, hoặc treo thanh riêng bằng pa lăng.` });
     else if (E.util > 0.75) out.push({ lv: 'warn', t: `${t}, sát tải ${fmt(E.util * 100)}%.` });
@@ -1532,27 +1533,29 @@ function buildParts(g) {
         // nối ngang: gối truss / ống sắt chạy theo hướng thanh mới, vắt qua thanh chủ, kèm cùm ở chỗ ống bắt chéo nhau
         const dir = { x: g.att.u.x * E.sign, z: g.att.u.z * E.sign }, yawD = -Math.atan2(dir.z, dir.x), back = H.P.w / 2 + 0.08;
         const ox = E.wx - dir.x * back, oz = E.wz - dir.z * back, CQ = qYaw(yawD + Math.PI / 2);
-        const clampAt = (x, y, z) => add('clamp|clamp8', new THREE.Vector3(x, y, z), CQ, { drop, bi: 0, att: true, util: E.uC, ld: E.perC, wll: CL8.wll });
+        const clampAt = (x, y, z) => add('clamp|clamp8', new THREE.Vector3(x, y, z), CQ, { drop, bi: 0, att: true, util: E.uC, ld: E.perC, wll: CL8.wll, bad: E.bad });
         if (E.lvl === 'side-pipe') {
           const n = Math.max(1, st.attPipeN || 2), Lp = st.attPipeL || 2, r = pipeOf().D / 2000, yP = H.yc + H.P.d / 2 + r;
           for (let k = 0; k < n; k++) {
             const lo = n === 1 ? 0 : (k - (n - 1) / 2) * 2 * (bm.P.sw / 2) / Math.max(1, n - 1), px = ox + nB.x * lo, pz = oz + nB.z * lo;
-            add(`pipe|${Math.round(Lp * 100)}`, new THREE.Vector3(px, yP, pz), qYaw(yawD), { drop, bi: 0, att: true, util: E.uP, ldM: E.M, capM: E.Mcap });
+            add(`pipe|${Math.round(Lp * 100)}`, new THREE.Vector3(px, yP, pz), qYaw(yawD), { drop, bi: 0, att: true, util: E.uP, ldM: E.M, capM: E.Mcap, bad: E.bad });
             [-1, 1].forEach(sg => clampAt(E.wx + nH.x * sg * H.P.sw / 2 + nB.x * lo, yP - r, E.wz + nH.z * sg * H.P.sw / 2 + nB.z * lo));
             clampAt(px + dir.x * (back + H.P.w / 2 + 0.2), yP - r, pz + dir.z * (back + H.P.w / 2 + 0.2));
+            // cùm ở mép ngoài ống, kẹp ống vào ống chủ trên của thanh mới
+            const xo = Math.max(back + H.P.w / 2 + 0.4, Lp - 0.06); clampAt(px + dir.x * xo, yP - r, pz + dir.z * xo);
           }
           return;
         }
         const sk = attStubKey(st), dS = propsOf(sk).d, Ls = st.attStubL || 1, yS = E.lvl === 'side-stub-over' ? H.yc + H.P.d / 2 + dS / 2 : H.yc - H.P.d / 2 - dS / 2;
-        add(`truss|${sk}|${Ls}`, new THREE.Vector3(ox, yS, oz), qYaw(yawD), { drop, bi: 0, att: true, riser: true, util: E.uS, ldM: E.M, capM: E.Mcap });
+        add(`truss|${sk}|${Ls}`, new THREE.Vector3(ox, yS, oz), qYaw(yawD), { drop, bi: 0, att: true, riser: true, util: E.uS, ldM: E.M, capM: E.Mcap, bad: E.bad });
         const yc2 = E.lvl === 'side-stub-over' ? H.yc + H.P.d / 2 : H.yc - H.P.d / 2;
         [-1, 1].forEach(i => [-1, 1].forEach(j => clampAt(E.wx + nH.x * i * H.P.sw / 2 + nB.x * j * bm.P.sw / 2, yc2, E.wz + nH.z * i * H.P.sw / 2 + nB.z * j * bm.P.sw / 2)));
         [-1, 1].forEach(j => clampAt(E.wx + dir.x * (H.P.w / 2 + 0.25) + nB.x * j * bm.P.sw / 2, yc2, E.wz + dir.z * (H.P.w / 2 + 0.25) + nB.z * j * bm.P.sw / 2));
         return;
       }
-      if (st.attConn === 'shackle') { for (let k = 0; k < C.n; k++) { const o = (k - (C.n - 1) / 2) * 0.25; add('shackle|1', new THREE.Vector3(E.wx + bm.a.x * o, yC, E.wz + bm.a.z * o), qYaw(-Math.atan2(H.a.z, H.a.x)), { drop, bi: 0, att: true, util: E.uC, ld: E.perC, wll: C.wll }); } return; }
+      if (st.attConn === 'shackle') { for (let k = 0; k < C.n; k++) { const o = (k - (C.n - 1) / 2) * 0.25; add('shackle|1', new THREE.Vector3(E.wx + bm.a.x * o, yC, E.wz + bm.a.z * o), qYaw(-Math.atan2(H.a.z, H.a.x)), { drop, bi: 0, att: true, util: E.uC, ld: E.perC, wll: C.wll, bad: E.bad }); } return; }
       const sH = H.P.sw / 2, sB = bm.P.sw / 2, P4 = [[1, 1], [-1, -1], [1, -1], [-1, 1]];
-      for (let k = 0; k < C.n; k++) { const [i, j] = P4[k % 4], o = Math.floor(k / 4) * 0.08; add('clamp|clamp8', new THREE.Vector3(E.wx + nH.x * i * sH + nB.x * j * sB + bm.a.x * o, yC, E.wz + nH.z * i * sH + nB.z * j * sB + bm.a.z * o), qYaw(-Math.atan2(H.a.z, H.a.x)), { drop, bi: 0, att: true, util: E.uC, ld: E.perC, wll: C.wll }); }
+      for (let k = 0; k < C.n; k++) { const [i, j] = P4[k % 4], o = Math.floor(k / 4) * 0.08; add('clamp|clamp8', new THREE.Vector3(E.wx + nH.x * i * sH + nB.x * j * sB + bm.a.x * o, yC, E.wz + nH.z * i * sH + nB.z * j * sB + bm.a.z * o), qYaw(-Math.atan2(H.a.z, H.a.x)), { drop, bi: 0, att: true, util: E.uC, ld: E.perC, wll: C.wll, bad: E.bad }); }
     });
   }
   g.hoists.forEach(h => {
@@ -1855,6 +1858,7 @@ function catColor(p) {
   const sel = p.sid === state.sel.sid;
   if (p.clash && (p.cat === 'eq' || p.cat === 'ledcab')) return col('--crit');
   if (p.cat === 'truss' || p.cat === 'top' || p.cat === 'cube') return VIS.util && p.cat !== 'cube' ? utilColor(p.util) : col(sel ? '--accent' : '--truss');
+  if (p.bad && (CONN_CAT.has(p.cat) || p.att)) return col('--crit');
   if (CONN_CAT.has(p.cat) && Number.isFinite(p.util) && (VIS.util || p.util > 1)) return utilColor(p.util);
   if (p.cat === 'clamp') return col('--truss');
   if (p.cat === 'duck') return col('--gear');
@@ -1868,7 +1872,7 @@ const paintKey = p => p.cat === 'truss' ? splitKeyOf(p) : p.pid;
 // Đang tô màu theo tải thì màu tải luôn thắng màu tự chọn (truss, đầu tháp, pa lăng quá tải)
 // điểm nối (lồng, cùm, ma ní, ống, tay cùm): tô theo tải khi bật màu tải; quá tải thì luôn đỏ
 const CONN_CAT = new Set(['clamp', 'shackle', 'pipe', 'sleeve', 'arm']);
-const loadColored = p => (VIS.util && (p.cat === 'truss' || p.cat === 'top')) || (p.cat === 'hoist' && Number.isFinite(p.util) && p.util > 1) || (CONN_CAT.has(p.cat) && Number.isFinite(p.util) && (VIS.util || p.util > 1));
+const loadColored = p => (VIS.util && (p.cat === 'truss' || p.cat === 'top')) || (p.cat === 'hoist' && Number.isFinite(p.util) && p.util > 1) || (CONN_CAT.has(p.cat) && Number.isFinite(p.util) && (VIS.util || p.util > 1)) || (p.bad && (CONN_CAT.has(p.cat) || p.att));
 function paintOf(st, p) {
   if (loadColored(p) || p.clash) return null;
   // màu riêng của dòng thiết bị (đổi màu cả cụm) thắng màu chung
@@ -2499,7 +2503,7 @@ const KEYDEF = [
   ['Edit', [['undo', 'Undo', ['Ctrl+Z']], ['redo', 'Redo', ['Ctrl+Y', 'Ctrl+Shift+Z']], ['dup', 'Duplicate frame đang chọn', ['Ctrl+D']], ['lock', 'Lock / Unlock frame', ['L']], ['item', 'Edit item (dưới chuột)', ['E']], ['note', 'Add note (dưới chuột)', ['N']]]],
   ['View', [['v_persp', '3D', ['1']], ['v_top', 'Plan', ['2']], ['v_front', 'Front', ['3']], ['v_side', 'Side', ['4']], ['fit', 'Fit all', ['F']], ['reset', 'Reset view', ['H']], ['center', 'Set pivot (dưới chuột)', ['C']], ['rotate', 'Drag: Rotate', ['R']], ['pan', 'Drag: Pan', ['P']], ['zoom', 'Drag: Zoom', ['Z']]]],
   ['Mode & tools', [['implode', 'Implode', ['I']], ['explode', 'Explode', ['X']], ['split', 'Split', ['S']], ['dim', 'Dim (đo)', ['M']], ['layers', 'Layers', ['V']], ['views', 'Views', ['Shift+V']], ['notes', 'Notes', ['Shift+N']]]],
-  ['Panels', [['lpanel', 'Ẩn / hiện ngăn Setup', ['[']], ['rpanel', 'Ẩn / hiện ngăn kết quả', [']']], ['options', 'Options', ['Ctrl+,']], ['wheel', 'Steering wheel (tại chuột)', ['W']], ['toolbar', 'Ẩn / hiện thanh công cụ', ['T']], ['show', 'Show (mô phỏng đèn)', ['Shift+P']], ['keys', 'Bảng phím tắt', ['?']]]]
+  ['Panels', [['lpanel', 'Ẩn / hiện ngăn Setup', ['[']], ['rpanel', 'Ẩn / hiện ngăn kết quả', [']']], ['options', 'Options', ['Ctrl+,']], ['wheel', 'Steering wheel (tại chuột)', ['W']], ['toolbar', 'Ẩn / hiện thanh công cụ', ['T']], ['keys', 'Bảng phím tắt', ['?']]]]
 ];
 const KEYACT = Object.fromEntries(KEYDEF.flatMap(([, rows]) => rows.map(([id, t, d]) => [id, { t, d }])));
 const keysOf = id => PREF.keys[id] || KEYACT[id]?.d || [];
@@ -2528,7 +2532,7 @@ function runKey(id) {
   if (id === 'wheel') { openWheel(P[0], P[1]); return; }
   if (id === 'toolbar') { setTbHidden(!PREF.tbHide); return; }
   if (id.startsWith('v_')) { $(`#vbar [data-view="${id.slice(2)}"]`)?.click(); return; }
-  const click = { pdf: '#btnPdf', skp: '#btnSkp', implode: '#btnImplode', explode: '#btnExplode', split: '#btnSplit', dim: '#btnMeasure', layers: '#btnVis', views: '#btnViews', notes: '#btnNotes', options: '#btnOpt', keys: '#btnKeys', show: '#btnShow' }[id];
+  const click = { pdf: '#btnPdf', skp: '#btnSkp', implode: '#btnImplode', explode: '#btnExplode', split: '#btnSplit', dim: '#btnMeasure', layers: '#btnVis', views: '#btnViews', notes: '#btnNotes', options: '#btnOpt', keys: '#btnKeys' }[id];
   if (click) { $(click).click(); return; }
   if (id === 'undo') histGo(-1);
   else if (id === 'redo') histGo(1);
@@ -2776,7 +2780,7 @@ syncOpts();
 PREF.tgc = PREF.tgc || {};
 function syncGroups() {
   const T = [...document.querySelectorAll('#tools .tg[data-g]')]; T.forEach(t => t.classList.toggle('col', !!PREF.tgc[t.dataset.g]));
-  const all = T.every(t => PREF.tgc[t.dataset.g]), b = $('#tgAll'); b.textContent = all ? '⊞ Expand all' : '⊟ Collapse all'; b.setAttribute('aria-pressed', 'false');
+  const all = T.every(t => PREF.tgc[t.dataset.g]), b = $('#tgAll'); b.textContent = all ? '⊞' : '⊟'; b.title = all ? 'Mở tất cả nhóm công cụ' : 'Gộp tất cả nhóm công cụ'; b.setAttribute('aria-pressed', 'false');
 }
 document.querySelectorAll('#tools .tg[data-g] > .lbl').forEach(l => {
   const tog = () => { const g = l.parentElement.dataset.g; PREF.tgc[g] = !PREF.tgc[g]; savePref(); syncGroups(); };
@@ -3613,7 +3617,7 @@ function schedule(rrLeft = false, geoChanged = false) {
 let CONN_RED = '';
 function connAlert() {
   const by = new Map();
-  partObjs.forEach(o => { const p = o.userData.part; if (!CONN_CAT.has(p.cat) || !(p.util > 1)) return; const st = state.structs.find(s => s.id === p.sid), k = `${itemName(p.key)} · ${st?.name || ''}`; by.set(k, (by.get(k) || 0) + 1); });
+  partObjs.forEach(o => { const p = o.userData.part; if (!CONN_CAT.has(p.cat) || !(p.util > 1 || p.bad)) return; const st = state.structs.find(s => s.id === p.sid), k = `${itemName(p.key)} · ${st?.name || ''}`; by.set(k, (by.get(k) || 0) + 1); });
   const sig = [...by.keys()].sort().join('|');
   if (sig && sig !== CONN_RED) toast(`⚠ Điểm nối quá tải: ${[...by].map(([k, n]) => `${n} × ${k}`).join('; ')}. Xem Checks.`, 6000);
   CONN_RED = sig;
