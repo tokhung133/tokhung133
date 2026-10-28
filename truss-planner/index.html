@@ -567,6 +567,8 @@ const DEF_LIB = {
     shackle: { name: 'Ma ní 10 mm (3/8")', wll: 1000, kg: 0.14, src: 'tham khảo Safetex shackle 10 mm: WLL 1000 kg, 0,14 kg' },
     sling: { name: 'Spanset tròn 1 t (tím)', wll: 800, kg: 0.3, src: 'tham khảo round sling tím 1000 kg (EN 1492-2): 800 kg khi thắt nút quanh truss; kg ước lượng' }
   },
+  // ống thép giàn giáo bắt ngang (nối ngang thanh mới vào thanh có sẵn)
+  pipe: { name: 'Ống thép Ø48,3×3,2 (ống giàn giáo)', D: 48.3, t: 3.2, fy: 235, kgm: 3.56, src: 'ống giàn giáo theo EN 39 / EN 10219, thép S235 (fy 235 MPa); 3,56 kg/m tính từ tiết diện' },
   arm: { name: 'Tay cùm chìa treo đèn (side arm)', len: 0.5, kg: 0.83, wll: 40, src: 'tham khảo Showtec Arm Coupler 50 cm: 0,83 kg, tải tối đa 40 kg' },
   eqGap: 0.05,    // khe hở tối thiểu giữa 2 thiết bị dọc thanh (m)
   // Thư viện đèn / loa / LED mẫu. Kích thước [dọc thanh, sâu, cao] (m) và kg lấy theo 1 model tham khảo cùng loại (ghi ở src);
@@ -660,7 +662,7 @@ let state = loadState() || sampleProject();
 // bổ sung mục thư viện mới cho dự án đã lưu
 (function migrate() {
   state.notes = state.notes || []; state.views = state.views || [];
-  ['baseH', 'duckH', 'kDuck', 'hoistDrop', 'eqGap', 'arm', 'attConn'].forEach(k => { if (state.lib[k] === undefined) state.lib[k] = clone(DEF_LIB[k]); });
+  ['baseH', 'duckH', 'kDuck', 'hoistDrop', 'eqGap', 'arm', 'attConn', 'pipe'].forEach(k => { if (state.lib[k] === undefined) state.lib[k] = clone(DEF_LIB[k]); });
   const eq = state.lib.equip, HANG = { area: 'Thanh treo + cùm', line: 'Dây rút' };
   Object.entries(DEF_LIB.equip).forEach(([k, v]) => { if (!eq[k]) eq[k] = clone(v); });
   Object.entries(DEF_LIB.systems).forEach(([k, v]) => { if (!state.lib.systems[k]) state.lib.systems[k] = clone(v); });
@@ -1145,40 +1147,106 @@ function spaceCheck() {
    lvl 'under' treo dưới thanh chủ / 'over' gác trên. Thanh tự làm tròn lên theo cây trong kho, chìa đều 2 đầu. */
 let ATT_LOADS = {}, ATT_PICK = null, VIS_TICK = false;
 const attConnOf = st => { const C = LIB().attConn || DEF_LIB.attConn; return st.attConn === 'shackle' ? { name: `${C.shackle.name} + ${C.sling.name}`, wll: Math.min(C.shackle.wll, C.sling.wll), kg: C.shackle.kg + C.sling.kg, n: Math.max(1, st.attN || 1) } : { name: C.clamp8.name, wll: C.clamp8.wll, kg: C.clamp8.kg, n: Math.max(1, st.attN || 2) }; };
-function attEnd(base, e, d) {
+const SIDE = l => /^side/.test(l || '');
+const ATT_LVL = { under: 'Treo dưới (bắt chéo)', over: 'Gác trên (bắt chéo)', 'side-stub-under': 'Ngang · gối truss dưới', 'side-stub-over': 'Ngang · gối truss trên', 'side-pipe': 'Ngang · ống sắt bắt ngang' };
+function attEnd(base, e) {
   const gh = e && base.get(e.sid), bm = gh?.beams[e.bi]; if (!bm) return null;
   const x = clamp(e.x, bm.c0, bm.c1);
-  return { gh, bm, x, wx: bm.o.x + bm.a.x * x, wz: bm.o.z + bm.a.z * x, y: e.lvl === 'over' ? bm.yc + bm.P.d / 2 + d / 2 : bm.yc - bm.P.d / 2 - d / 2 };
+  return { gh, bm, x, lvl: e.lvl || 'under', wx: bm.o.x + bm.a.x * x, wz: bm.o.z + bm.a.z * x, top: bm.yc + bm.P.d / 2, bot: bm.yc - bm.P.d / 2 };
 }
+/* Thanh nằm ngang. Bắt chéo: thanh nằm HẲN dưới (mặt trên thanh = mặt dưới thanh chủ) hoặc HẲN trên. Nối ngang: tâm thanh = tâm thanh chủ,
+   đầu thanh dừng cách mặt hông thanh chủ 5 cm, đỡ bằng gối truss (dưới / trên) hoặc ống sắt bắt ngang trên mặt thanh chủ. */
 function geomAttach(st, base) {
-  const sys = sysOf(sysKey(st.sys)), d = sys.depth / 1000, A = attEnd(base, st.att?.a, d), B = attEnd(base, st.att?.b, d);
-  if (!A || !B) return null;
-  const dx = B.wx - A.wx, dz = B.wz - A.wz, L = Math.hypot(dx, dz); if (L < 0.5) return null;
-  const Lb = decomposeUp(L, LIB().stock).pieces.reduce((s, p) => s + p, 0), ov = (Lb - L) / 2, y = (A.y + B.y) / 2;
-  const v = { ...st, kind: 'flown', L: Lb, inset: ov, hoists: 2, x: (A.wx + B.wx) / 2, z: (A.wz + B.wz) / 2, rot: Math.atan2(dz, dx) * 180 / Math.PI, H: y - d / 2, sides: undefined };
+  const sys = sysOf(sysKey(st.sys)), d = sys.depth / 1000, E = [attEnd(base, st.att?.a), attEnd(base, st.att?.b)];
+  if (!E[0] || !E[1]) return null;
+  const dx = E[1].wx - E[0].wx, dz = E[1].wz - E[0].wz, L = Math.hypot(dx, dz); if (L < 0.5) return null;
+  const u = { x: dx / L, z: dz / L };
+  // cao độ tâm thanh mà mỗi đầu cần
+  const want = e => SIDE(e.lvl) ? e.bm.yc : e.lvl === 'over' ? e.top + d / 2 : e.bot - d / 2;
+  const sides = E.filter(e => SIDE(e.lvl)), unders = E.filter(e => e.lvl === 'under'), overs = E.filter(e => e.lvl === 'over');
+  let y;
+  if (sides.length) y = want(sides[0]);
+  else if (!overs.length) y = Math.min(...unders.map(want));
+  else if (!unders.length) y = Math.max(...overs.map(want));
+  else { const lo = Math.max(...overs.map(want)), hi = Math.min(...unders.map(want)); y = lo <= hi ? lo : want(E[0]); }
+  // đầu nối ngang: đầu thanh dừng ngoài mặt hông thanh chủ
+  const offOf = e => { const nH = { x: -e.bm.a.z, z: e.bm.a.x }, c = Math.max(0.3, Math.abs(u.x * nH.x + u.z * nH.z)); return (e.bm.P.w / 2 + 0.05) / c; };
+  const offA = SIDE(E[0].lvl) ? offOf(E[0]) : 0, offB = SIDE(E[1].lvl) ? offOf(E[1]) : 0, need = L - offA - offB, stock = LIB().stock;
+  if (need < 0.5) return null;
+  let start, Lb;
+  if (!offA && !offB) { Lb = decomposeUp(L, stock).pieces.reduce((a, p) => a + p, 0); start = -(Lb - L) / 2; }
+  else if (offA && offB) { Lb = decompose(need, stock).pieces.reduce((a, p) => a + p, 0); start = offA; }
+  else if (offA) { Lb = decomposeUp(need, stock).pieces.reduce((a, p) => a + p, 0); start = offA; }
+  else { Lb = decomposeUp(need, stock).pieces.reduce((a, p) => a + p, 0); start = L - offB - Lb; }
+  if (!(Lb > 0)) return null;
+  const cx = E[0].wx + u.x * (start + Lb / 2), cz = E[0].wz + u.z * (start + Lb / 2);
+  const v = { ...st, kind: 'flown', L: Lb, inset: 0, hoists: 2, x: cx, z: cz, rot: Math.atan2(u.z, u.x) * 180 / Math.PI, H: y - d / 2, sides: undefined };
   const g = geom(v); g.st = st; g.attKind = true;
-  const bm = g.beams[0]; bm.label = 'Thanh bắt cùm'; bm.sups = [{ x: ov, kind: 'attach', id: 0 }, { x: Lb - ov, kind: 'attach', id: 1 }];
-  g.drop = A.gh.drop || 0;
-  g.att = { ends: [A, B].map((E, i) => ({ sid: st.att[i ? 'b' : 'a'].sid, bi: st.att[i ? 'b' : 'a'].bi, x: E.x, lvl: st.att[i ? 'b' : 'a'].lvl, y: E.y, wx: E.wx, wz: E.wz, host: E.bm, hostName: `${E.gh.st.name} · ${E.bm.label}` })), dy: A.y - B.y, L, Lb };
+  const bm = g.beams[0]; bm.label = 'Thanh bắt cùm';
+  // điểm đỡ: bắt chéo tại tâm thanh chủ; nối ngang tại chỗ cùm gối / ống, cách đầu thanh 15 cm
+  const supAt = (i, e) => SIDE(e.lvl) ? (i ? Lb - 0.15 : 0.15) : clamp((i ? L : 0) - start, 0, Lb);
+  bm.sups = E.map((e, i) => ({ x: supAt(i, e), kind: 'attach', id: i }));
+  g.drop = E[0].gh.drop || 0;
+  g.att = { u, y, L, Lb, start, gapEnd: offA && offB ? need - Lb : 0, ends: E.map((e, i) => {
+    const k = i ? 'b' : 'a', w = want(e), gap = SIDE(e.lvl) ? Math.abs(y - e.bm.yc) : e.lvl === 'over' ? y - w : w - y;
+    return { sid: st.att[k].sid, bi: st.att[k].bi, x: e.x, lvl: e.lvl, y, wx: e.wx, wz: e.wz, host: e.bm, hostName: `${e.gh.st.name} · ${e.bm.label}`, gap, barEnd: i ? start + Lb : start, sign: i ? -1 : 1 };
+  }) };
   return g;
 }
+// Mối nối ngang: gối / ống là công-xôn tì lên ống chủ phía ngoài của thanh chủ, ống chủ phía trong giữ chống nhổ
+const pipeOf = () => LIB().pipe || DEF_LIB.pipe;
+function pipeMcap() { const P = pipeOf(), D = P.D, di = D - 2 * P.t, W = Math.PI * (D ** 4 - di ** 4) / (32 * D) * 1e-9; return W * P.fy * 1e6 / 1.5 / G; } // kg·m
 function attachLoads(g) {
-  const st = g.st, df = state.venue.df || 1, C = attConnOf(st);
+  const st = g.st, df = state.venue.df || 1, C = attConnOf(st), CL = (LIB().attConn || DEF_LIB.attConn).clamp8;
   g.att.ends.forEach((E, i) => {
-    const R = g.sup['attach' + i]?.kg ?? 0, kg = R + C.kg * C.n * df;
-    E.kg = kg; E.util = kg / (C.wll * C.n);
-    (ATT_LOADS[`${E.sid}|${E.bi}`] ||= []).push({ x: E.x, kg, src: 'attach', from: st.name });
+    const R = Math.max(0, g.sup['attach' + i]?.kg ?? 0);
+    if (!SIDE(E.lvl)) {
+      const kg = R + C.kg * C.n * df; E.kg = kg; E.util = kg / (C.wll * C.n); E.how = `${C.n} × ${C.name}`;
+      (ATT_LOADS[`${E.sid}|${E.bi}`] ||= []).push({ x: E.x, kg, src: 'attach', from: st.name }); return;
+    }
+    const H = E.host, swH = Math.max(0.15, H.P.sw), outer = swH / 2, gB = g.beams[0];
+    const a = Math.max(0.05, (H.P.w / 2 + 0.05 + 0.15) - outer); // tay đòn: ống chủ ngoài → điểm đỡ thanh mới
+    const M = R * a, up = M / swH, down = R + up;
+    if (E.lvl === 'side-pipe') {
+      const P = pipeOf(), n = Math.max(1, st.attPipeN || 2), Lp = st.attPipeL || 2, cap = pipeMcap() * n;
+      const kgDev = (P.kgm * Lp * n + CL.kg * 3 * n) * df;
+      E.M = M; E.Mcap = cap; E.up = up / n; E.down = down / n; E.clampN = 3 * n;
+      E.util = Math.max(M / cap, (up / n) / CL.wll, (down / n) / CL.wll, (R / n) / CL.wll);
+      E.how = `${n} ống Ø${fmt(P.D, 1)}×${fmt(P.t, 1)} dài ${fmtL(Lp)} m + ${3 * n} cùm số 8`;
+      E.kg = R + kgDev;
+    } else {
+      const sk = sysKey(st.attStubSys || st.sys), PS = propsOf(sk), Ls = st.attStubL || 1, cap = Math.min(PS.Mpos, PS.Mneg) * 0.85;
+      const kgDev = (PS.wkg * Ls + CL.kg * 6) * df;
+      E.M = M; E.Mcap = cap; E.up = up / 2; E.down = down / 2; E.clampN = 6;
+      E.util = Math.max(M / cap, (up / 2) / CL.wll, (down / 2) / CL.wll, (R / 2) / CL.wll);
+      E.how = `gối ${sysOf(sk).short} ${fmtL(Ls)} m ${E.lvl === 'side-stub-over' ? 'trên' : 'dưới'} + 6 cùm số 8`;
+      E.kg = R + kgDev;
+    }
+    E.R = R;
+    (ATT_LOADS[`${E.sid}|${E.bi}`] ||= []).push({ x: E.x, kg: E.kg, src: 'attach', from: st.name });
   });
 }
 function attachWarn(g, out) {
   if (!g.att) return; const st = g.st, C = attConnOf(st), nm = st.name;
-  if (Math.abs(g.att.dy) > 0.05) out.push({ lv: 'warn', t: `${nm}: 2 đầu bắt lệch cao ${fmt(Math.abs(g.att.dy) * 100)} cm (tool đặt thanh nằm ngang ở giữa). Chỉnh cho 2 đầu cùng cao độ.` });
+  if (g.att.gapEnd > 0.05) out.push({ lv: 'warn', t: `${nm}: truss ${fmt(g.att.Lb, 2)} m ngắn hơn khoảng trống ${fmt(g.att.Lb + g.att.gapEnd, 2)} m, hở ${fmt(g.att.gapEnd * 100)} cm ở đầu B. Đổi điểm bắt hoặc ghép cây khác.` });
   g.att.ends.forEach((E, i) => {
-    const t = `${nm} · đầu ${i ? 'B' : 'A'} (${E.hostName}, ${fmt(E.x - E.host.c0, 1)} m): ${fmt(E.kg)} kg trên ${C.n} × ${C.name} (cho phép ${fmt(C.wll * C.n)} kg)`;
-    if (E.util > 1) out.push({ lv: 'crit', t: `${t}, vượt ${fmt(E.util * 100)}%. Thêm cùm, đổi sang ma ní + spanset, hoặc treo thanh riêng bằng pa lăng.` });
+    const tag = `${nm} · đầu ${i ? 'B' : 'A'} (${E.hostName}, ${fmt(E.x - E.host.c0, 1)} m, ${ATT_LVL[E.lvl] || E.lvl})`;
+    if (!SIDE(E.lvl)) {
+      if (E.gap < -0.01) out.push({ lv: 'crit', t: `${tag}: thanh đâm vào thanh chủ ${fmt(-E.gap * 100)} cm. Chọn cùng kiểu ở 2 đầu hoặc đổi sang nối ngang.` });
+      else if (E.gap > 0.02) out.push({ lv: st.attConn === 'shackle' ? 'warn' : 'crit', t: `${tag}: hở ${fmt(E.gap * 100)} cm với thanh chủ (2 đầu khác cao độ). ${st.attConn === 'shackle' ? 'Spanset phải bù đúng khoảng hở.' : 'Cùm số 8 không kẹp được khi hở: dùng ma ní + spanset, chêm, hoặc đổi điểm bắt.'}` });
+      const t = `${tag}: ${fmt(E.kg)} kg trên ${E.how} (cho phép ${fmt(C.wll * C.n)} kg)`;
+      if (E.util > 1) out.push({ lv: 'crit', t: `${t}, vượt ${fmt(E.util * 100)}%. Thêm cùm, đổi sang ma ní + spanset, hoặc treo thanh riêng bằng pa lăng.` });
+      else if (E.util > 0.75) out.push({ lv: 'warn', t: `${t}, sát tải ${fmt(E.util * 100)}%.` });
+      return;
+    }
+    if (E.gap > 0.02) out.push({ lv: 'warn', t: `${tag}: thanh mới lệch tâm ${fmt(E.gap * 100)} cm so với thanh chủ (đầu kia quyết định cao độ).` });
+    const t = `${tag}: thanh mới đè ${fmt(E.R)} kg lên ${E.how}. Mô men tại ống chủ ngoài ${fmt(E.M, 1)} / ${fmt(E.Mcap, 1)} kg·m, cùm phía trong bị nhổ ${fmt(E.up)} kg, cùm phía ngoài nén ${fmt(E.down)} kg (mỗi cùm cho phép ${fmt((LIB().attConn || DEF_LIB.attConn).clamp8.wll)} kg)`;
+    if (E.util > 1) out.push({ lv: 'crit', t: `${t}, vượt ${fmt(E.util * 100)}%. Bớt tải trên thanh mới, thêm ${E.lvl === 'side-pipe' ? 'ống' : 'cùm'}, hoặc treo thanh riêng bằng pa lăng.` });
     else if (E.util > 0.75) out.push({ lv: 'warn', t: `${t}, sát tải ${fmt(E.util * 100)}%.` });
+    else out.push({ lv: 'info', t: `${t}.` });
+    if (E.lvl === 'side-pipe') out.push({ lv: 'warn', t: `${tag}: ống sắt bắt ngang chịu uốn công-xôn và dựa hoàn toàn vào ma sát cùm. Cách này rủi ro khi thanh mới treo nhiều đèn; ưu tiên gối truss hoặc treo pa lăng riêng.` });
   });
-  out.push({ lv: 'info', t: `${nm}: nối ngoài thiết kế hãng bằng ${C.name}. Thi công thực tế có sai số; tải chỉ đúng khi cùm kẹp đúng ống chủ, siết đủ lực và thanh nằm ngang.` });
+  out.push({ lv: 'info', t: `${nm}: nối ngoài thiết kế hãng. Thi công thực tế có sai số; tải chỉ đúng khi cùm kẹp đúng ống chủ, siết đủ lực và thanh nằm ngang. Chưa tính xoắn lên thanh chủ.` });
 }
 function beamLoads(g, bm, bi) {
   const df = state.venue.df || 1, P = bm.P, lib = LIB();
@@ -1343,7 +1411,7 @@ function addableAt(g, br, x) {
 }
 
 /* ---------- Danh sách item vật lý (dùng chung cho 3D, bung item, bóc item, SketchUp) ---------- */
-const CAT_ORDER = ['truss', 'cube', 'sleeve', 'duck', 'top', 'base', 'outr', 'clamp', 'shackle', 'hoist', 'arm', 'eq', 'ledcab'];
+const CAT_ORDER = ['truss', 'cube', 'sleeve', 'duck', 'top', 'base', 'outr', 'clamp', 'shackle', 'pipe', 'hoist', 'arm', 'eq', 'ledcab'];
 const RISER_CONN = { clamp8: 'Cùm số 8 (cùm đôi Ø48–51)', horseshoe: 'Cùm móng ngựa (U-bolt)' };
 const outrLen = r => Math.round(Math.hypot(r, r) * 10) / 10;
 function itemName(key) {
@@ -1360,6 +1428,7 @@ function itemName(key) {
   if (cat === 'hoist') return `Pa lăng xích ${tons(+a)}`;
   if (cat === 'eq') return lib.equip[a]?.name || a;
   if (cat === 'arm') return `${(lib.arm || DEF_LIB.arm).name} ${a} cm`;
+  if (cat === 'pipe') return `${(lib.pipe || DEF_LIB.pipe).name} · ${fmtL((+a || 200) / 100)} m`;
   if (cat === 'shackle') { const C = lib.attConn || DEF_LIB.attConn; return `${C.shackle.name} + ${C.sling.name}`; }
   if (cat === 'ledcab') return 'LED cabinet 500×500';
   return key;
@@ -1372,6 +1441,7 @@ function itemKg(key) {
   if (cat === 'hoist') return lib.hoists.find(h => h.wll == a)?.kg || 0;
   if (cat === 'eq') return lib.equip[a]?.kg || 0;
   if (cat === 'arm') return (lib.arm || DEF_LIB.arm).kg || 0;
+  if (cat === 'pipe') return (lib.pipe || DEF_LIB.pipe).kgm * (+a || 200) / 100;
   if (cat === 'shackle') { const C = lib.attConn || DEF_LIB.attConn; return C.shackle.kg + C.sling.kg; }
   if (cat === 'clamp' && a === 'clamp8') return (lib.attConn || DEF_LIB.attConn).clamp8.kg;
   if (cat === 'ledcab') return (lib.equip[a]?.kg || 30) * 0.25;
@@ -1442,8 +1512,30 @@ function buildParts(g) {
   // thanh bắt cùm: cùm số 8 ở chỗ ống chủ 2 thanh bắt chéo nhau, hoặc ma ní + spanset quấn thanh chủ
   if (g.att) {
     const C = attConnOf(st), bm = g.beams[0];
-    g.att.ends.forEach(E => {
+    g.att.ends.forEach((E, ei) => {
       const H = E.host, nH = { x: -H.a.z, z: H.a.x }, nB = { x: -bm.a.z, z: bm.a.x }, yC = E.lvl === 'over' ? H.yc + H.P.d / 2 : H.yc - H.P.d / 2;
+      if (SIDE(E.lvl)) {
+        // nối ngang: gối truss / ống sắt chạy theo hướng thanh mới, vắt qua thanh chủ, kèm cùm ở chỗ ống bắt chéo nhau
+        const dir = { x: g.att.u.x * E.sign, z: g.att.u.z * E.sign }, yawD = -Math.atan2(dir.z, dir.x), back = H.P.w / 2 + 0.08;
+        const ox = E.wx - dir.x * back, oz = E.wz - dir.z * back, CQ = qYaw(yawD + Math.PI / 2);
+        const clampAt = (x, y, z) => add('clamp|clamp8', new THREE.Vector3(x, y, z), CQ, { drop, bi: 0, att: true });
+        if (E.lvl === 'side-pipe') {
+          const n = Math.max(1, st.attPipeN || 2), Lp = st.attPipeL || 2, r = pipeOf().D / 2000, yP = H.yc + H.P.d / 2 + r;
+          for (let k = 0; k < n; k++) {
+            const lo = n === 1 ? 0 : (k - (n - 1) / 2) * 2 * (bm.P.sw / 2) / Math.max(1, n - 1), px = ox + nB.x * lo, pz = oz + nB.z * lo;
+            add(`pipe|${Math.round(Lp * 100)}`, new THREE.Vector3(px, yP, pz), qYaw(yawD), { drop, bi: 0, att: true });
+            [-1, 1].forEach(sg => clampAt(E.wx + nH.x * sg * H.P.sw / 2 + nB.x * lo, yP - r, E.wz + nH.z * sg * H.P.sw / 2 + nB.z * lo));
+            clampAt(px + dir.x * (back + H.P.w / 2 + 0.2), yP - r, pz + dir.z * (back + H.P.w / 2 + 0.2));
+          }
+          return;
+        }
+        const sk = sysKey(st.attStubSys || st.sys), dS = propsOf(sk).d, Ls = st.attStubL || 1, yS = E.lvl === 'side-stub-over' ? H.yc + H.P.d / 2 + dS / 2 : H.yc - H.P.d / 2 - dS / 2;
+        add(`truss|${sk}|${Ls}`, new THREE.Vector3(ox, yS, oz), qYaw(yawD), { drop, bi: 0, att: true, riser: true });
+        const yc2 = E.lvl === 'side-stub-over' ? H.yc + H.P.d / 2 : H.yc - H.P.d / 2;
+        [-1, 1].forEach(i => [-1, 1].forEach(j => clampAt(E.wx + nH.x * i * H.P.sw / 2 + nB.x * j * bm.P.sw / 2, yc2, E.wz + nH.z * i * H.P.sw / 2 + nB.z * j * bm.P.sw / 2)));
+        [-1, 1].forEach(j => clampAt(E.wx + dir.x * (H.P.w / 2 + 0.25) + nB.x * j * bm.P.sw / 2, yc2, E.wz + dir.z * (H.P.w / 2 + 0.25) + nB.z * j * bm.P.sw / 2));
+        return;
+      }
       if (st.attConn === 'shackle') { for (let k = 0; k < C.n; k++) { const o = (k - (C.n - 1) / 2) * 0.25; add('shackle|1', new THREE.Vector3(E.wx + bm.a.x * o, yC, E.wz + bm.a.z * o), qYaw(-Math.atan2(H.a.z, H.a.x)), { drop, bi: 0, att: true }); } return; }
       const sH = H.P.sw / 2, sB = bm.P.sw / 2, P4 = [[1, 1], [-1, -1], [1, -1], [-1, 1]];
       for (let k = 0; k < C.n; k++) { const [i, j] = P4[k % 4], o = Math.floor(k / 4) * 0.08; add('clamp|clamp8', new THREE.Vector3(E.wx + nH.x * i * sH + nB.x * j * sB + bm.a.x * o, yC, E.wz + nH.z * i * sH + nB.z * j * sB + bm.a.z * o), qYaw(-Math.atan2(H.a.z, H.a.x)), { drop, bi: 0, att: true }); }
@@ -1470,11 +1562,11 @@ function buildBOM() {
     const o = m.get(k) || { grp, name, spec, qty: 0, kg: 0, key }; o.qty += qty; o.kg += kgEach * qty; m.set(k, o);
   };
   const G2 = '2. Cube, lồng, mỏ vịt, đế, choãi';
-  const GR = { truss: '1. Truss thẳng', cube: G2, sleeve: G2, top: G2, duck: G2, base: G2, outr: G2, clamp: '3. Phụ kiện nối',  arm: '5. Kẹp thiết bị', shackle: '3. Phụ kiện nối', hoist: '4. Treo, nâng & an toàn', eq: '6. Thiết bị trên khung', ledcab: '6. Thiết bị trên khung' };
+  const GR = { truss: '1. Truss thẳng', cube: G2, sleeve: G2, top: G2, duck: G2, base: G2, outr: G2, clamp: '3. Phụ kiện nối',  arm: '5. Kẹp thiết bị', shackle: '3. Phụ kiện nối', pipe: '3. Phụ kiện nối', hoist: '4. Treo, nâng & an toàn', eq: '6. Thiết bị trên khung', ledcab: '6. Thiết bị trên khung' };
   const G3 = '3. Phụ kiện nối', G4 = '4. Treo, nâng & an toàn', G5 = '5. Kẹp thiết bị', G6 = '6. Thiết bị trên khung';
   for (const g of RES) {
     const st = g.st;
-    buildParts(g).forEach(p => add(GR[p.cat], itemName(p.key), p.cat === 'truss' ? (p.tower ? 'đứng (tháp)' : p.riser ? 'gối ngang' : 'ngang') : p.cat === 'clamp' ? (p.att ? 'nối thanh bắt cùm' : 'kẹp truss lên gối') : p.cat === 'shackle' ? 'nối thanh bắt cùm' : p.cat === 'arm' ? `treo đèn ray trên · ≤ ${fmt((LIB().arm || DEF_LIB.arm).wll)} kg` : '', 1, itemKg(p.key), p.key));
+    buildParts(g).forEach(p => add(GR[p.cat], itemName(p.key), p.cat === 'truss' ? (p.tower ? 'đứng (tháp)' : p.riser ? 'gối ngang' : 'ngang') : p.cat === 'clamp' ? (p.att ? 'nối thanh bắt cùm' : 'kẹp truss lên gối') : p.cat === 'shackle' || p.cat === 'pipe' ? 'nối thanh bắt cùm' : p.cat === 'truss' && p.att ? 'gối nối ngang' : p.cat === 'arm' ? `treo đèn ray trên · ≤ ${fmt((LIB().arm || DEF_LIB.arm).wll)} kg` : '', 1, itemKg(p.key), p.key));
     const J = {}, addJ = (k, n) => { J[k] = (J[k] || 0) + n; };
     g.beams.forEach(bm => addJ(bm.skey, bm.joints.length));
     g.towers.forEach(t => addJ(g.fk, t.pieces.length + 1));
@@ -1734,6 +1826,7 @@ function geoFor(key) {
   else if (cat === 'outr') g = outrGeo(+a, lib.systems[b] || Object.values(lib.systems)[0]);
   else if (cat === 'hoist') g = hoistGeo(+a || 500);
   else if (cat === 'arm') g = armGeo((+a || 50) / 100);
+  else if (cat === 'pipe') g = cyl(new THREE.Vector3(0, 0, 0), new THREE.Vector3((+a || 200) / 100, 0, 0), pipeOf().D / 2000, 12);
   else if (cat === 'shackle') { const t = new THREE.TorusGeometry(0.035, 0.008, 6, 14, Math.PI * 1.4); t.rotateZ(Math.PI * 0.8); const sl = new THREE.TorusGeometry(0.09, 0.012, 6, 18); sl.rotateY(Math.PI / 2); sl.translate(0, 0.07, 0); g = merge([t, sl]); }
   else if (cat === 'eq') g = eqGeo(lib.equip[a]).body;
   else if (cat === 'eqlens') g = eqGeo(lib.equip[a]).lens;
@@ -2120,6 +2213,7 @@ function itemSize(key) {
   if (cat === 'hoist') { const [w, d, h] = hoistDim(+a || 500); return { w, d, h: h + 0.25, yOff: 0.13 }; }
   if (cat === 'arm') return { w: 0.08, d: (+a || 50) / 100, h: 0.1, floor: true };
   if (cat === 'shackle') return { w: 0.2, d: 0.2, h: 0.2 };
+  if (cat === 'pipe') return { w: (+a || 200) / 100, d: 0.06, h: 0.06, start: true, floor: true };
   if (cat === 'eq') { const [w, d, h] = eqDim(LIB().equip[a]), H = h + CLAMP_DROP + 0.04; return { w: Math.max(0.1, w), d: Math.max(0.1, d), h: H, yOff: H / 2 }; }
   if (cat === 'ledcab') return { w: 0.5, d: 0.08, h: 0.5 };
   return { w: 0.3, d: 0.3, h: 0.3 };
@@ -3260,11 +3354,11 @@ function attCardHTML(st, i, g) {
     const e = st.att[k], gh = hosts.find(r => r.st.id === e.sid), bm = gh?.beams[e.bi];
     const ticks = bm ? Array.from({ length: Math.floor(bm.c1 - bm.c0 + 1e-6) + 1 }, (_, n) => bm.c0 + n) : [];
     const E = g?.att?.ends[k === 'a' ? 0 : 1];
-    return `<div class="f wide"><span class="lbl">${lbl}${E ? ` · ${fmt(E.kg)} kg · ${pillFor(E.util)}` : ''}</span><div class="row">
+    return `<div class="f wide"><span class="lbl">${lbl}${E ? ` · ${fmt(E.kg)} kg · ${pillFor(E.util)}` : ''}</span>${E && SIDE(E.lvl) ? `<div class="hint">${esc(E.how)} · mô men ${fmt(E.M, 1)} / ${fmt(E.Mcap, 1)} kg·m · cùm trong bị nhổ ${fmt(E.up)} kg</div>` : ''}<div class="row">
       <select data-att="${i}" data-e="${k}" data-f="sid" aria-label="Khung">${hosts.map(r => `<option value="${r.st.id}" ${r.st.id === e.sid ? 'selected' : ''}>${esc(r.st.name)}</option>`).join('')}</select>
       <select data-att="${i}" data-e="${k}" data-f="bi" aria-label="Cạnh">${(gh?.beams || []).map((b, bi) => `<option value="${bi}" ${bi == e.bi ? 'selected' : ''}>${b.label}</option>`).join('')}</select>
       <select data-att="${i}" data-e="${k}" data-f="x" aria-label="Điểm bắt">${ticks.map((x, n) => `<option value="${x}" ${Math.abs(x - e.x) < 0.01 ? 'selected' : ''}>${n} m</option>`).join('')}</select>
-      <select data-att="${i}" data-e="${k}" data-f="lvl" aria-label="Vị trí"><option value="under" ${e.lvl !== 'over' ? 'selected' : ''}>Treo dưới</option><option value="over" ${e.lvl === 'over' ? 'selected' : ''}>Gác trên</option></select>
+      <select data-att="${i}" data-e="${k}" data-f="lvl" aria-label="Kiểu nối">${Object.entries(ATT_LVL).map(([v, t]) => `<option value="${v}" ${(e.lvl || 'under') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <button class="btn sm" data-act="att-pick" data-sid="${st.id}" data-e="${k}" aria-pressed="${ATT_PICK?.sid === st.id && ATT_PICK?.e === k}" title="Bấm rồi click lên thanh truss trên 3D, tự bắt điểm chia 1 m gần nhất">Chọn trên 3D</button></div></div>`;
   };
   return `<div class="card-b"><div class="fields">
@@ -3273,7 +3367,9 @@ function attCardHTML(st, i, g) {
     <div class="f"><label for="i_p${i}">Hệ truss</label><select id="i_p${i}" data-k="structs.${i}.sys" data-rr="1">${Object.entries(lib.systems).map(([k, v]) => `<option value="${k}" ${k === st.sys ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
     <div class="f"><label for="i_c${i}">Cách nối truss</label><select id="i_c${i}" data-k="structs.${i}.conn" data-rr="1">${opt(lib.conns, st.conn)}</select></div>
     <div class="f"><label for="i_ac${i}">Bắt vào thanh có sẵn</label><select id="i_ac${i}" data-k="structs.${i}.attConn" data-rr="1"><option value="clamp8" ${st.attConn !== 'shackle' ? 'selected' : ''}>Cùm số 8</option><option value="shackle" ${st.attConn === 'shackle' ? 'selected' : ''}>Ma ní + spanset</option></select></div>
-    ${num(`structs.${i}.attN`, C.n, st.attConn === 'shackle' ? 'Số bộ mỗi đầu' : 'Số cùm mỗi đầu', '', 1)}
+    ${num(`structs.${i}.attN`, C.n, st.attConn === 'shackle' ? 'Số bộ mỗi đầu (bắt chéo)' : 'Số cùm mỗi đầu (bắt chéo)', '', 1)}
+    ${['a', 'b'].some(k => /^side-stub/.test(st.att[k].lvl)) ? `<div class="f"><label for="i_sl${i}">Gối nối ngang dài</label><select id="i_sl${i}" data-k="structs.${i}.attStubL" data-num="1" data-rr="1">${[0.5, 1, 1.5, 2].map(v => `<option value="${v}" ${v == (st.attStubL || 1) ? 'selected' : ''}>${fmtL(v)} m</option>`).join('')}</select></div>` : ''}
+    ${['a', 'b'].some(k => st.att[k].lvl === 'side-pipe') ? `<div class="f"><label for="i_pl${i}">Ống sắt dài</label><select id="i_pl${i}" data-k="structs.${i}.attPipeL" data-num="1" data-rr="1">${[1.5, 2, 2.5, 3].map(v => `<option value="${v}" ${v == (st.attPipeL || 2) ? 'selected' : ''}>${fmtL(v)} m</option>`).join('')}</select></div><div class="f"><label for="i_pn${i}">Số ống mỗi đầu</label><select id="i_pn${i}" data-k="structs.${i}.attPipeN" data-num="1" data-rr="1">${[1, 2, 3, 4].map(v => `<option value="${v}" ${v == (st.attPipeN || 2) ? 'selected' : ''}>${v}</option>`).join('')}</select></div>` : ''}
     ${g?.att ? `<div class="f wide hint">Khoảng cách 2 điểm bắt ${fmt(g.att.L, 2)} m · truss ${g.beams[0].pieces.map(fmtL).join(' + ')} = ${fmt(g.att.Lb, 2)} m (chìa mỗi đầu ${fmt((g.att.Lb - g.att.L) / 2 * 100)} cm) · mỗi ${st.attConn === 'shackle' ? 'bộ' : 'cùm'} chịu ${fmt(C.wll)} kg</div>` : '<div class="f wide hint" style="color:var(--crit)">Chưa bắt được: 2 đầu phải ở 2 điểm khác nhau, cách nhau ≥ 0,5 m.</div>'}
   </div>
   <div class="hint">Nối ngoài thiết kế hãng: tải 2 đầu đặt thành tải điểm lên thanh có sẵn; tải cho phép lấy theo cùm / ma ní tham khảo trong Library.</div>
@@ -3456,6 +3552,9 @@ function libHTML() {
     ${num('lib.baseH', lib.baseH ?? 0.03, 'Dày đế', 'm', 0.01)}${num('lib.duckH', lib.duckH ?? 0.15, 'Mỏ vịt cao', 'm', 0.01)}
     ${num('lib.kDuck', lib.kDuck ?? 8, 'Mỏ vịt nặng', 'kg ước tính', 0.5)}${num('lib.hoistDrop', lib.hoistDrop ?? 0.7, 'Pa lăng thòng dưới điểm treo', 'm', 0.05)}
   </div>
+  <h3>Nối thanh bắt cùm</h3>
+  <div class="tblwrap"><table class="lib"><thead><tr><th>Món</th><th class="n">Tải cho phép kg</th><th class="n">kg</th><th>Nguồn</th></tr></thead><tbody>${['clamp8', 'shackle', 'sling'].map(k => { const C = (lib.attConn || DEF_LIB.attConn)[k]; return `<tr><td><input class="w" value="${esc(C.name)}" data-k="lib.attConn.${k}.name" data-text="1" aria-label="tên"></td><td class="n"><input type="number" step="10" value="${C.wll}" data-k="lib.attConn.${k}.wll" aria-label="tải cho phép"></td><td class="n"><input type="number" step="0.01" value="${C.kg}" data-k="lib.attConn.${k}.kg" aria-label="kg"></td><td class="src">${esc(C.src || '')}</td></tr>`; }).join('')}
+  <tr><td><input class="w" value="${esc(pipeOf().name)}" data-k="lib.pipe.name" data-text="1" aria-label="tên ống"></td><td class="n" title="mô men cho phép tính từ tiết diện">M ${fmt(pipeMcap(), 1)} kg·m</td><td class="n"><input type="number" step="0.01" value="${pipeOf().kgm}" data-k="lib.pipe.kgm" aria-label="kg/m"> /m</td><td class="src">Ø <input type="number" step="0.1" value="${pipeOf().D}" data-k="lib.pipe.D" style="width:50px"> × <input type="number" step="0.1" value="${pipeOf().t}" data-k="lib.pipe.t" style="width:44px"> mm · fy <input type="number" step="5" value="${pipeOf().fy}" data-k="lib.pipe.fy" style="width:50px"> MPa · ${esc(pipeOf().src)}</td></tr></tbody></table></div>
   <h3>Tay cùm chìa treo đèn</h3>
   <div class="tblwrap"><table class="lib"><thead><tr><th>Tên</th><th class="n">Dài chìa (m)</th><th class="n">kg</th><th class="n">Tải cho phép kg</th><th>Nguồn</th></tr></thead><tbody><tr><td><input class="w" value="${esc((lib.arm || DEF_LIB.arm).name)}" data-k="lib.arm.name" data-text="1" aria-label="tên tay cùm"></td><td class="n"><input type="number" step="0.05" min="0.2" value="${(lib.arm || DEF_LIB.arm).len}" data-k="lib.arm.len" aria-label="dài chìa"></td><td class="n"><input type="number" step="0.01" value="${(lib.arm || DEF_LIB.arm).kg}" data-k="lib.arm.kg" aria-label="kg"></td><td class="n"><input type="number" step="1" value="${(lib.arm || DEF_LIB.arm).wll}" data-k="lib.arm.wll" aria-label="tải cho phép"></td><td class="src">${esc((lib.arm || DEF_LIB.arm).src || '')}</td></tr></tbody></table></div>
   <h3>Pa lăng</h3>
