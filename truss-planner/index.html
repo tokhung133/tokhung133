@@ -4054,6 +4054,7 @@ const QKEY = 'truss-planner-quote';
 const QS = { accent: '#1F3A5F' };
 try { Object.assign(QS, JSON.parse(localStorage.getItem(QKEY) || '{}')); } catch (e) {}
 const saveQS = () => { try { localStorage.setItem(QKEY, JSON.stringify(QS)); return true; } catch (e) { toast('Máy không lưu được thông tin báo giá (bộ nhớ trình duyệt đầy hoặc bị chặn). Vẫn xuất được lần này.'); return false; } };
+const Q_TPL = { classic: 'Classic · dải màu đầu bảng', minimal: 'Minimal · trắng đen tối giản', band: 'Band · dải màu số báo giá', vn: 'Việt Nam · Bảng báo giá, Kính gửi' };
 function bomUnit(i) { return i.key?.startsWith('truss') ? 'cây' : i.spec === 'mét' ? 'm' : 'cái'; }
 const Q_FIELDS = [
   ['Công ty', [['co', 'Tên công ty'], ['addr', 'Địa chỉ'], ['tax', 'Mã số thuế'], ['phone', 'Điện thoại'], ['email', 'Email'], ['web', 'Website'], ['preparer', 'Người lập báo giá'], ['bank', 'Thông tin thanh toán (ngân hàng, số TK, chủ TK)', 1]]],
@@ -4065,7 +4066,8 @@ function openQuoteModal(items) {
   openModal('Xuất báo giá Excel', `
     <div class="qlogo" id="qLogo" tabindex="0" title="Bấm để chọn file, hoặc copy logo rồi Ctrl+V">${QS.logo ? `<img src="${QS.logo}" alt="Logo">` : '<span class="hint">Bấm chọn logo, hoặc copy ảnh logo rồi Ctrl+V vào đây</span>'}</div>
     <div class="row"><input type="file" id="qLogoFile" accept="image/*" hidden><button class="btn sm" id="qLogoPick">Chọn logo</button><button class="btn sm" id="qLogoDel" ${QS.logo ? '' : 'disabled'}>Bỏ logo</button>
-      <label class="check" style="margin-left:auto">Màu chủ đạo <input type="color" id="qAccent" value="${esc(QS.accent || '#1F3A5F')}" style="width:36px;height:24px;padding:0"></label></div>
+      <select id="qTpl" style="width:auto;margin-left:auto" aria-label="Mẫu báo giá">${Object.entries(Q_TPL).map(([k, t]) => `<option value="${k}" ${(QS.tpl || 'classic') === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <label class="check">Màu chủ đạo <input type="color" id="qAccent" value="${esc(QS.accent || '#1F3A5F')}" style="width:36px;height:24px;padding:0"></label></div>
     ${Q_FIELDS.map(([h, fs]) => `<h4 class="qh">${h}</h4><div class="qgrid">${fs.map(fld).join('')}</div>`).join('')}
     <div class="hint">Logo và thông tin công ty chỉ lưu trên trình duyệt máy này, không gửi đi đâu và không nằm trong link tool. Đơn giá, % chiết khấu, % VAT điền trong Excel (ô vàng).</div>
     <div class="row" style="justify-content:flex-end"><button class="btn primary" id="qExport">Xuất Excel</button></div>`);
@@ -4087,7 +4089,7 @@ function openQuoteModal(items) {
   $('#qLogoDel').onclick = () => { delete QS.logo; delete QS.logoW; delete QS.logoH; saveQS(); $('#qLogo').innerHTML = '<span class="hint">Bấm chọn logo, hoặc copy ảnh logo rồi Ctrl+V vào đây</span>'; $('#qLogoDel').disabled = true; };
   $('#qExport').onclick = async () => {
     document.querySelectorAll('#mBody [data-q]').forEach(el => { QS[el.dataset.q] = el.value.trim(); });
-    QS.accent = $('#qAccent').value; saveQS();
+    QS.accent = $('#qAccent').value; QS.tpl = $('#qTpl').value; saveQS();
     if (await exportBOMXlsx(items)) $('#modal').hidden = true;
   };
 }
@@ -4100,89 +4102,129 @@ async function exportBOMXlsx(items) {
   // bảng style: mỗi tổ hợp font / nền / viền / định dạng số / căn lề đăng ký một lần
   const fonts = [], fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'], borders = [], xfs = [], memo = new Map();
   const idx = (arr, x) => { let i = arr.indexOf(x); if (i < 0) { arr.push(x); i = arr.length - 1; } return i; };
-  const S = ({ b, i, sz = 10, c = '1F2328', fill, bd, fmt = 0, h, v = 'center', wrap } = {}) => {
-    const key = JSON.stringify([b, i, sz, c, fill, bd, fmt, h, v, wrap]); if (memo.has(key)) return memo.get(key);
+  const S = ({ b, i, sz = 10, c = '1F2328', fill, bd, bdc, fmt = 0, h, v = 'center', wrap } = {}) => {
+    const key = JSON.stringify([b, i, sz, c, fill, bd, bdc, fmt, h, v, wrap]); if (memo.has(key)) return memo.get(key);
     const f = idx(fonts, `<font>${b ? '<b/>' : ''}${i ? '<i/>' : ''}<sz val="${sz}"/><color rgb="FF${c}"/><name val="Arial"/></font>`);
     const fl = fill ? idx(fills, `<fill><patternFill patternType="solid"><fgColor rgb="FF${fill}"/></patternFill></fill>`) : 0;
     const side = (n, st, col) => st ? `<${n} style="${st}"><color rgb="FF${col}"/></${n}>` : `<${n}/>`;
-    const bx = bd === 'grid' ? ['thin', 'thin', 'thin', 'thin', GRID] : bd === 'bot' ? [0, 0, 0, 'thin', GRID] : bd === 'acc' ? [0, 0, 0, 'medium', AC] : bd === 'top' ? [0, 0, 'thin', 0, '1F2328'] : [0, 0, 0, 0, GRID];
+    const bx = bd === 'grid' ? ['thin', 'thin', 'thin', 'thin', GRID] : bd === 'bot' ? [0, 0, 0, 'thin', GRID] : bd === 'acc' ? [0, 0, 0, 'medium', bdc || AC] : bd === 'dbl' ? [0, 0, 'thin', 'double', '1F2328'] : bd === 'top' ? [0, 0, 'thin', 0, '1F2328'] : [0, 0, 0, 0, GRID];
     const bo = idx(borders, `<border>${side('left', bx[0], bx[4])}${side('right', bx[1], bx[4])}${side('top', bx[2], bx[4])}${side('bottom', bx[3], bx[4])}<diagonal/></border>`);
     xfs.push(`<xf numFmtId="${fmt}" fontId="${f}" fillId="${fl}" borderId="${bo}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="${v}"${h ? ` horizontal="${h}"` : ''}${wrap ? ' wrapText="1"' : ''}/></xf>`);
     memo.set(key, xfs.length - 1); return xfs.length - 1;
   };
   S(); // style 0 = mặc định
+  const TP = Q_TPL[QS.tpl] ? QS.tpl : 'classic', vn = TP === 'vn', INK = '1F2328';
+  // tông từng mẫu: [nền, chữ, viền] cho đầu bảng, dòng nhóm, ô tổng; viền dòng hàng; nền xen kẽ; màu kẻ tiêu đề mục
+  const K = {
+    classic: { hd: [AC, 'FFFFFF'], grp: [LT, AC, 'bot'], row: 'bot', zebra: 0, tot: [AC, 'FFFFFF'], line: AC },
+    minimal: { hd: [0, INK, 'acc'], grp: [0, INK, 'bot'], row: 'bot', zebra: 0, tot: [0, INK, 'dbl'], line: INK },
+    band: { hd: ['2B2F36', 'FFFFFF'], grp: [AC, 'FFFFFF'], row: 0, zebra: 'F3F4F6', tot: [AC, 'FFFFFF'], line: AC },
+    vn: { hd: ['E5E7EB', INK, 'grid'], grp: ['F3F4F6', INK, 'grid'], row: 'grid', zebra: 0, tot: ['E5E7EB', INK, 'grid'], line: 0 }
+  }[TP];
+  const T2 = (v, e) => vn ? v : `${v} / ${e}`;
   const rows = [], merges = [], hts = {};
   let r = 0;
-  // put(row, [[col, value, style, formula, mergeTo]])
+  // put([[cột, giá trị, style, công thức, gộp tới cột]], cao dòng)
   const put = (cells, ht) => { r++; if (ht) hts[r] = ht; rows.push([r, cells.map(([col, v, s, f, to]) => { if (to) merges.push(`${col}${r}:${to}${r}`);
     const ref = col + r; if (f) return `<c r="${ref}" s="${s}"><f>${X(f)}</f></c>`;
     if (v === '' || v == null) return `<c r="${ref}" s="${s}"/>`;
     return typeof v === 'number' ? `<c r="${ref}" s="${s}"><v>${v}</v></c>` : `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`; }).join('')]); };
   const span = (from, to, s) => { const cs = 'ABCDEFGH', out = []; for (let k = cs.indexOf(from) + 1; k <= cs.indexOf(to); k++) out.push([cs[k], '', s]); return out; };
+  const cell = (a, b, v, s, f) => [[a, v, s, f, a === b ? 0 : b], ...span(a, b, s)];
   const d = new Date(), today = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
-  const sT = S({ b: 1, sz: 24, c: AC, h: 'right' }), sT2 = S({ sz: 10, c: MUTE, h: 'right' });
-  const sCo = S({ b: 1, sz: 12 }), sTx = S({ sz: 9, c: '374151' }), sLb = S({ sz: 9, c: MUTE, h: 'right' }), sVal = S({ b: 1, sz: 9 }), sValY = S({ b: 1, sz: 9, fill: YEL });
   const logo = !!QS.logo;
-  // 1–4: logo trái, QUOTATION phải
-  put([['A', logo ? '' : (QS.co || 'TÊN CÔNG TY'), logo ? 0 : S({ b: 1, sz: 16, c: AC }), 0, logo ? 0 : 'D'], ['F', 'QUOTATION', sT, 0, 'H'], ...span('F', 'H', sT)], 30);
-  put([['F', 'BÁO GIÁ', sT2, 0, 'H'], ...span('F', 'H', sT2)], 16);
-  put([], 16); put([], 16);
-  const info = [[QS.co && logo ? QS.co : '', sCo, 'Số / No.', QS.no || '', sVal], [QS.addr || '', sTx, 'Ngày / Date', today, sVal],
-    [QS.tax ? `MST / Tax ID: ${QS.tax}` : '', sTx, 'Hiệu lực / Valid until', QS.valid || '', QS.valid ? sVal : sValY],
-    [[QS.phone, QS.email, QS.web].filter(Boolean).join('  ·  '), sTx, 'Người lập / Prepared by', QS.preparer || '', sVal]];
-  info.forEach(([a, sa, lb, v, sv]) => put([['A', a, sa, 0, 'D'], ...span('A', 'D', sa), ['E', lb, sLb, 0, 'F'], ['F', '', sLb], ['G', v, sv, 0, 'H'], ['H', '', sv]], 15));
-  put([], 8);
-  const sH = S({ b: 1, sz: 9, c: AC, bd: 'acc' });
-  put([['A', 'KHÁCH HÀNG / BILL TO', sH, 0, 'D'], ...span('A', 'D', sH), ['E', 'DỰ ÁN / PROJECT', sH, 0, 'H'], ...span('E', 'H', sH)], 18);
-  const sB = S({ b: 1, sz: 10 }), sBY = S({ b: 1, sz: 10, fill: YEL });
-  const blk = (v, s, sy) => [v || '', v ? s : sy];
-  [[blk(QS.cust, sB, sBY), blk(state.name, sB, sBY)], [blk(QS.contact, sTx, S({ sz: 9, fill: YEL })), [`Ngày sự kiện / Event date: ${QS.showDate || '…'}`, sTx]],
-   [blk(QS.custAddr, sTx, S({ sz: 9, fill: YEL })), ['Hạng mục / Scope: Truss & rigging', sTx]]]
-    .forEach(([[a, sa], [e, se]]) => put([['A', a, sa, 0, 'D'], ...span('A', 'D', sa), ['E', e, se, 0, 'H'], ...span('E', 'H', se)], 16));
-  put([], 10);
-  const sHd = S({ b: 1, sz: 9, c: 'FFFFFF', fill: AC, h: 'center', wrap: 1 });
+  const sCo = S({ b: 1, sz: 12 }), sTx = S({ sz: 9, c: '374151' }), sLb = S({ sz: 9, c: MUTE, h: 'right' }), sVal = S({ b: 1, sz: 9 }), sValY = S({ b: 1, sz: 9, fill: YEL });
+  const sB = S({ b: 1, sz: 10 }), sBY = S({ b: 1, sz: 10, fill: YEL }), sTxY = S({ sz: 9, fill: YEL });
+  const sH = K.line ? S({ b: 1, sz: 9, c: K.line, bd: 'acc', bdc: K.line }) : S({ b: 1, sz: 10 });
+  if (vn) {
+    // mẫu VN: logo + khối công ty, tiêu đề BẢNG BÁO GIÁ giữa trang, "Kính gửi"
+    const cc = logo ? 'C' : 'A', coS = S({ b: 1, sz: 12, c: AC });
+    put(cell(cc, 'H', (QS.co || 'TÊN CÔNG TY').toUpperCase(), coS), 20);
+    put(cell(cc, 'H', QS.addr ? `Địa chỉ: ${QS.addr}` : '', sTx), 15);
+    put(cell(cc, 'H', QS.tax ? `MST: ${QS.tax}` : '', sTx), 15);
+    put(cell(cc, 'H', [QS.phone && `ĐT: ${QS.phone}`, QS.email && `Email: ${QS.email}`, QS.web].filter(Boolean).join('  ·  '), sTx), 15);
+    put(cell('A', 'H', '', S({ bd: 'acc', bdc: AC })), 8); put([], 10);
+    put(cell('A', 'H', 'BẢNG BÁO GIÁ', S({ b: 1, sz: 18, c: AC, h: 'center' })), 28);
+    put(cell('A', 'H', `Số: ${QS.no || '…'}   ·   Ngày ${today}`, S({ i: 1, sz: 9, c: MUTE, h: 'center' })), 15);
+    put([], 8);
+    const sK = S({ sz: 10, c: MUTE });
+    [['Kính gửi:', QS.cust, sB, sBY], ['Người liên hệ:', QS.contact, S({ sz: 10 }), S({ sz: 10, fill: YEL })], ['Địa chỉ:', QS.custAddr, S({ sz: 10 }), S({ sz: 10, fill: YEL })],
+     ['Dự án / sự kiện:', state.name, sB, sBY], ['Thời gian diễn ra:', QS.showDate, S({ sz: 10 }), S({ sz: 10, fill: YEL })]]
+      .forEach(([lb, v, s, sy]) => put([...cell('A', 'B', lb, sK), ...cell('C', 'H', v || '', v ? s : sy)], 17));
+    put([], 6);
+    put(cell('A', 'H', `${QS.co || 'Chúng tôi'} trân trọng gửi đến Quý khách bảng báo giá hạng mục truss & rigging như sau:`, S({ i: 1, sz: 10 })), 18);
+    put([], 6);
+  } else {
+    const sT = S({ b: 1, sz: TP === 'minimal' ? 28 : 24, c: TP === 'minimal' ? INK : AC, h: TP === 'minimal' ? 'left' : 'right' }), sT2 = S({ sz: 10, c: MUTE, h: TP === 'minimal' ? 'left' : 'right' });
+    if (TP === 'minimal') { // tiêu đề trái, logo phải
+      put([...cell('A', 'D', 'Quotation', sT), ...(logo ? [] : cell('E', 'H', QS.co || 'TÊN CÔNG TY', S({ b: 1, sz: 14, h: 'right' })))], 34);
+      put(cell('A', 'D', `Báo giá  ·  ${QS.no || ''}`, sT2), 16);
+    } else {
+      put([...(logo ? [] : cell('A', 'D', QS.co || 'TÊN CÔNG TY', S({ b: 1, sz: 16, c: AC }))), ...cell('F', 'H', 'QUOTATION', sT)], 30);
+      put(cell('F', 'H', 'BÁO GIÁ', sT2), 16);
+    }
+    put([], 16); put([], 16);
+    if (TP === 'band') { const sBd = S({ b: 1, sz: 10, c: 'FFFFFF', fill: AC });
+      put([...cell('A', 'D', `  Số / No.  ${QS.no || '…'}`, sBd), ...cell('E', 'H', `Ngày / Date  ${today}  `, S({ b: 1, sz: 10, c: 'FFFFFF', fill: AC, h: 'right' }))], 24); put([], 8); }
+    const right = TP === 'band'
+      ? [['Hiệu lực / Valid until', QS.valid, 1], ['Người lập / Prepared by', QS.preparer], ['', ''], ['', '']]
+      : [['Số / No.', QS.no], ['Ngày / Date', today], ['Hiệu lực / Valid until', QS.valid, 1], ['Người lập / Prepared by', QS.preparer]];
+    const left = [[QS.co && (logo || TP === 'minimal') ? QS.co : '', sCo], [QS.addr || '', sTx], [QS.tax ? `MST / Tax ID: ${QS.tax}` : '', sTx], [[QS.phone, QS.email, QS.web].filter(Boolean).join('  ·  '), sTx]];
+    left.forEach(([a, sa], k) => { const [lb, v, need] = right[k]; put([...cell('A', 'D', a, sa), ...cell('E', 'F', lb, sLb), ...cell('G', 'H', v || '', !v && need ? sValY : sVal)], 15); });
+    put([], 8);
+    put([...cell('A', 'D', 'KHÁCH HÀNG / BILL TO', sH), ...cell('E', 'H', 'DỰ ÁN / PROJECT', sH)], 18);
+    const blk = (v, s, sy) => [v || '', v ? s : sy];
+    [[blk(QS.cust, sB, sBY), blk(state.name, sB, sBY)], [blk(QS.contact, sTx, sTxY), [`Ngày sự kiện / Event date: ${QS.showDate || '…'}`, sTx]], [blk(QS.custAddr, sTx, sTxY), ['Hạng mục / Scope: Truss & rigging', sTx]]]
+      .forEach(([[a, sa], [e, se]]) => put([...cell('A', 'D', a, sa), ...cell('E', 'H', e, se)], 16));
+    put([], 10);
+  }
+  const [hf, hc, hb] = K.hd, sHd = S({ b: 1, sz: 9, c: hc, fill: hf || undefined, bd: hb, bdc: K.line || INK, h: 'center', wrap: 1 });
   const hdRow = r + 1;
-  put(['STT\nNo.', 'Hạng mục\nDescription', 'Quy cách\nSpecification', 'ĐVT\nUnit', 'SL\nQty', 'Đơn giá (VNĐ)\nUnit price', 'Thành tiền (VNĐ)\nAmount', 'KL (kg)\nWeight'].map((t, k) => ['ABCDEFGH'[k], t, sHd]), 30);
+  put((vn ? ['STT', 'Hạng mục', 'Quy cách', 'ĐVT', 'SL', 'Đơn giá (VNĐ)', 'Thành tiền (VNĐ)', 'KL (kg)']
+    : ['STT\nNo.', 'Hạng mục\nDescription', 'Quy cách\nSpecification', 'ĐVT\nUnit', 'SL\nQty', 'Đơn giá (VNĐ)\nUnit price', 'Thành tiền (VNĐ)\nAmount', 'KL (kg)\nWeight']).map((t, k) => ['ABCDEFGH'[k], t, sHd]), vn ? 22 : 30);
   const ROM = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-  const sG = S({ b: 1, sz: 9, c: AC, fill: LT, bd: 'bot' }), sGc = S({ b: 1, sz: 9, c: AC, fill: LT, bd: 'bot', h: 'center' });
-  const sC = S({ sz: 9, bd: 'bot', h: 'center' }), sTxt = S({ sz: 9, bd: 'bot', wrap: 1 }), sSp = S({ sz: 9, c: MUTE, bd: 'bot', wrap: 1 }), sN = S({ sz: 9, bd: 'bot', fmt: 164, h: 'right' });
-  const sP = S({ sz: 9, bd: 'grid', fill: YEL, fmt: 3, h: 'right' }), sM = S({ sz: 9, bd: 'bot', fmt: 3, h: 'right' });
+  const [gf, gc, gb] = K.grp, sG = S({ b: 1, sz: 9, c: gc, fill: gf || undefined, bd: gb }), sGc = S({ b: 1, sz: 9, c: gc, fill: gf || undefined, bd: gb, h: 'center' });
+  const RS = z => { const o = { sz: 9, bd: K.row || undefined, fill: z || undefined }; return { c: S({ ...o, h: 'center' }), t: S({ ...o, wrap: 1 }), sp: S({ ...o, c: MUTE, wrap: 1 }), n: S({ ...o, fmt: 164, h: 'right' }), m: S({ ...o, fmt: 3, h: 'right' }) }; };
+  const RS0 = RS(0), RSz = K.zebra ? RS(K.zebra) : RS0, sP = S({ sz: 9, bd: 'grid', fill: YEL, fmt: 3, h: 'right' });
   const head = r + 1;
   let gi = -1, n = 0, last = '';
   items.forEach(i => {
-    if (i.grp !== last) { last = i.grp; gi++; n = 0;
-      put([['A', ROM[gi] || String(gi + 1), sGc], ['B', i.grp.replace(/^\d+\.\s*/, ''), sG, 0, 'H'], ...span('B', 'H', sG)], 17); }
-    n++; const rr = r + 1;
-    put([['A', n, sC], ['B', i.name, sTxt], ['C', i.spec || '', sSp], ['D', bomUnit(i), sC], ['E', Math.round(i.qty * 100) / 100, sN], ['F', '', sP],
-      ['G', '', sM, `IF(F${rr}="","",E${rr}*F${rr})`], ['H', i.kg ? Math.round(i.kg) : '', sN]], 16);
+    if (i.grp !== last) { last = i.grp; gi++; n = 0; put([['A', ROM[gi] || String(gi + 1), sGc], ...cell('B', 'H', i.grp.replace(/^\d+\.\s*/, ''), sG)], 17); }
+    n++; const rr = r + 1, s = n % 2 ? RS0 : RSz;
+    put([['A', n, s.c], ['B', i.name, s.t], ['C', i.spec || '', s.sp], ['D', bomUnit(i), s.c], ['E', Math.round(i.qty * 100) / 100, s.n], ['F', '', sP],
+      ['G', '', s.m, `IF(F${rr}="","",E${rr}*F${rr})`], ['H', i.kg ? Math.round(i.kg) : '', s.n]], 16);
   });
   const end = r;
   put([], 8);
-  // khối tổng bên phải
+  // khối tổng
   const sSL = S({ sz: 9, h: 'right', c: '374151' }), sSV = S({ sz: 9, fmt: 3, h: 'right', bd: 'bot' }), sPct = S({ sz: 9, fill: YEL, bd: 'grid', fmt: 9, h: 'center' });
   const rSub = r + 1, rDis = r + 2, rVat = r + 3;
-  put([['A', '', S({ sz: 9, c: '374151' }), `"Tổng khối lượng / Total weight: "&TEXT(SUM(H${head}:H${end}),"#,##0")&" kg"`, 'B'], ['B', '', sSL],
-    ['C', 'Tạm tính / Subtotal', sSL, 0, 'E'], ['D', '', sSL], ['E', '', sSL], ['G', '', sSV, `SUM(G${head}:G${end})`, 'H'], ['H', '', sSV]], 17);
-  put([['C', 'Chiết khấu / Discount (%)', sSL, 0, 'E'], ['D', '', sSL], ['E', '', sSL], ['F', '', sPct], ['G', '', sSV, `-ROUND(G${rSub}*N(F${rDis}),0)`, 'H'], ['H', '', sSV]], 17);
-  put([['C', 'Thuế GTGT / VAT (%)', sSL, 0, 'E'], ['D', '', sSL], ['E', '', sSL], ['F', '', sPct], ['G', '', sSV, `ROUND((G${rSub}+G${rDis})*N(F${rVat}),0)`, 'H'], ['H', '', sSV]], 17);
-  const sTot = S({ b: 1, sz: 11, c: 'FFFFFF', fill: AC, h: 'right' }), sTotV = S({ b: 1, sz: 11, c: 'FFFFFF', fill: AC, fmt: 3, h: 'right' });
-  put([['C', 'TỔNG CỘNG / TOTAL (VNĐ)', sTot, 0, 'F'], ['D', '', sTot], ['E', '', sTot], ['F', '', sTot], ['G', '', sTotV, `G${rSub}+G${rDis}+G${rVat}`, 'H'], ['H', '', sTotV]], 24);
+  put([...cell('A', 'B', '', S({ sz: 9, c: '374151' }), `"${T2('Tổng khối lượng', 'Total weight')}: "&TEXT(SUM(H${head}:H${end}),"#,##0")&" kg"`),
+    ...cell('C', 'E', T2('Cộng', 'Subtotal'), sSL), ...cell('G', 'H', '', sSV, `SUM(G${head}:G${end})`)], 17);
+  put([...cell('C', 'E', T2('Chiết khấu', 'Discount') + ' (%)', sSL), ['F', '', sPct], ...cell('G', 'H', '', sSV, `-ROUND(G${rSub}*N(F${rDis}),0)`)], 17);
+  put([...cell('C', 'E', T2('Thuế GTGT', 'VAT') + ' (%)', sSL), ['F', '', sPct], ...cell('G', 'H', '', sSV, `ROUND((G${rSub}+G${rDis})*N(F${rVat}),0)`)], 17);
+  const [tf, tc, tb] = K.tot, sTot = S({ b: 1, sz: 11, c: tc, fill: tf || undefined, bd: tb, h: 'right' }), sTotV = S({ b: 1, sz: 11, c: tc, fill: tf || undefined, bd: tb, fmt: 3, h: 'right' });
+  put([...cell('C', 'F', T2('TỔNG CỘNG', 'TOTAL') + ' (VNĐ)', sTot), ...cell('G', 'H', '', sTotV, `G${rSub}+G${rDis}+G${rVat}`)], 24);
   put([], 12);
   const sec = (t, lines, empty) => {
-    put([['A', t, sH, 0, 'H'], ...span('A', 'H', sH)], 18);
+    put(cell('A', 'H', t, sH), 18);
     const L = lines.filter(Boolean);
-    if (L.length) L.forEach(l => put([['A', l, S({ sz: 9, wrap: 1 }), 0, 'H']], 15));
-    else for (let k = 0; k < empty; k++) put([['A', '', S({ sz: 9, fill: YEL }), 0, 'H'], ...span('A', 'H', S({ sz: 9, fill: YEL }))], 15);
+    if (L.length) L.forEach(l => put(cell('A', 'H', l, S({ sz: 9, wrap: 1 })), 15));
+    else for (let k = 0; k < empty; k++) put(cell('A', 'H', '', sTxY), 15);
     put([], 8);
   };
-  sec('ĐIỀU KHOẢN / TERMS & CONDITIONS', String(QS.terms || '').split('\n').map(s => s.trim()), 3);
-  if (QS.bank) sec('THÔNG TIN THANH TOÁN / PAYMENT DETAILS', QS.bank.split('\n').map(s => s.trim()), 0);
+  sec(T2('ĐIỀU KHOẢN', 'TERMS & CONDITIONS'), [vn && QS.valid ? `Báo giá có hiệu lực đến ngày ${QS.valid}.` : '', ...String(QS.terms || '').split('\n').map(s => s.trim())], 3);
+  if (QS.bank) sec(T2('THÔNG TIN THANH TOÁN', 'PAYMENT DETAILS'), QS.bank.split('\n').map(s => s.trim()), 0);
   put([], 10);
   const sSg = S({ b: 1, sz: 9, h: 'center' }), sSi = S({ i: 1, sz: 8, c: MUTE, h: 'center' }), sLine = S({ sz: 9, h: 'center', bd: 'top' });
-  put([['A', 'ĐẠI DIỆN BÊN BÁO GIÁ / FOR THE SUPPLIER', sSg, 0, 'C'], ['E', 'XÁC NHẬN CỦA KHÁCH HÀNG / CUSTOMER ACCEPTANCE', sSg, 0, 'H']], 16);
-  put([['A', '(Ký, ghi rõ họ tên / Signature & full name)', sSi, 0, 'C'], ['E', '(Ký, ghi rõ họ tên, đóng dấu / Signature, name & stamp)', sSi, 0, 'H']], 14);
+  // mẫu VN: khách hàng bên trái, công ty bên phải (theo thói quen văn bản VN)
+  const SUP = [T2('ĐẠI DIỆN BÊN BÁO GIÁ', 'FOR THE SUPPLIER'), '(' + T2('Ký, ghi rõ họ tên', 'Signature & full name') + ')', QS.preparer || ''];
+  const CUS = [T2('XÁC NHẬN CỦA KHÁCH HÀNG', 'CUSTOMER ACCEPTANCE'), '(' + T2('Ký, ghi rõ họ tên, đóng dấu', 'Signature, name & stamp') + ')', ''];
+  const [Lf, Rt] = vn ? [CUS, SUP] : [SUP, CUS];
+  put([...cell('A', 'C', Lf[0], sSg), ...cell('E', 'H', Rt[0], sSg)], 16);
+  put([...cell('A', 'C', Lf[1], sSi), ...cell('E', 'H', Rt[1], sSi)], 14);
   for (let k = 0; k < 4; k++) put([], 16);
-  put([['A', QS.preparer || '', sLine, 0, 'C'], ...span('A', 'C', sLine), ['E', '', sLine, 0, 'H'], ...span('E', 'H', sLine)], 16);
+  put([...cell('A', 'C', Lf[2], sLine), ...cell('E', 'H', Rt[2], sLine)], 16);
   const rowXml = rows.map(([rn, cells]) => `<row r="${rn}"${hts[rn] ? ` ht="${hts[rn]}" customHeight="1"` : ''}>${cells}</row>`).join('');
   const cols = [6, 36, 24, 7, 8, 15, 17, 9].map((w, k) => `<col min="${k + 1}" max="${k + 1}" width="${w}" customWidth="1"/>`).join('');
   const foot = X(['&L&8', [QS.co, QS.phone, QS.email].filter(Boolean).join(' · ').replace(/&/g, '&&'), '&R&8Trang &P / &N'].join(''));
@@ -4190,9 +4232,11 @@ async function exportBOMXlsx(items) {
   const zip = new window.JSZip();
   if (logo) {
     const k = Math.min(1, 250 / QS.logoW, 80 / QS.logoH), w = Math.round(QS.logoW * k), h = Math.round(QS.logoH * k);
+    // mẫu tối giản đặt logo sát phải (cột F–H rộng ≈ 300 px)
+    const lc = TP === 'minimal' ? 5 : 0, lo = TP === 'minimal' ? Math.max(0, 296 - w) * 9525 : 38100;
     zip.file('xl/media/image1.png', QS.logo.split(',')[1], { base64: true });
     zip.file('xl/drawings/drawing1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>38100</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from><xdr:ext cx="${w * 9525}" cy="${h * 9525}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${w * 9525}" cy="${h * 9525}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`);
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><xdr:oneCellAnchor><xdr:from><xdr:col>${lc}</xdr:col><xdr:colOff>${lo}</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from><xdr:ext cx="${w * 9525}" cy="${h * 9525}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${w * 9525}" cy="${h * 9525}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`);
     zip.file('xl/drawings/_rels/drawing1.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/></Relationships>`);
     zip.file('xl/worksheets/_rels/sheet1.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
