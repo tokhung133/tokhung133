@@ -3299,7 +3299,7 @@ function pickPdf() {
 function toPrintBW(cv) {
   const x = cv.getContext('2d'), im = x.getImageData(0, 0, cv.width, cv.height), d = im.data;
   // Lấy màu nền thật ở góc ảnh (đã qua chuyển màu của renderer) để nền ra trắng tinh
-  const light = PREF.theme === 'light', Lb0 = 0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2], Lb = light ? Lb0 : Math.min(200, Lb0);
+  const light = document.documentElement.dataset.theme === 'light', Lb0 = 0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2], Lb = light ? Lb0 : Math.min(200, Lb0);
   for (let i = 0; i < d.length; i += 4) {
     const L = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
     // giao diện sáng: nền đã sáng, chỉ chuyển xám; giao diện tối: đảo nền về trắng
@@ -3312,12 +3312,17 @@ function toPrintBW(cv) {
 async function exportPdf(bw = true, views = null) {
   if (!renderer) { toast('Chưa có khung 3D để xuất.'); return; }
   const PW = 1190.55, PH = 841.89, pages = [];
+  // Bản đen trắng luôn chụp bằng giao diện sáng (truss đậm trên nền trắng); giao diện tối đảo màu ra bản in nhạt và mất màn LED
+  const swap = bw && PREF.theme !== 'light', root = document.documentElement;
+  if (swap) { root.dataset.theme = 'light'; rebuildScene(); }
+  try {
   if (!views) pages.push(await pdfPage(bw, null));
   else {
     const cam0 = { view: curView, pos: camera.position.toArray(), target: controls.target.toArray() };
     for (const v of views) { applyView(v); pages.push(await pdfPage(bw, v.name)); }
     applyView(cam0);
   }
+  } finally { if (swap) { delete root.dataset.theme; rebuildScene(); } }
   const pdf = pdfFromJpegs(pages, PW, PH);
   const tag = views ? 'Views' : ascii(pages[0].title).replace(/[^\w]+/g, '');
   await saveFile(`${fileBase()}_${tag}${bw ? '_BW' : ''}.pdf`, new Blob([pdf], { type: 'application/pdf' }));
