@@ -353,6 +353,7 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
     <div class="grip" id="tbGrip" title="Kéo để dời thanh công cụ (trái / trên / phải / dưới) · nhấp đúp: gộp / mở tất cả nhóm" aria-hidden="true">⠿ ⠿</div>
     <div class="g2b tbrow"><button class="btn tgall" id="tgAll" title="Gộp / mở tất cả nhóm công cụ" aria-label="Gộp / mở tất cả nhóm">⊟</button><button class="btn tgall" id="tbHide" title="Ẩn thanh công cụ (phím T)" aria-label="Ẩn thanh công cụ">✕</button></div>
     <div data-g="project" class="tg"><span class="lbl" role="button" tabindex="0" title="Bấm để gộp / tách nhóm">Project</span>
+      <button class="btn" id="btnNew" data-k="new" title="Tạo dự án mới (giữ thư viện đang dùng)">New</button>
       <button class="btn" id="btnExport" data-k="save" title="Lưu / nạp file dự án .json">Save / Load</button>
       <button class="btn" id="btnPdf" data-k="pdf" title="Xuất PDF góc nhìn đang xem">Export PDF</button>
       <button class="btn" id="btnSkp" data-k="skp" title="Xuất .zip cho SketchUp">Export SKP</button>
@@ -639,6 +640,24 @@ function sampleProject() {
   };
 }
 
+// Dự án mới: giữ thư viện đang dùng (số truss, phụ kiện, đèn đã nhập), tuỳ chọn giữ venue; bỏ khung / ghi chú / view. Undo được.
+function newProjectDialog() {
+  const has = state.structs.length || state.notes?.length;
+  openModal('New project', `
+    <div class="f"><label for="npName">Tên dự án (dùng đặt tên file xuất)</label><input id="npName" placeholder="vd: Gala ABC"></div>
+    <label class="check"><input type="checkbox" id="npVenue" checked> Giữ kích thước venue và sân khấu hiện tại</label>
+    <div class="hint">Thư viện (truss, phụ kiện, đèn) giữ nguyên. ${has ? `Dự án đang mở (<b>${esc(state.name || 'chưa đặt tên')}</b>, ${state.structs.length} khung) sẽ được thay; vẫn Undo lại được trong phiên này.` : ''}</div>
+    <div class="row" style="justify-content:flex-end">${has ? '<button class="btn" id="npSave">Lưu .json rồi tạo mới</button>' : ''}<button class="btn primary" id="npGo">Tạo mới</button></div>`);
+  setTimeout(() => $('#npName')?.focus(), 0);
+  const go = () => {
+    state.name = $('#npName').value.trim(); if (!$('#npVenue').checked) state.venue = sampleProject().venue;
+    state.structs = []; state.notes = []; state.views = []; state.sel = { sid: null, bi: 0, x: 1 };
+    $('#modal').hidden = true; setExplode(false); schedule(true, true); setView(curView); toast('Đã tạo dự án mới');
+  };
+  $('#npGo').onclick = go;
+  $('#npName').onkeydown = e => { if (e.key === 'Enter') go(); };
+  if (has) $('#npSave').onclick = async () => { if (await saveFile(`${fileBase()}.json`, projectJSON())) go(); };
+}
 const STORE_KEY = 'truss-planner-v7';
 function loadState() {
   try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s && s.venue && s.structs && s.lib && s.lib.systems) return s; } catch (e) {}
@@ -2604,7 +2623,7 @@ addEventListener('pointermove', e => { lastPtr = [e.clientX, e.clientY]; }, { pa
 addEventListener('pointerdown', e => { if (!e.target.closest('#navMenu') && e.button !== 1) closeNavMenu(); if (!e.target.closest('#wheel') && e.button !== 1 && !WH.drag) closeWheel(); if (!e.target.closest('#itemMenu') && e.button !== 2) closeItemMenu(); });
 /* ---------- Phím tắt: mặc định + đổi được trong Options › Shortcuts (lưu theo máy) ---------- */
 const KEYDEF = [
-  ['Project', [['save', 'Save project (.json)', ['Ctrl+S']], ['open', 'Open project (.json)', ['Ctrl+O']], ['pdf', 'Export PDF', ['Ctrl+P']], ['skp', 'Export SketchUp', ['Ctrl+Shift+E']]]],
+  ['Project', [['new', 'New project', ['Alt+N']], ['save', 'Save project (.json)', ['Ctrl+S']], ['open', 'Open project (.json)', ['Ctrl+O']], ['pdf', 'Export PDF', ['Ctrl+P']], ['skp', 'Export SketchUp', ['Ctrl+Shift+E']]]],
   ['Edit', [['undo', 'Undo', ['Ctrl+Z']], ['redo', 'Redo', ['Ctrl+Y', 'Ctrl+Shift+Z']], ['dup', 'Duplicate frame đang chọn', ['Ctrl+D']], ['lock', 'Lock / Unlock frame', ['L']], ['item', 'Edit item (dưới chuột)', ['E']], ['note', 'Add note (dưới chuột)', ['N']]]],
   ['View', [['v_persp', '3D', ['1']], ['v_top', 'Plan', ['2']], ['v_front', 'Front', ['3']], ['v_side', 'Side', ['4']], ['fit', 'Fit all', ['F']], ['reset', 'Reset view', ['H']], ['center', 'Set pivot (dưới chuột)', ['C']], ['rotate', 'Drag: Rotate', ['R']], ['pan', 'Drag: Pan', ['P']], ['zoom', 'Drag: Zoom', ['Z']]]],
   ['Mode & tools', [['implode', 'Implode', ['I']], ['explode', 'Explode', ['X']], ['split', 'Split', ['S']], ['dim', 'Dim (đo)', ['M']], ['layers', 'Layers', ['V']], ['views', 'Views', ['Shift+V']], ['notes', 'Notes', ['Shift+N']]]],
@@ -2641,6 +2660,7 @@ function runKey(id) {
   if (click) { $(click).click(); return; }
   if (id === 'undo') histGo(-1);
   else if (id === 'redo') histGo(1);
+  else if (id === 'new') newProjectDialog();
   else if (id === 'save') saveFile(`${fileBase()}.json`, projectJSON());
   else if (id === 'open') $('#fileOpen').click();
   else if (id === 'dup') { if (state.sel?.sid) dupStruct(state.sel.sid); else toast('Chưa chọn khung nào.'); }
@@ -4388,6 +4408,7 @@ $('#fileOpen').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   if (!loadProject(await f.text())) toast(`${f.name}: JSON không hợp lệ hoặc thiếu venue / structs.`);
 });
+$('#btnNew').onclick = () => newProjectDialog();
 $('#btnExport').onclick = () => {
   openModal('Dự án (JSON)', `<div class="hint">Lưu để mở lại, hoặc dán JSON rồi bấm Nạp.</div>
     <textarea id="jsonBox" spellcheck="false">${esc(projectJSON())}</textarea>
