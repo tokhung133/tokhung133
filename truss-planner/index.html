@@ -703,8 +703,8 @@ let state = loadState() || sampleProject();
 HIST.cur = histSnap();
 const LIB = () => state.lib;
 const ui = { explode: false, lift: 1 };
-const VIS_DEF = { notes: true, eq: true, rig: true, outr: true, util: false, labels: false, fdim: false, axes: false, stage: true, grid: true, dims: false, man: false, occ: false, ticks: false };
-const VIS_LBL = { notes: 'Ghi chú', fdim: 'Kích thước khung đang chọn', axes: 'Hệ trục toạ độ', eq: 'Thiết bị trên khung', rig: 'Pa lăng & xích', outr: 'Đế & chân choãi', util: 'Tô màu theo tải', labels: 'Tên khung', stage: 'Sân khấu', grid: 'Lưới sàn 1 m', dims: 'Kích thước venue', man: 'Người cao 1,75 m', occ: 'Khối chiếm chỗ của thiết bị', ticks: 'Điểm chia 1 m trên truss' };
+const VIS_DEF = { notes: true, eq: true, rig: true, outr: true, util: false, labels: false, fdim: false, axes: false, stage: true, grid: true, dims: false, man: false, occ: false, ticks: false, clash: true };
+const VIS_LBL = { notes: 'Ghi chú', fdim: 'Kích thước khung đang chọn', axes: 'Hệ trục toạ độ', eq: 'Thiết bị trên khung', rig: 'Pa lăng & xích', outr: 'Đế & chân choãi', util: 'Tô màu theo tải', labels: 'Tên khung', stage: 'Sân khấu', grid: 'Lưới sàn 1 m', dims: 'Kích thước venue', man: 'Người cao 1,75 m', occ: 'Khối chiếm chỗ của thiết bị', ticks: 'Điểm chia 1 m trên truss', clash: 'Tô đỏ thiết bị đè nhau / đè vùng cấm' };
 let VIS = { ...VIS_DEF };
 try { Object.assign(VIS, JSON.parse(localStorage.getItem('truss-planner-vis') || '{}')); } catch (e) {}
 const saveVis = () => { try { localStorage.setItem('truss-planner-vis', JSON.stringify(VIS)); } catch (e) {} };
@@ -1909,7 +1909,7 @@ function geoFor(key) {
 }
 function catColor(p) {
   const sel = p.sid === state.sel.sid;
-  if (p.clash && (p.cat === 'eq' || p.cat === 'ledcab')) return col('--crit');
+  if (p.clash && VIS.clash && (p.cat === 'eq' || p.cat === 'ledcab')) return col('--crit');
   if (p.cat === 'truss' || p.cat === 'top' || p.cat === 'cube') return VIS.util && p.cat !== 'cube' ? utilColor(p.util) : col(sel ? '--accent' : '--truss');
   if (p.bad && (CONN_CAT.has(p.cat) || p.att)) return col('--crit');
   if (CONN_CAT.has(p.cat) && Number.isFinite(p.util) && (VIS.util || p.util > 1)) return utilColor(p.util);
@@ -1927,7 +1927,7 @@ const paintKey = p => p.cat === 'truss' ? splitKeyOf(p) : p.pid;
 const CONN_CAT = new Set(['clamp', 'shackle', 'pipe', 'sleeve', 'arm']);
 const loadColored = p => (VIS.util && (p.cat === 'truss' || p.cat === 'top')) || (p.cat === 'hoist' && Number.isFinite(p.util) && p.util > 1) || (CONN_CAT.has(p.cat) && Number.isFinite(p.util) && (VIS.util || p.util > 1)) || (p.bad && (CONN_CAT.has(p.cat) || p.att));
 function paintOf(st, p) {
-  if (loadColored(p) || p.clash) return null;
+  if (loadColored(p) || (p.clash && VIS.clash)) return null;
   // màu riêng của dòng thiết bị (đổi màu cả cụm) thắng màu chung
   const e = Number.isInteger(p.ei) && ['eq', 'ledcab', 'arm'].includes(p.cat) ? st.eq[p.ei] : null; if (e?.color) return new THREE.Color(e.color);
   const pt = st.paint; if (!pt) return null; const h = pt.m?.[paintKey(p)] || pt[paintGrp(p)]; return h ? new THREE.Color(h) : null; }
@@ -2115,8 +2115,8 @@ function snapTick(h) {
 function drawOcc() {
   const ok = col('--accent'), bad = col('--crit'), box = new THREE.BoxGeometry(1, 1, 1), edges = new THREE.EdgesGeometry(box);
   RES.forEach(g => (g.lay?.per || []).forEach((P, bi) => { const bm = g.beams[bi]; P.forEach(I => {
-    const W = instWorld(bm, I), c = I.clash ? bad : ok, grp = new THREE.Group();
-    grp.add(new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: I.clash ? 0.22 : 0.08, depthWrite: false })), new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.8 })));
+    const hot = I.clash && VIS.clash, W = instWorld(bm, I), c = hot ? bad : ok, grp = new THREE.Group();
+    grp.add(new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: hot ? 0.22 : 0.08, depthWrite: false })), new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.8 })));
     grp.position.set(W.cx, (W.y0 + W.y1) / 2, W.cz); grp.rotation.y = -Math.atan2(W.az, W.ax); grp.scale.set(2 * W.hu, W.y1 - W.y0, 2 * W.hv);
     grp.userData.drop = g.drop; grp.userData.sid = g.st.id; world.add(grp); OCC.push(grp);
   }); }));
