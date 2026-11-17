@@ -2698,8 +2698,14 @@ function runKey(id) {
 let keyWait = null;
 addEventListener('keydown', e => {
   if (keyWait) { e.preventDefault(); e.stopPropagation(); keyCapture(e); return; }
-  if (e.key === 'Escape' && ATT_PICK) { ATT_PICK = null; VIS_TICK = false; rebuildScene(); renderLeft(); }
-  if (e.key === 'Escape') { closeNavMenu(); closeWheel(); closeItemMenu(); if (moveSid) setMove(null); return; }
+  if (e.key === 'Escape') {
+    // Esc theo tầng: đang chọn điểm / mở menu / đang dời khung thì huỷ cái đó trước; không còn gì thì bỏ chọn khung
+    const open = id => $(id) && !$(id).hidden, busy = ATT_PICK || moveSid || open('#navMenu') || open('#wheel') || open('#itemMenu') || open('#modal');
+    if (ATT_PICK) { ATT_PICK = null; VIS_TICK = false; rebuildScene(); renderLeft(); }
+    closeNavMenu(); closeWheel(); closeItemMenu(); if (moveSid) setMove(null); if (open('#modal')) $('#modal').hidden = true;
+    if (!busy && state.sel?.sid && !e.target.closest?.('input, textarea, select')) { state.sel = { sid: null, bi: 0, x: 0 }; renderLeft(); renderRight(); rebuildScene(); saveState(); }
+    return;
+  }
   if (e.repeat && !['undo', 'redo'].includes(KEYMAP[comboOf(e)])) return;
   const c = comboOf(e), id = c && KEYMAP[c]; if (!id) return;
   const typing = e.target.closest('input, textarea, select, [contenteditable]');
