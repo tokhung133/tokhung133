@@ -4110,8 +4110,14 @@ function bomCSV(items, sep = '\t') {
    Tool điền số lượng; đơn giá, % chiết khấu, % VAT để trống (ô vàng) cho người lập báo giá.
    Thông tin công ty + logo chỉ lưu trong localStorage máy người dùng, không nằm trong file dự án hay file HTML. ---------- */
 const QKEY = 'truss-planner-quote';
-const QS = { accent: '#1F3A5F' };
+const QS = { accent: '#1D4E89', accent2: '#FFCE54' };
 try { Object.assign(QS, JSON.parse(localStorage.getItem(QKEY) || '{}')); } catch (e) {}
+if (QS.accent === '#1F3A5F') QS.accent = '#1D4E89'; // màu mặc định cũ → bộ màu xanh dương + vàng
+if (!QS.accent2) QS.accent2 = '#FFCE54';
+// Báo giá chỉ gồm hạng mục lớn: truss, cube, lồng, mỏ vịt, đế, choãi, pa lăng. Phụ kiện nhỏ (chốt, côn, cùm, sling…) và thiết bị đèn / LED tuỳ chọn thêm
+const QUOTE_BIG = new Set(['truss', 'cube', 'sleeve', 'duck', 'top', 'base', 'outr', 'hoist']);
+const quoteItems = items => items.filter(i => { const c = (i.key || '').split('|')[0]; return QUOTE_BIG.has(c) || (QS.incEq && (c === 'eq' || c === 'ledcab' || i.grp.startsWith('6.'))) || (QS.incSmall && !QUOTE_BIG.has(c) && !(c === 'eq' || c === 'ledcab' || i.grp.startsWith('6.'))); })
+  .map(i => i.key?.startsWith('hoist|') && !QS.incSmall ? { ...i, grp: '4. Pa lăng xích (motor)' } : i);
 const saveQS = () => { try { localStorage.setItem(QKEY, JSON.stringify(QS)); return true; } catch (e) { toast('Máy không lưu được thông tin báo giá (bộ nhớ trình duyệt đầy hoặc bị chặn). Vẫn xuất được lần này.'); return false; } };
 const Q_TPL = { classic: 'Classic · dải màu đầu bảng', minimal: 'Minimal · trắng đen tối giản', band: 'Band · dải màu số báo giá', vn: 'Việt Nam · Bảng báo giá, Kính gửi' };
 function bomUnit(i) { return i.key?.startsWith('truss') ? 'cây' : i.spec === 'mét' ? 'm' : 'cái'; }
@@ -4126,7 +4132,9 @@ function openQuoteModal(items) {
     <div class="qlogo" id="qLogo" tabindex="0" title="Bấm để chọn file, hoặc copy logo rồi Ctrl+V">${QS.logo ? `<img src="${QS.logo}" alt="Logo">` : '<span class="hint">Bấm chọn logo, hoặc copy ảnh logo rồi Ctrl+V vào đây</span>'}</div>
     <div class="row"><input type="file" id="qLogoFile" accept="image/*" hidden><button class="btn sm" id="qLogoPick">Chọn logo</button><button class="btn sm" id="qLogoDel" ${QS.logo ? '' : 'disabled'}>Bỏ logo</button>
       <select id="qTpl" style="width:auto;margin-left:auto" aria-label="Mẫu báo giá">${Object.entries(Q_TPL).map(([k, t]) => `<option value="${k}" ${(QS.tpl || 'classic') === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
-      <label class="check">Màu chủ đạo <input type="color" id="qAccent" value="${esc(QS.accent || '#1F3A5F')}" style="width:36px;height:24px;padding:0"></label></div>
+      <label class="check">Màu nền <input type="color" id="qAccent" value="${esc(QS.accent)}" style="width:36px;height:24px;padding:0"></label>
+      <label class="check">Màu chữ nhấn <input type="color" id="qAccent2" value="${esc(QS.accent2)}" style="width:36px;height:24px;padding:0"></label></div>
+    <div class="row"><label class="check"><input type="checkbox" id="qSmall" ${QS.incSmall ? 'checked' : ''}> Gồm phụ kiện nhỏ (chốt, côn, cùm, sling, ma ní…)</label><label class="check"><input type="checkbox" id="qEq" ${QS.incEq ? 'checked' : ''}> Gồm đèn / LED trên khung</label></div>
     ${Q_FIELDS.map(([h, fs]) => `<h4 class="qh">${h}</h4><div class="qgrid">${fs.map(fld).join('')}</div>`).join('')}
     <div class="hint">Logo và thông tin công ty chỉ lưu trên trình duyệt máy này, không gửi đi đâu và không nằm trong link tool. Đơn giá, % chiết khấu, % VAT điền trong Excel (ô vàng).</div>
     <div class="row" style="justify-content:flex-end"><button class="btn primary" id="qExport">Xuất Excel</button></div>`);
@@ -4148,15 +4156,16 @@ function openQuoteModal(items) {
   $('#qLogoDel').onclick = () => { delete QS.logo; delete QS.logoW; delete QS.logoH; saveQS(); $('#qLogo').innerHTML = '<span class="hint">Bấm chọn logo, hoặc copy ảnh logo rồi Ctrl+V vào đây</span>'; $('#qLogoDel').disabled = true; };
   $('#qExport').onclick = async () => {
     document.querySelectorAll('#mBody [data-q]').forEach(el => { QS[el.dataset.q] = el.value.trim(); });
-    QS.accent = $('#qAccent').value; QS.tpl = $('#qTpl').value; saveQS();
-    if (await exportBOMXlsx(items)) $('#modal').hidden = true;
+    QS.accent = $('#qAccent').value; QS.accent2 = $('#qAccent2').value; QS.incSmall = $('#qSmall').checked; QS.incEq = $('#qEq').checked; QS.tpl = $('#qTpl').value; saveQS();
+    const list = quoteItems(items); if (!list.length) { toast('Không còn hạng mục nào để báo giá.'); return; }
+    if (await exportBOMXlsx(list)) $('#modal').hidden = true;
   };
 }
 async function exportBOMXlsx(items) {
   if (!window.JSZip) { toast('Thư viện nén chưa tải xong, thử lại sau vài giây.'); return false; }
   const X = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const hex = h => (/^#?[0-9a-f]{6}$/i.test(h || '') ? h.replace('#', '') : '1F3A5F').toUpperCase();
-  const AC = hex(QS.accent), tint = (h, t) => [0, 2, 4].map(i => Math.round(parseInt(h.substr(i, 2), 16) * (1 - t) + 255 * t).toString(16).padStart(2, '0')).join('').toUpperCase();
+  const AC = hex(QS.accent), AY = hex(QS.accent2 || '#FFCE54'), tint = (h, t) => [0, 2, 4].map(i => Math.round(parseInt(h.substr(i, 2), 16) * (1 - t) + 255 * t).toString(16).padStart(2, '0')).join('').toUpperCase();
   const LT = tint(AC, 0.88), GRID = 'C9CED6', MUTE = '6B7280', YEL = 'FFF4CC';
   // bảng style: mỗi tổ hợp font / nền / viền / định dạng số / căn lề đăng ký một lần
   const fonts = [], fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'], borders = [], xfs = [], memo = new Map();
@@ -4166,7 +4175,7 @@ async function exportBOMXlsx(items) {
     const f = idx(fonts, `<font>${b ? '<b/>' : ''}${i ? '<i/>' : ''}<sz val="${sz}"/><color rgb="FF${c}"/><name val="Arial"/></font>`);
     const fl = fill ? idx(fills, `<fill><patternFill patternType="solid"><fgColor rgb="FF${fill}"/></patternFill></fill>`) : 0;
     const side = (n, st, col) => st ? `<${n} style="${st}"><color rgb="FF${col}"/></${n}>` : `<${n}/>`;
-    const bx = bd === 'grid' ? ['thin', 'thin', 'thin', 'thin', GRID] : bd === 'bot' ? [0, 0, 0, 'thin', GRID] : bd === 'acc' ? [0, 0, 0, 'medium', bdc || AC] : bd === 'dbl' ? [0, 0, 'thin', 'double', '1F2328'] : bd === 'top' ? [0, 0, 'thin', 0, '1F2328'] : [0, 0, 0, 0, GRID];
+    const bx = bd === 'grid' ? ['thin', 'thin', 'thin', 'thin', GRID] : bd === 'bot' ? [0, 0, 0, 'thin', GRID] : bd === 'acc' ? [0, 0, 0, 'medium', bdc || AC] : bd === 'abot' ? [0, 0, 0, 'thin', bdc || AC] : bd === 'dbl' ? [0, 0, 'thin', 'double', '1F2328'] : bd === 'top' ? [0, 0, 'thin', 0, '1F2328'] : [0, 0, 0, 0, GRID];
     const bo = idx(borders, `<border>${side('left', bx[0], bx[4])}${side('right', bx[1], bx[4])}${side('top', bx[2], bx[4])}${side('bottom', bx[3], bx[4])}<diagonal/></border>`);
     xfs.push(`<xf numFmtId="${fmt}" fontId="${f}" fillId="${fl}" borderId="${bo}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="${v}"${h ? ` horizontal="${h}"` : ''}${wrap ? ' wrapText="1"' : ''}/></xf>`);
     memo.set(key, xfs.length - 1); return xfs.length - 1;
@@ -4175,10 +4184,11 @@ async function exportBOMXlsx(items) {
   const TP = Q_TPL[QS.tpl] ? QS.tpl : 'classic', vn = TP === 'vn', INK = '1F2328';
   // tông từng mẫu: [nền, chữ, viền] cho đầu bảng, dòng nhóm, ô tổng; viền dòng hàng; nền xen kẽ; màu kẻ tiêu đề mục
   const K = {
-    classic: { hd: [AC, 'FFFFFF'], grp: [LT, AC, 'bot'], row: 'bot', zebra: 0, tot: [AC, 'FFFFFF'], line: AC },
+    // bộ màu: nền xanh dương + chữ vàng cho đầu bảng / tổng, còn lại đen trắng
+    classic: { hd: [AC, AY], grp: [0, AC, 'abot'], row: 'bot', zebra: 0, tot: [AC, AY], line: AC },
     minimal: { hd: [0, INK, 'acc'], grp: [0, INK, 'bot'], row: 'bot', zebra: 0, tot: [0, INK, 'dbl'], line: INK },
-    band: { hd: ['2B2F36', 'FFFFFF'], grp: [AC, 'FFFFFF'], row: 0, zebra: 'F3F4F6', tot: [AC, 'FFFFFF'], line: AC },
-    vn: { hd: ['E5E7EB', INK, 'grid'], grp: ['F3F4F6', INK, 'grid'], row: 'grid', zebra: 0, tot: ['E5E7EB', INK, 'grid'], line: 0 }
+    band: { hd: [AC, AY], grp: [AY, AC], row: 0, zebra: tint(AC, 0.93), tot: [AC, AY], line: AC },
+    vn: { hd: [AC, AY, 'grid'], grp: [0, AC, 'grid'], row: 'grid', zebra: 0, tot: [AC, AY, 'grid'], line: 0 }
   }[TP];
   const T2 = (v, e) => vn ? v : `${v} / ${e}`;
   const rows = [], merges = [], hts = {};
@@ -4223,8 +4233,8 @@ async function exportBOMXlsx(items) {
       put(cell('F', 'H', 'BÁO GIÁ', sT2), 16);
     }
     put([], 16); put([], 16);
-    if (TP === 'band') { const sBd = S({ b: 1, sz: 10, c: 'FFFFFF', fill: AC });
-      put([...cell('A', 'D', `  Số / No.  ${QS.no || '…'}`, sBd), ...cell('E', 'H', `Ngày / Date  ${today}  `, S({ b: 1, sz: 10, c: 'FFFFFF', fill: AC, h: 'right' }))], 24); put([], 8); }
+    if (TP === 'band') { const sBd = S({ b: 1, sz: 10, c: AY, fill: AC });
+      put([...cell('A', 'D', `  Số / No.  ${QS.no || '…'}`, sBd), ...cell('E', 'H', `Ngày / Date  ${today}  `, S({ b: 1, sz: 10, c: AY, fill: AC, h: 'right' }))], 24); put([], 8); }
     const right = TP === 'band'
       ? [['Hiệu lực / Valid until', QS.valid, 1], ['Người lập / Prepared by', QS.preparer], ['', ''], ['', '']]
       : [['Số / No.', QS.no], ['Ngày / Date', today], ['Hiệu lực / Valid until', QS.valid, 1], ['Người lập / Prepared by', QS.preparer]];
