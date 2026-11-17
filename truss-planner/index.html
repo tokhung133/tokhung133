@@ -4110,7 +4110,9 @@ function bomCSV(items, sep = '\t') {
    Tool điền số lượng; đơn giá, % chiết khấu, % VAT để trống (ô vàng) cho người lập báo giá.
    Thông tin công ty + logo chỉ lưu trong localStorage máy người dùng, không nằm trong file dự án hay file HTML. ---------- */
 const QKEY = 'truss-planner-quote';
-const QS = { accent: '#1D4E89', accent2: '#FFCE54' };
+const QS = { accent: '#1D4E89', accent2: '#FFCE54', font: 'Be Vietnam Pro' };
+// Font báo giá: Excel chỉ lưu tên font, máy mở file phải có font đó (Be Vietnam Pro: tải miễn phí ở Google Fonts, cài một lần)
+const Q_FONTS = { 'Be Vietnam Pro': 'Be Vietnam Pro · đẹp, thiết kế cho tiếng Việt (cần cài)', 'Segoe UI': 'Segoe UI · có sẵn Windows', 'Calibri': 'Calibri · có sẵn Office', 'Times New Roman': 'Times New Roman · trang trọng', 'Arial': 'Arial · mặc định cũ' };
 try { Object.assign(QS, JSON.parse(localStorage.getItem(QKEY) || '{}')); } catch (e) {}
 if (QS.accent === '#1F3A5F') QS.accent = '#1D4E89'; // màu mặc định cũ → bộ màu xanh dương + vàng
 if (!QS.accent2) QS.accent2 = '#FFCE54';
@@ -4132,6 +4134,7 @@ function openQuoteModal(items) {
     <div class="qlogo" id="qLogo" tabindex="0" title="Bấm để chọn file, hoặc copy logo rồi Ctrl+V">${QS.logo ? `<img src="${QS.logo}" alt="Logo">` : '<span class="hint">Bấm chọn logo, hoặc copy ảnh logo rồi Ctrl+V vào đây</span>'}</div>
     <div class="row"><input type="file" id="qLogoFile" accept="image/*" hidden><button class="btn sm" id="qLogoPick">Chọn logo</button><button class="btn sm" id="qLogoDel" ${QS.logo ? '' : 'disabled'}>Bỏ logo</button>
       <select id="qTpl" style="width:auto;margin-left:auto" aria-label="Mẫu báo giá">${Object.entries(Q_TPL).map(([k, t]) => `<option value="${k}" ${(QS.tpl || 'classic') === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <select id="qFont" style="width:auto" aria-label="Font báo giá">${Object.entries(Q_FONTS).map(([k, t]) => `<option value="${k}" ${(QS.font || 'Be Vietnam Pro') === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
       <label class="check">Màu nền <input type="color" id="qAccent" value="${esc(QS.accent)}" style="width:36px;height:24px;padding:0"></label>
       <label class="check">Màu chữ nhấn <input type="color" id="qAccent2" value="${esc(QS.accent2)}" style="width:36px;height:24px;padding:0"></label></div>
     <div class="row"><label class="check"><input type="checkbox" id="qSmall" ${QS.incSmall ? 'checked' : ''}> Gồm phụ kiện nhỏ (chốt, côn, cùm, sling, ma ní…)</label><label class="check"><input type="checkbox" id="qEq" ${QS.incEq ? 'checked' : ''}> Gồm đèn / LED trên khung</label></div>
@@ -4156,7 +4159,7 @@ function openQuoteModal(items) {
   $('#qLogoDel').onclick = () => { delete QS.logo; delete QS.logoW; delete QS.logoH; saveQS(); $('#qLogo').innerHTML = '<span class="hint">Bấm chọn logo, hoặc copy ảnh logo rồi Ctrl+V vào đây</span>'; $('#qLogoDel').disabled = true; };
   $('#qExport').onclick = async () => {
     document.querySelectorAll('#mBody [data-q]').forEach(el => { QS[el.dataset.q] = el.value.trim(); });
-    QS.accent = $('#qAccent').value; QS.accent2 = $('#qAccent2').value; QS.incSmall = $('#qSmall').checked; QS.incEq = $('#qEq').checked; QS.tpl = $('#qTpl').value; saveQS();
+    QS.accent = $('#qAccent').value; QS.accent2 = $('#qAccent2').value; QS.font = $('#qFont').value; QS.incSmall = $('#qSmall').checked; QS.incEq = $('#qEq').checked; QS.tpl = $('#qTpl').value; saveQS();
     const list = quoteItems(items); if (!list.length) { toast('Không còn hạng mục nào để báo giá.'); return; }
     if (await exportBOMXlsx(list)) $('#modal').hidden = true;
   };
@@ -4172,7 +4175,7 @@ async function exportBOMXlsx(items) {
   const idx = (arr, x) => { let i = arr.indexOf(x); if (i < 0) { arr.push(x); i = arr.length - 1; } return i; };
   const S = ({ b, i, sz = 10, c = '1F2328', fill, bd, bdc, fmt = 0, h, v = 'center', wrap } = {}) => {
     const key = JSON.stringify([b, i, sz, c, fill, bd, bdc, fmt, h, v, wrap]); if (memo.has(key)) return memo.get(key);
-    const f = idx(fonts, `<font>${b ? '<b/>' : ''}${i ? '<i/>' : ''}<sz val="${sz}"/><color rgb="FF${c}"/><name val="Arial"/></font>`);
+    const f = idx(fonts, `<font>${b ? '<b/>' : ''}${i ? '<i/>' : ''}<sz val="${sz}"/><color rgb="FF${c}"/><name val="${X(Q_FONTS[QS.font] ? QS.font : 'Be Vietnam Pro')}"/></font>`);
     const fl = fill ? idx(fills, `<fill><patternFill patternType="solid"><fgColor rgb="FF${fill}"/></patternFill></fill>`) : 0;
     const side = (n, st, col) => st ? `<${n} style="${st}"><color rgb="FF${col}"/></${n}>` : `<${n}/>`;
     const bx = bd === 'grid' ? ['thin', 'thin', 'thin', 'thin', GRID] : bd === 'bot' ? [0, 0, 0, 'thin', GRID] : bd === 'acc' ? [0, 0, 0, 'medium', bdc || AC] : bd === 'abot' ? [0, 0, 0, 'thin', bdc || AC] : bd === 'dbl' ? [0, 0, 'thin', 'double', '1F2328'] : bd === 'top' ? [0, 0, 'thin', 0, '1F2328'] : [0, 0, 0, 0, GRID];
