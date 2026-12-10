@@ -1,4 +1,4 @@
-<title>Truss Rigging Planner</title>
+<title>Show Planner</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -345,7 +345,7 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
 
   <header class="top">
     <button class="btn sm tbshow" id="tbShow" hidden title="Hiện thanh công cụ (phím T)">☰ Tools</button>
-    <div class="brand">Truss Rigging Planner<small>bàn dựng khung</small></div>
+    <div class="brand">Show Planner<small>truss · đèn · âm thanh · LED</small></div>
     <div class="spacer"></div>
   </header>
 
@@ -3251,7 +3251,7 @@ function buildDAE() {
   const now = new Date().toISOString().slice(0, 19);
   return `<?xml version="1.0" encoding="utf-8"?>
 <COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
-<asset><contributor><authoring_tool>Truss Rigging Planner</authoring_tool></contributor><created>${now}</created><modified>${now}</modified><unit name="meter" meter="1"/><up_axis>Z_UP</up_axis></asset>
+<asset><contributor><authoring_tool>Show Planner</authoring_tool></contributor><created>${now}</created><modified>${now}</modified><unit name="meter" meter="1"/><up_axis>Z_UP</up_axis></asset>
 <library_effects>${fx}</library_effects>
 <library_materials>${ms}</library_materials>
 <library_geometries>${geos.join('\n')}</library_geometries>
@@ -3370,7 +3370,7 @@ async function pdfPage(bw, title) {
   let ly = by + boxH + 60, lx = m; const colW = (W - 2 * m) / 2;
   lines.slice(0, 6).forEach((t, i) => { if (i === 3) { lx = m + colW; ly = by + boxH + 60; } while (t.length > 20 && x.measureText(t).width > colW - 40) t = t.slice(0, -2) + '…'; x.fillText(t, lx, ly); ly += 46; });
   x.fillStyle = MUTED; x.font = F(28);
-  x.fillText('Truss Rigging Planner · số liệu ước tính để lên phương án, không dùng làm hồ sơ an toàn', m, H - m + 40);
+  x.fillText('Show Planner · số liệu ước tính để lên phương án, không dùng làm hồ sơ an toàn', m, H - m + 40);
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
   return { jpg: new Uint8Array(await blob.arrayBuffer()), w: W, h: H, title: vName };
 }

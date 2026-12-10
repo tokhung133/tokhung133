@@ -1,7 +1,7 @@
 # Kế hoạch: Truss Rigging Planner (v1, 25/10/2026)
 
 Công cụ của AZ Soundtech để lên phương án khung truss: dựng venue, đặt khung, xem tải tại điểm bất kỳ, bóc item cần mang.
-Bản mô phỏng hiện tại: `truss-planner/index.html`.
+Bản mô phỏng hiện tại: `show-planner/index.html`.
 
 ## 1. Bản MVP hiện có làm được gì
 
