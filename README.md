@@ -1,4 +1,4 @@
-# binh-trd
+# binhtd-az
 
 Kho mã các công cụ nội bộ của AZ Soundtech. Hiện có một công cụ: **Show Planner**.
 
