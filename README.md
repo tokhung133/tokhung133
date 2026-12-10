@@ -1,5 +1,4 @@
-# binhtd-az
-AZ Soundtech internal HR tool
+# avlplanner
 Repo là gì, hiện có Show Planner, link dùng ngay không cần cài.
 Tool làm được gì: bảng tóm tắt khung, truss, tải, thiết bị, kiểm tra, xuất file.
 Lưu ý an toàn: tải trong tool là ước tính từ hình học ống, chưa phải bảng tải hãng, không dùng làm hồ sơ phê duyệt treo.
