@@ -1,3 +1,8 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Show Planner</title><meta name="claude:search" content="A 3D planner for event stage rigging: build truss frames, hang lights, speakers and LED screens, and read the load at any point. Users import an equipment catalogue CSV and their own .glb or .dae models, measure between fixtures and truss ends, and export a bill of items, PDF or SketchUp file. Dark technical interface similar to a lighting previsualisation or rigging calculator.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -46,7 +51,7 @@
   --ok: #23824A; --warn: #A86F0C; --crit: #C93A26; --ok-bg: #E1F2E7; --warn-bg: #FAEED5; --crit-bg: #FBE1DC;
   color-scheme: light;
 }
-html, body { height: 100%; }
+html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 13px; line-height: 1.45; overflow: hidden; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -331,6 +336,8 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
+</head>
+<body>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script type="importmap">
@@ -386,7 +393,7 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
       </div>
       <div class="dockwrap"><button class="btn" id="btnViews" data-k="views" aria-expanded="false" title="Góc nhìn đã lưu">Views</button><div class="pop" id="viewsPop" hidden></div></div>
       <div class="dockwrap"><button class="btn" id="btnNotes" data-k="notes" aria-expanded="false" title="Ghi chú trên 3D">Notes</button><div class="pop" id="notesPop" hidden></div></div>
-      <button class="btn" id="btnShow" hidden data-k="show" aria-pressed="false" title="Mô phỏng đèn chạy hiệu ứng, xuất ảnh / clip">Show</button>
+      <button class="btn" id="btnShow" data-k="show" aria-pressed="false" title="Show: mô phỏng chùm đèn trên khung, phát / tua hiệu ứng, xuất ảnh PNG / clip">Show</button>
     </div>
     <div data-g="options" class="tg" id="optBox"><span class="lbl" role="button" tabindex="0" title="Bấm để gộp / tách nhóm">Options</span>
       <div class="dockwrap"><button class="btn" id="btnOpt" data-k="options" aria-expanded="false" title="Theme, đơn vị, vị trí thanh, phím tắt">Options ▾</button>
@@ -444,7 +451,7 @@ ul.assume { margin: 0; padding-left: 18px; display: flex; flex-direction: column
   <div class="wheel" id="wheel" hidden></div>
   <section class="showp" id="showPanel" hidden aria-label="Show">
     <div class="row sh-h"><span class="sh-t">Show</span><span class="hint" id="shTitle"></span><span class="spacer"></span><button class="btn sm ic" id="shClose" title="Thoát Show" aria-label="Thoát Show">✕</button></div>
-    <div class="row"><span class="hint" id="shFix"></span><span class="spacer"></span><button class="btn sm" id="shBase" title="Bỏ kịch bản AI, về đèn sáng tĩnh">Static</button></div>
+    <div class="row"><span class="hint" id="shFix"></span><span class="spacer"></span><button class="btn sm" id="shBase" title="Về đèn sáng tĩnh">Static</button></div>
     <div class="row sh-look"><label class="hint">Màu</label><input type="color" id="lkC1" value="#ffffff" aria-label="Màu 1"><input type="color" id="lkC2" value="#ffffff" aria-label="Màu 2"><select id="lkMove" aria-label="Chuyển động"><option value="static">Đứng yên</option><option value="sweep">Quét</option><option value="fan">Xoè quạt</option><option value="circle">Xoay tròn</option><option value="ballyhoo">Ballyhoo</option><option value="wave">Sóng</option><option value="focus">Dồn tâm sân khấu</option></select><select id="lkDim" aria-label="Độ sáng"><option value="on">Sáng đều</option><option value="pulse">Thở</option><option value="chase">Chạy đuổi</option><option value="strobe">Chớp</option></select></div>
     <div class="row sh-look"><label class="hint" for="lkSpd">Tốc độ</label><input type="range" id="lkSpd" min="0.05" max="1.5" step="0.05" value="0.25"><label class="check"><input type="checkbox" id="lkBl"> Blinder</label></div>
     <div class="sh-cues" id="shCues"></div>
@@ -473,7 +480,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const G = 9.81;
 const $ = (s, r = document) => r.querySelector(s);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const webUrl = u => /^https?:\/\//i.test(u || '') ? String(u) : ''; // chỉ cho link http / https
+const guardCell = v => /^[=+\-@\t\r]/.test(v) ? "'" + v : v; // chặn công thức khi mở CSV / dán TSV
+const ESTIMATE_NOTE = 'Ước tính từ hình học ống, chưa phải bảng tải hãng — không dùng làm hồ sơ phê duyệt treo.';
+// hệ truss thư viện tự ghi là giả định / chưa xác minh, hoặc kg/m do tool tính (est)
+const sysAssumed = sys => !sys.kgm || /giả định|chưa xác minh|cần kiểm/i.test(sys.note || '');
 const fmt = (v, d = 0) => Number.isFinite(v) ? v.toLocaleString('vi-VN', { maximumFractionDigits: d, minimumFractionDigits: d }) : '—';
 // Tuỳ chọn giao diện lưu riêng trên máy người xem: theme và đơn vị hiển thị chiều dài (ô nhập vẫn theo mét)
 const PREF_KEY = 'truss-planner-ui', PREF = { theme: 'dark', unit: 'm', dock: 'left', keys: {}, dw: {} };
@@ -658,12 +670,208 @@ function newProjectDialog() {
   $('#npName').onkeydown = e => { if (e.key === 'Enter') go(); };
   if (has) $('#npSave').onclick = async () => { if (await saveFile(`${fileBase()}.json`, projectJSON())) go(); };
 }
-const STORE_KEY = 'truss-planner-v7';
-function loadState() {
-  try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s && s.venue && s.structs && s.lib && s.lib.systems) return s; } catch (e) {}
-  return null;
+/* ---------- Nạp dự án: một đường duy nhất cho file, ô JSON, ví dụ, __tp.load và ?project= ---------- */
+const NUM_KEYS = new Set('W D H L df defl hpct wind w d h x y z u v rot hoists inset wll riser riserClamps towerH attN attStubL attPipeL attPipeN lift beam bi qty len rail E rho fy haz gamma depth width cd ct dd dt kgm kCube kSleeve kBase kTop sleeveWLL ref eff kg clamps dim beamDeg eyes watt outr stock outrKgM baseH duckH kDuck hoistDrop eqGap t pos target'.split(' '));
+const NULLABLE_KEYS = new Set(['kgm', 'width', 'watt', 'ref', 'beamDeg', 'sleeveWLL']);
+const TEXT_KEYS = new Set(['name', 'short', 'brand', 'model', 'grp', 'hang', 'src', 'refSrc', 'note', 'text', 'code']);
+const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
+const isSafeKey = k => typeof k === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(k) && !(k in Object.prototype) && k !== 'prototype';
+const safeKey = k => isSafeKey(k) ? k : 'k_' + String(k).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 60);
+function toNum(v, path, nullable, errors) {
+  if (Array.isArray(v)) return v.map((x, i) => toNum(x, `${path}.${i}`, nullable, errors));
+  if (isObj(v)) { cleanFields(v, path, errors); return v; }
+  if (v === null && nullable) return v;
+  const n = v === null || v === '' || typeof v === 'boolean' ? NaN : Number(v); if (!Number.isFinite(n)) errors.push(`Trường "${path}" thiếu hoặc không phải là số.`);
+  return n;
 }
-function saveState() { histTrack(); try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }
+function cleanFields(o, path, errors) {
+  Object.keys(o).forEach(k => {
+    if (k === '__proto__') { delete o[k]; return; }
+    const v = o[k];
+    if (NUM_KEYS.has(k)) o[k] = toNum(v, `${path}.${k}`, NULLABLE_KEYS.has(k), errors);
+    else if (v && typeof v === 'object') cleanFields(v, `${path}.${k}`, errors);
+    else if (TEXT_KEYS.has(k) && v != null && typeof v !== 'string') o[k] = String(v);
+  });
+}
+// thư viện trong file: khoá an toàn, mục phải đủ trường dùng để tính; trả về bảng đổi khoá
+function cleanLib(lib, errors) {
+  const maps = {}, need = { materials: ['E', 'rho', 'fy', 'haz', 'gamma'], systems: ['shape', 'depth', 'cd', 'ct', 'dd', 'dt', 'kCube', 'kSleeve', 'kBase', 'kTop'], conns: ['eff', 'kgChord'], equip: [] };
+  Object.entries(need).forEach(([type, fields]) => {
+    maps[type] = new Map(); if (!isObj(lib[type])) { delete lib[type]; return; }
+    const out = {};
+    Object.entries(lib[type]).forEach(([k, v]) => {
+      if (!isObj(v)) return;
+      let n = safeKey(k); while (Object.hasOwn(out, n)) n += '_';
+      maps[type].set(k, n); out[n] = v;
+      const def = Object.hasOwn(DEF_LIB[type], k) ? DEF_LIB[type][k] : null;
+      fields.forEach(f => { if (v[f] === undefined) { if (def) v[f] = clone(def[f]); else errors.push(`Thư viện: "${n}" thiếu trường "${f}".`); } });
+      if (type === 'equip') { v.name = v.name || def?.name || n; v.kind = v.kind || def?.kind; /* thiếu loại: báo lỗi, không coi là đèn điểm */ v.cat = v.cat || def?.cat || 'light'; if (v.clamps === undefined) v.clamps = def?.clamps || 0; }
+      if (type === 'systems') { v.name = v.name || def?.name || n; v.short = v.short || def?.short || v.name; v.mat = v.mat || def?.mat || 'alu'; }
+      if (type === 'conns') v.parts = (Array.isArray(v.parts) ? v.parts : def?.parts || []).map(p => [String(p?.[0] ?? ''), Number(p?.[1]) || 0]);
+    });
+    lib[type] = out;
+  });
+  ['stock', 'outr', 'hoists'].forEach(k => { if (lib[k] !== undefined && !(Array.isArray(lib[k]) && lib[k].length)) errors.push(`Thư viện: "${k}" phải là danh sách có ít nhất 1 mục.`); });
+  ['arm', 'pipe', 'attConn'].forEach(k => { if (lib[k] !== undefined && !isObj(lib[k])) delete lib[k]; });
+  Object.values(lib.systems || {}).forEach(v => { ['mat', 'conn'].forEach(f => { if (v[f]) v[f] = maps[f === 'mat' ? 'materials' : 'conns'].get(v[f]) ?? safeKey(v[f]); }); });
+  return maps;
+}
+// kiểm và làm sạch dự án; không đụng tới dự án đang mở
+function parseProject(input) {
+  let o; const errors = [];
+  try { o = JSON.parse(typeof input === 'string' ? input : JSON.stringify(input)); } catch (e) { return { errors: ['File không phải JSON hợp lệ.'] }; }
+  if (!isObj(o) || !isObj(o.venue) || !Array.isArray(o.structs)) return { errors: ['Không phải dự án Show Planner: cần một object có "venue" và "structs".'] };
+  if (!o.structs.every(st => isObj(st) && (st.eq === undefined || (Array.isArray(st.eq) && st.eq.every(isObj))))) return { errors: ['Danh sách khung / thiết bị trong file sai kiểu dữ liệu.'] };
+  if (o.structs.length > MAX_FRAMES) return { errors: [`Dự án có ${o.structs.length} khung, tối đa ${MAX_FRAMES}.`] };
+  const rows = o.structs.reduce((n, st) => n + (st.eq?.length || 0), 0);
+  if (rows > MAX_EQ_ROWS) return { errors: [`Dự án có ${rows} dòng thiết bị, tối đa ${MAX_EQ_ROWS}.`] };
+  // thiếu số bắt buộc thì báo lỗi, không tự điền
+  ['W', 'D', 'H'].forEach(k => { if (o.venue[k] === undefined) errors.push(`Venue thiếu "${k}".`); });
+  o.structs.forEach((st, i) => {
+    const where = `Khung "${st.name ?? `#${i + 1}`}"`;
+    ['sys', 'conn', 'L', 'H', ...(st.kind === 'flown' ? ['hoists', 'inset'] : []), ...(st.kind === 'grid' || st.kind === 'box' ? ['W'] : [])].forEach(k => { if (st[k] === undefined || st[k] === null || st[k] === '') errors.push(`${where} thiếu "${k}".`); });
+    (st.eq || []).forEach(e => ['x', 'qty'].forEach(k => { if (e[k] === undefined || e[k] === null || e[k] === '') errors.push(`${where}, thiết bị "${e.lib}" thiếu "${k}".`); }));
+    cleanFields(st, where, errors);
+  });
+  if (errors.length) return { errors };
+  cleanFields(o.venue, 'venue', errors);
+  let maps = null;
+  if (isObj(o.lib)) {
+    Object.values(isObj(o.lib.equip) ? o.lib.equip : {}).forEach(e => { if (isObj(e) && (e.kg === undefined || e.kg === null || e.kg === '')) e.kg = 0; }); // 0 = chưa có kg: cảnh báo đỏ, không coi là nhẹ
+    cleanFields(o.lib, 'lib', errors); maps = cleanLib(o.lib, errors);
+  } else delete o.lib;
+  // Tham chiếu tới thư viện: khoá đã đổi tên thì theo bảng đổi; khoá lạ không bao giờ được rơi trúng một khoá đang có
+  const missing = new Map();
+  const libRef = (type, v) => {
+    if (!v) return v;
+    const map = maps?.[type]; if (map?.has(v)) return map.get(v);
+    if (isSafeKey(v) && ![...(map?.values() || [])].includes(v)) return v;
+    const id = `${type}|${v}`;
+    if (!missing.has(id)) missing.set(id, `missing${missing.size}_${String(v).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 50)}`);
+    return missing.get(id);
+  };
+  const okId = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v) && !(v in Object.prototype);
+  const idMap = new Map(), used = new Set();
+  o.structs = o.structs.map((raw, i) => {
+    const st = { x: 0, z: 0, rot: 0, wll: 0, ...raw };
+    if (+st.riser > 0 && !st.riserConn) st.riserConn = 'clamp8'; // thiếu kiểu kẹp: vẫn phải kiểm cùm
+    const old = st.id; if (!okId(st.id) || used.has(st.id)) { st.id = uid(); if (old !== undefined && !okId(old)) idMap.set(old, st.id); }
+    used.add(st.id);
+    if (!Object.hasOwn(KINDS, st.kind)) errors.push(`Khung #${i + 1}: kiểu lắp không hợp lệ.`);
+    st.name = String(st.name ?? `Khung ${i + 1}`);
+    st.sys = libRef('systems', st.sys); st.conn = libRef('conns', st.conn);
+    ['stubSys', 'attStubSys'].forEach(k => { if (st[k]) st[k] = libRef('systems', st[k]); });
+    if (st.sides !== undefined) st.sides = Array.isArray(st.sides) ? st.sides.map(sd => isObj(sd) ? { ...sd, sys: libRef('systems', sd.sys) } : {}) : [];
+    st.eq = (st.eq || []).map(e => ({ x: 0, beam: 0, qty: 1, ...e, id: okId(e.id) ? e.id : uid(), lib: libRef('equip', String(e.lib || '(trống)')) }));
+    return st;
+  });
+  o.structs.forEach(st => {
+    if (st.kind !== 'attach') return;
+    if (!isObj(st.att?.a) || !isObj(st.att?.b)) { errors.push(`${st.name}: thanh bắt cùm thiếu dữ liệu 2 đầu.`); return; }
+    [st.att.a, st.att.b].forEach(e => { e.sid = idMap.get(e.sid) ?? e.sid; if (!okId(e.sid)) e.sid = ''; });
+  });
+  o.notes = (Array.isArray(o.notes) ? o.notes : []).filter(isObj); o.views = (Array.isArray(o.views) ? o.views : []).filter(isObj);
+  cleanFields(o.notes, 'notes', errors); cleanFields(o.views, 'views', errors);
+  o.notes.forEach(n => { if (!okId(n.id)) n.id = uid(); n.text = String(n.text ?? ''); if (n.sid) n.sid = idMap.get(n.sid) ?? (okId(n.sid) ? n.sid : ''); });
+  o.views = o.views.filter(v => Array.isArray(v.pos) && v.pos.length === 3 && Array.isArray(v.target) && v.target.length === 3);
+  o.views.forEach((v, i) => { if (!okId(v.id)) v.id = uid(); v.name = String(v.name ?? `View ${i + 1}`); });
+  return { errors, data: o };
+}
+/* ---------- Khoảng hợp lệ của mọi số mà phần tính đọc tới. Dùng chung cho lúc nạp và lúc gõ trên giao diện ---------- */
+const MAX_FRAMES = 200, MAX_EQ_ROWS = 5000;
+const RANGE = {
+  venue: { W: [0.1, 200], D: [0.1, 200], H: [0.1, 200], df: [1, 3], defl: [100, 1000], hpct: [0, 50], wind: [0, 60] },
+  stage: { w: [0, 200], d: [0, 200], h: [0, 200], x: [-1000, 1000], z: [-1000, 1000] },
+  frame: { L: [0.1, 200], W: [0, 200], H: [0, 200], x: [-1000, 1000], z: [-1000, 1000], rot: [-36000, 36000], hoists: [0, 50], inset: [0, 200], wll: [0, 100000], riser: [0, 10], riserClamps: [0, 50], towerH: [0, 200], attN: [0, 50], attStubL: [0.1, 10], attPipeL: [0.1, 10], attPipeN: [0, 50], lift: [0, 1] },
+  eq: { x: [-1000, 1000], beam: [0, 3], qty: [0, 500], w: [0.01, 100], h: [0.01, 100], len: [0, 200], rail: [0, 3] },
+  lib: { baseH: [0, 1], duckH: [0, 2], kDuck: [0, 500], hoistDrop: [0, 5], eqGap: [0, 1], outrKgM: [0, 200] },
+  systems: { depth: [50, 2000], width: [50, 2000], cd: [10, 200], ct: [0.3, 30], dd: [3, 150], dt: [0.3, 75], kgm: [0, 300], kCube: [0.01, 2000], kSleeve: [0.01, 2000], kBase: [0.01, 2000], kTop: [0.01, 2000], sleeveWLL: [0, 100000] },
+  materials: { E: [1000, 500000], rho: [500, 25000], fy: [30, 2000], haz: [0.1, 1], gamma: [1, 5] },
+  conns: { eff: [0.1, 1], kgChord: [0, 20] },
+  equip: { kg: [-1e6, 1e6], clamps: [0, 50], beamDeg: [0, 180] },
+  hoist: { wll: [1, 100000], kg: [0.1, 2000] },
+  attConn: { wll: [1, 100000], kg: [0, 100] },
+  pipe: { D: [10, 300], t: [0.3, 30], fy: [30, 2000], kgm: [0.1, 200] },
+  arm: { len: [0, 3], kg: [0, 50], wll: [0.1, 2000] }
+};
+const NULL_OK = new Set(['kgm', 'width', 'sleeveWLL', 'beamDeg']);
+const inRange = (v, r) => typeof v === 'number' && v >= r[0] && v <= r[1];
+// mọi khoá truss mà một khung đang trỏ tới
+const sysRefs = st => [st.sys, st.stubSys, st.attStubSys, ...(st.sides || []).map(s => s?.sys)].filter(Boolean);
+// kiểm sau khi đã gộp thư viện mặc định (migrate): khoảng giá trị và mọi tham chiếu
+function validateState(S) {
+  const errors = [], lib = S.lib;
+  const check = (o, rules, where, required = []) => {
+    if (!isObj(o)) { errors.push(`${where}: thiếu dữ liệu.`); return; }
+    required.forEach(k => { if (o[k] === undefined) errors.push(`${where} thiếu "${k}".`); });
+    Object.entries(rules).forEach(([k, r]) => { const v = o[k]; if (v === undefined || (v === null && NULL_OK.has(k))) return; if (!inRange(v, r)) errors.push(`${where}: "${k}" = ${v} ngoài khoảng cho phép ${r[0]} … ${r[1]}.`); });
+  };
+  const list = (a, r, where) => { if (!Array.isArray(a) || !a.length || !a.every(v => inRange(v, r))) errors.push(`${where}: mỗi số phải trong khoảng ${r[0]} … ${r[1]}.`); };
+  const has = (map, k) => Object.hasOwn(map, k);
+  check(S.venue, RANGE.venue, 'Venue'); check(S.venue.stage, RANGE.stage, 'Sân khấu');
+  check(lib, RANGE.lib, 'Thư viện');
+  list(lib.stock, [0.1, 50], 'Chiều dài truss trong kho'); list(lib.outr, [0.1, 50], 'Chân choãi');
+  Object.entries(lib.materials).forEach(([k, m]) => check(m, RANGE.materials, `Vật liệu "${k}"`, ['E', 'rho', 'fy', 'haz', 'gamma']));
+  Object.entries(lib.conns).forEach(([k, c]) => check(c, RANGE.conns, `Cách nối "${k}"`, ['eff', 'kgChord']));
+  Object.entries(lib.systems).forEach(([k, v]) => {
+    const where = `Hệ truss "${k}"`;
+    check(v, RANGE.systems, where, ['shape', 'depth', 'cd', 'ct', 'dd', 'dt', 'kCube', 'kSleeve', 'kBase', 'kTop']);
+    if (!['sq', 'rect', 'tri', 'lad'].includes(v.shape)) errors.push(`${where}: dạng "${v.shape}" không hợp lệ.`);
+    if (!(2 * v.ct < v.cd) || !(2 * v.dt <= v.dd) || !(v.cd < v.depth)) errors.push(`${where}: kích thước ống không thể có thật (dày / đường kính / cạnh ngoài).`);
+    if (!has(lib.materials, v.mat)) errors.push(`${where}: vật liệu "${v.mat}" không có trong thư viện.`);
+    if (v.conn && !has(lib.conns, v.conn)) errors.push(`${where}: cách nối "${v.conn}" không có trong thư viện.`);
+  });
+  Object.entries(lib.equip).forEach(([k, e]) => {
+    const where = `Thiết bị "${k}"`;
+    check(e, RANGE.equip, where, ['kg']);
+    if (!isObj(e)) return;
+    if (!['point', 'area', 'line'].includes(e.kind)) errors.push(`${where}: loại "${e.kind}" không hợp lệ.`);
+    if (e.dim !== undefined && !(Array.isArray(e.dim) && e.dim.length === 3 && e.dim.every(v => inRange(v, [0, 20])))) errors.push(`${where}: kích thước không hợp lệ.`);
+  });
+  if (!Array.isArray(lib.hoists) || !lib.hoists.length) errors.push('Thư viện: chưa có pa lăng nào.');
+  else lib.hoists.forEach(h => check(h, RANGE.hoist, 'Pa lăng', ['wll', 'kg']));
+  ['clamp8', 'shackle', 'sling'].forEach(k => check(lib.attConn[k], RANGE.attConn, `Phụ kiện nối "${k}"`, ['wll', 'kg']));
+  check(lib.pipe, RANGE.pipe, 'Ống nối ngang', ['D', 't', 'fy', 'kgm']); check(lib.arm, RANGE.arm, 'Tay cùm', ['len', 'kg', 'wll']);
+  S.structs.forEach(st => {
+    const where = `Khung "${st.name}"`;
+    check(st, RANGE.frame, where);
+    if (st.kind === 'flown' && !(st.hoists >= 1)) errors.push(`${where}: cần số pa lăng ≥ 1.`);
+    if ((st.kind === 'grid' || st.kind === 'box') && !(st.W > 0)) errors.push(`${where}: "W" phải lớn hơn 0.`);
+    if (st.kind !== 'attach' && !(st.H > 0)) errors.push(`${where}: "H" phải lớn hơn 0.`);
+    sysRefs(st).forEach(k => { if (!has(lib.systems, k)) errors.push(`${where}: hệ truss "${k}" không có trong thư viện.`); });
+    if (!has(lib.conns, st.conn)) errors.push(`${where}: cách nối "${st.conn}" không có trong thư viện.`);
+    if (st.wll > 0 && !(lib.hoists || []).some(h => h.wll === st.wll)) errors.push(`${where}: pa lăng ${st.wll} kg không có trong thư viện.`);
+    [['riserConn', ['conical', 'clamp8', 'horseshoe']], ['joint', ['cube', 'sleeve']], ['attConn', ['clamp8', 'shackle']]].forEach(([k, ok]) => { if (st[k] && !ok.includes(st[k])) errors.push(`${where}: "${k}" = "${st[k]}" không hợp lệ.`); });
+    if (st.kind === 'attach') ['a', 'b'].forEach(n => { const e = st.att[n]; if (!inRange(e.bi, [0, 3]) || !inRange(e.x, [-1000, 1000]) || (e.lvl && !['under', 'over', 'side-stub-under', 'side-stub-over', 'side-pipe'].includes(e.lvl))) errors.push(`${where}: dữ liệu đầu ${n.toUpperCase()} không hợp lệ.`); });
+    st.eq.forEach(e => check(e, RANGE.eq, `${where}, thiết bị "${e.lib}"`, lib.equip[e.lib]?.kind === 'area' ? ['w', 'h'] : []));
+  });
+  return errors;
+}
+// đọc + gộp + kiểm: đường duy nhất vào state, kể cả dữ liệu lưu trong trình duyệt
+function readProject(input, baseLib, name = '') {
+  try {
+    const { errors, data: o } = parseProject(input);
+    if (errors.length) return { errors };
+    const sel = isObj(o.sel) ? { sid: String(o.sel.sid ?? ''), bi: Number.isInteger(o.sel.bi) ? o.sel.bi : 0, x: Number.isFinite(o.sel.x) ? o.sel.x : 1 } : { sid: o.structs[0]?.id, bi: 0, x: 1 };
+    const u = isObj(o.ui) ? o.ui : {}, ui = { ltab: ['khung', 'tb', 'venue', 'lib'].includes(u.ltab) ? u.ltab : 'khung', rtab: ['tai', 'bom', 'dim', 'chk'].includes(u.rtab) ? u.rtab : 'tai', lOpen: !!u.lOpen, rOpen: !!u.rOpen };
+    const state = migrate({ name: String(o.name || name || ''), venue: o.venue, lib: o.lib || clone(baseLib), structs: o.structs, notes: o.notes, views: o.views, sel, ui });
+    return { errors: validateState(state), state };
+  } catch (e) { console.warn(e); return { errors: [`Không đọc được dự án: ${e.message || e}`] }; }
+}
+const STORE_KEY = 'truss-planner-v7', REJECT_KEY = 'truss-planner-v7-rejected';
+let BOOT_ERRORS = null, STORE_LOCK = false;
+const emptyProject = () => migrate({ venue: { ...sampleProject().venue, ceiling: false }, lib: clone(DEF_LIB), structs: [], name: '' });
+function loadState() {
+  let raw = null;
+  try { raw = localStorage.getItem(STORE_KEY); } catch (e) {}
+  if (raw === null) return null;
+  const r = readProject(raw, DEF_LIB);
+  if (!r.errors.length) return r.state;
+  BOOT_ERRORS = r.errors.slice(0, 8);
+  try { localStorage.setItem(REJECT_KEY, raw); } catch (e) { STORE_LOCK = true; } // không sao lưu được thì không ghi đè bản gốc
+  return emptyProject();
+}
+function saveState() { histTrack(); if (STORE_LOCK) return; try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }
 /* ---------- Undo / Redo: chụp dữ liệu dự án, gộp các thay đổi liên tiếp trong 0,6 s thành một bước ---------- */
 const HIST = { past: [], future: [], cur: null, t: 0, lock: false };
 const histSnap = () => JSON.stringify({ name: state.name, venue: state.venue, lib: state.lib, structs: state.structs, notes: state.notes, views: state.views });
@@ -684,11 +892,20 @@ function histGo(dir) {
 }
 function syncUndo() { const u = document.getElementById('btnUndo'), r = document.getElementById('btnRedo'); if (u) u.disabled = !HIST.past.length; if (r) r.disabled = !HIST.future.length; }
 
-let state = loadState() || sampleProject();
-// bổ sung mục thư viện mới cho dự án đã lưu
-(function migrate() {
+const SAVED = loadState();
+// khác dự án mẫu mới tinh ở bất cứ đâu (kể cả chỉ sửa thư viện) thì ?project= phải hỏi trước khi thay
+const projectSig = p => JSON.stringify({ name: p.name || '', venue: p.venue, lib: p.lib, structs: p.structs, notes: p.notes, views: p.views }, (k, v) => k === 'id' || k === 'sid' ? undefined : isObj(v) ? Object.fromEntries(Object.keys(v).sort().map(x => [x, v[x]])) : v);
+const HAD_SAVED = !!SAVED && !BOOT_ERRORS && projectSig(SAVED) !== projectSig(migrate(sampleProject()));
+let state = SAVED || migrate(sampleProject());
+// bổ sung phần thiếu và mục thư viện mới cho dự án đã lưu / vừa nạp
+function migrate(state) {
   state.notes = state.notes || []; state.views = state.views || [];
-  ['baseH', 'duckH', 'kDuck', 'hoistDrop', 'eqGap', 'arm', 'attConn', 'pipe'].forEach(k => { if (state.lib[k] === undefined) state.lib[k] = clone(DEF_LIB[k]); });
+  state.sel = state.sel || { sid: null, bi: 0, x: 1 }; state.ui = state.ui || { ltab: 'khung', rtab: 'tai' };
+  const V0 = sampleProject().venue; state.venue = { ...V0, ...state.venue, ceiling: state.venue.ceiling === true, stage: { ...V0.stage, ...state.venue.stage } };
+  ['materials', 'systems', 'conns', 'equip', 'attConn'].forEach(k => { if (!state.lib[k]) state.lib[k] = {}; });
+  ['materials', 'conns', 'attConn'].forEach(k => Object.entries(DEF_LIB[k]).forEach(([n, v]) => { if (!state.lib[k][n]) state.lib[k][n] = clone(v); }));
+  ['hoists', 'outr', 'stock'].forEach(k => { if (!state.lib[k]?.length) state.lib[k] = clone(DEF_LIB[k]); });
+  ['baseH', 'duckH', 'kDuck', 'hoistDrop', 'eqGap', 'arm', 'pipe', 'outrKgM'].forEach(k => { if (state.lib[k] === undefined) state.lib[k] = clone(DEF_LIB[k]); });
   const eq = state.lib.equip, HANG = { area: 'Thanh treo + cùm', line: 'Dây rút' };
   Object.entries(DEF_LIB.equip).forEach(([k, v]) => { if (!eq[k]) eq[k] = clone(v); });
   Object.entries(DEF_LIB.systems).forEach(([k, v]) => { if (!state.lib.systems[k]) state.lib.systems[k] = clone(v); });
@@ -699,7 +916,8 @@ let state = loadState() || sampleProject();
   Object.entries(OLD).forEach(([k, kg0]) => { const e = eq[k]; if (!e || !['mẫu', 'nhập kg'].includes(e.src)) return; const kg = e.kg; Object.assign(e, clone(DEF_LIB.equip[k])); if (kg !== kg0) e.kg = kg; delete e.dimSrc; });
   Object.entries(eq).forEach(([k, e]) => { if (!e.grp) e.grp = DEF_LIB.equip[k]?.grp || 'Đã thêm'; if (e.beamDeg === undefined && e.kind === 'point') e.beamDeg = DEF_LIB.equip[presetKey(k, e)]?.beamDeg; });
   Object.entries(eq).forEach(([k, e]) => { if (!e.dim || !e.shape) { const d = eqDimDef(k, e); e.dim = e.dim || d.dim; e.shape = e.shape || d.shape; e.dimSrc = e.dimSrc || 'ước lượng'; } });
-})();
+  return state;
+}
 HIST.cur = histSnap();
 const LIB = () => state.lib;
 const ui = { explode: false, lift: 1 };
@@ -1350,7 +1568,11 @@ function windKg(g) {
   g.st.eq.forEach(e => { const it = LIB().equip[e.lib]; if (!it) return; if (it.kind === 'area') A += 1.3 * (e.w || 1) * (e.h || 1); else if (it.kind === 'point') A += 1.2 * 0.12 * (e.qty || 1); });
   return { struct: q * A / G, towerKgPerM: q * 1.6 * 3 * cd / G };
 }
+let ANALYSIS_ERROR = null;
 function analyze() {
+  try { analyzeCore(); ANALYSIS_ERROR = null; } catch (e) { console.warn(e); RES = []; ANALYSIS_ERROR = e; }
+}
+function analyzeCore() {
   const df = state.venue.df || 1, lib = LIB(), V = state.venue;
   const solve = (st, g) => {
     g.lay = eqLayout(g);
@@ -1446,31 +1668,120 @@ function analyze() {
   state.structs.forEach(st => { if (st.kind !== 'attach') base.set(st.id, geom(st)); });
   state.structs.forEach(st => { if (st.kind !== 'attach') return; const g = geomAttach(st, base); if (!g) return; done.set(st.id, solve(st, g)); attachLoads(g); g.att.ends.forEach(E => { if (Number.isFinite(E.util)) g.maxU = Math.max(g.maxU || 0, E.util); }); });
   RES = state.structs.map(st => done.get(st.id) || (base.has(st.id) ? solve(st, base.get(st.id)) : null)).filter(Boolean);
+  markUnknown();
   spaceCheck();
   if (!state.structs.find(s => s.id === state.sel.sid)) state.sel = { sid: state.structs[0]?.id || null, bi: 0, x: 1 };
   const g = curG(); if (g && !g.br[state.sel.bi]) state.sel.bi = 0;
 }
+// Khung nào thiếu dữ liệu hoặc ra NaN / Infinity thì không hiện số tải: g.bad = lý do, mọi số tải thành NaN (hiện "—")
+function markUnknown() {
+  const lib = LIB(), why = new Map(), has = (map, k) => Object.hasOwn(map, k);
+  const add = (id, t) => { const a = why.get(id) || []; if (!a.includes(t)) a.push(t); why.set(id, a); };
+  const fin = a => a.every(Number.isFinite);
+  for (const g of RES) {
+    const st = g.st, id = st.id;
+    [st.sys, ...sysRefs(st)].forEach(k => { if (!has(lib.systems, k)) add(id, `hệ truss "${k}" không có trong thư viện`); else if (!has(lib.materials, lib.systems[k].mat)) add(id, `vật liệu "${lib.systems[k].mat}" không có trong thư viện`); });
+    if (!has(lib.conns, st.conn)) add(id, `cách nối "${st.conn}" không có trong thư viện`);
+    st.eq.forEach(e => {
+      const it = lib.equip[e.lib], bm = g.beams[e.beam || 0];
+      if (!it) add(id, `thiết bị "${e.lib}" không có trong thư viện`);
+      else if (!(it.kg > 0)) add(id, `thiết bị "${it.name}" chưa có khối lượng (hoặc ≤ 0)`);
+      else if (!bm) add(id, `"${it.name}" gắn vào cạnh không tồn tại`);
+      else if (it.kind !== 'point' && !(clamp(e.x + (it.kind === 'area' ? e.w || 1 : e.len || bm.L), 0, bm.L) > clamp(e.x, 0, bm.L))) add(id, `"${it.name}" nằm hẳn ngoài thanh`);
+    });
+    g.br.forEach(b => {
+      if (!b.sol) { add(id, `${b.bm.label}: cần ít nhất 2 điểm đỡ để khung đứng được`); return; }
+      if (!fin([b.dmax, b.dlim]) || !b.u.every(Number.isFinite) || !fin(b.sol.R.map(r => r.kg)) || !(b.stubs || []).every(sb => fin([sb.M, sb.V, sb.capM, sb.capV, sb.util]))) add(id, `${b.bm.label}: kết quả không phải số hợp lệ`);
+    });
+    if (!g.hoists.every(h => fin([h.kg, h.util])) || !g.towerRes.every(t => fin([t.kg, t.cap, t.util, t.ballast, t.need])) || !(g.att?.ends || []).every(E => fin([E.kg, E.util]))) add(id, 'kết quả pa lăng / tháp / mối nối không phải số hợp lệ');
+  }
+  // thanh bắt cùm đè lên khung chủ: một bên không biết tải thì bên kia cũng không biết
+  for (let more = true; more;) {
+    const before = why.size;
+    for (const st of state.structs) {
+      if (st.kind !== 'attach') continue;
+      const g = RES.find(r => r.st.id === st.id), hosts = [st.att?.a?.sid, st.att?.b?.sid].filter(h => RES.some(r => r.st.id === h));
+      if (!g || why.has(st.id)) hosts.forEach(h => add(h, `thanh bắt cùm "${st.name}" không tính được, tải của nó đè lên khung này chưa biết`));
+      if (g && hosts.some(h => why.has(h))) add(st.id, 'khung chủ không tính được');
+    }
+    more = why.size !== before;
+  }
+  RES.forEach(g => { g.bad = why.get(g.st.id) || null; if (g.bad) blankLoads(g); });
+}
+function blankLoads(g) {
+  g.maxU = NaN;
+  g.br.forEach(b => Object.assign(b, { sol: null, u: undefined, maxU: NaN, dmax: NaN, dlim: NaN, at: 0, stubs: undefined }));
+  g.hoists.forEach(h => Object.assign(h, { kg: NaN, util: NaN, react: NaN, parts: [] }));
+  g.towerRes.forEach(t => Object.assign(t, { kg: NaN, util: NaN, cap: NaN, sleeveKg: NaN, sleeveUtil: NaN, ballast: NaN, need: NaN, Fh: NaN, Mot: NaN, Wst: NaN, parts: [] }));
+  (g.att?.ends || []).forEach(E => Object.assign(E, { kg: NaN, util: NaN, uC: NaN, uP: NaN, uS: NaN, perC: NaN, M: NaN, Mcap: NaN, up: NaN, down: NaN, R: NaN }));
+}
 const curG = () => RES.find(r => r.st.id === state.sel.sid);
 const curBR = () => { const g = curG(); return g ? g.br[state.sel.bi] || g.br[0] : null; };
 
+// Hệ số lớn nhất nhân được vào nhóm tải thêm [{ bi, x, kg }] đặt cùng lúc lên một khung (phản lực cộng dồn về gối chung).
+// NaN = không biết (một giới hạn không ra số).
+function headroom(g, loads) {
+  let f = Infinity, unknown = false;
+  const limit = (room, per) => { if (Number.isNaN(room) || Number.isNaN(per)) unknown = true; else if (per > 1e-12) f = Math.min(f, room / per); };
+  const st = g.st, LA = LIB().attConn || DEF_LIB.attConn, supports = new Map();
+  for (const bi of new Set(loads.map(l => l.bi))) {
+    const br = g.br[bi]; if (!br?.sol) return NaN;
+    const s1 = solveBeam(br.bm.L, br.bm.sups, loads.filter(l => l.bi === bi).map(l => ({ x: clamp(l.x, 0, br.bm.L), kg: l.kg })), [], br.bm.P.EI);
+    if (!s1) return NaN;
+    for (let j = 0; j <= br.sol.n; j++) {
+      const c = capAt(g, br.bm, br.sol.xs[j]);
+      const m0 = br.sol.M[j], m1 = s1.M[j], v0 = br.sol.V[j], v1 = s1.V[j];
+      if (Number.isNaN(m1) || Number.isNaN(v1)) unknown = true;
+      if (m1 > 1e-9) limit(c.Mpos - m0, m1); else if (m1 < -1e-9) limit(c.Mneg + m0, -m1);
+      if (v1 > 1e-9) limit(c.V - v0, v1); else if (v1 < -1e-9) limit(c.V + v0, -v1);
+    }
+    // võng
+    if (Number.isNaN(br.dmax - br.dlim)) unknown = true;
+    else if (br.dmax > br.dlim) f = Math.min(f, 0);
+    else for (let j = 0; j <= br.sol.n; j++) { const v1 = s1.v[j]; limit(v1 > 0 ? br.dlim - br.sol.v[j] : br.dlim + br.sol.v[j], Math.abs(v1)); }
+    (br.stubs || []).forEach(sb => {
+      const en = br.bm.stubEnds[sb.e], r = s1.R.find(r => Math.abs(r.x - en.xs[0]) < br.sol.h * 0.6); if (!r || r.kg <= 1e-9) return;
+      limit(sb.capM - sb.M, r.kg * Math.abs(en.xs[en.xs.length - 1] - en.root));
+      limit(sb.capV - sb.V, r.kg);
+      if (st.riserConn === 'clamp8') limit(LA.clamp8.wll * Math.max(1, Math.round(st.riserClamps || 4)) - sb.V, r.kg);
+    });
+    s1.R.forEach(r => {
+      if (r.kg <= 1e-9) return;
+      const sp = br.bm.sups.find(s => Math.abs(s.x - r.x) < br.sol.h * 0.6); if (!sp) return;
+      const k = sp.kind + sp.id, o = supports.get(k) || { sp, kg: 0 }; o.kg += r.kg; supports.set(k, o);
+    });
+  }
+  for (const { sp, kg } of supports.values()) {
+    if (sp.kind === 'hoist' || (sp.kind === 'tower' && sleeveOn(st))) { const h = g.hoists.find(h => h.i === sp.id); if (h) limit(0.8 * g.wll - h.kg, kg); }
+    if (sp.kind === 'tower') { const t = g.towerRes[sp.id]; if (t) { limit(t.cap - t.kg, kg); if (sleeveOn(st) && g.sys.sleeveWLL > 0) limit(g.sys.sleeveWLL - t.sleeveKg, kg); } }
+    if (sp.kind === 'attach' && g.att) {
+      const E = g.att.ends[sp.id], C = attConnOf(st);
+      if (!SIDE(E.lvl)) limit(C.wll * C.n - E.kg, kg);
+      else {
+        const swH = Math.max(0.15, E.host.P.sw), lever = Math.max(0.05, E.host.P.w / 2 + 0.2 - swH / 2);
+        const share = E.lvl === 'side-pipe' ? Math.max(1, st.attPipeN || 2) : 2;
+        limit(E.Mcap - E.M, kg * lever);
+        limit(LA.clamp8.wll - E.perC, kg * (1 + lever / swH) / share);
+      }
+    }
+  }
+  return unknown ? NaN : f;
+}
 function addableAt(g, br, x) {
   if (!br.sol) return NaN;
-  const s1 = solveBeam(br.bm.L, br.bm.sups, [{ x, kg: 100 }], [], br.bm.P.EI);
-  if (!s1) return NaN;
-  let a = Infinity;
-  for (let j = 0; j <= br.sol.n; j++) {
-    const c = capAt(g, br.bm, br.sol.xs[j]);
-    const m0 = br.sol.M[j], m1 = s1.M[j], v0 = br.sol.V[j], v1 = s1.V[j];
-    if (m1 > 1e-9) a = Math.min(a, (c.Mpos - m0) / m1); else if (m1 < -1e-9) a = Math.min(a, (c.Mneg + m0) / -m1);
-    if (v1 > 1e-9) a = Math.min(a, (c.V - v0) / v1); else if (v1 < -1e-9) a = Math.min(a, (c.V + v0) / -v1);
+  let f = headroom(g, [{ bi: br.bi, x, kg: 100 }]);
+  if (g.att) { // thanh bắt cùm: tải thêm còn đi xuống khung chủ qua 2 đầu, khung chủ cũng phải chịu được
+    const s1 = solveBeam(br.bm.L, br.bm.sups, [{ x, kg: 100 }], [], br.bm.P.EI), hosts = new Map();
+    if (!s1) return NaN;
+    s1.R.forEach(r => {
+      if (r.kg <= 1e-9) return;
+      const sp = br.bm.sups.find(s => Math.abs(s.x - r.x) < br.sol.h * 0.6), E = sp && g.att.ends[sp.id]; if (!E) return;
+      if (!hosts.has(E.sid)) hosts.set(E.sid, []);
+      hosts.get(E.sid).push({ bi: E.bi, x: E.x, kg: r.kg });
+    });
+    for (const [sid, loads] of hosts) { const gh = RES.find(r => r.st.id === sid); f = Math.min(f, gh ? headroom(gh, loads) : NaN); }
   }
-  s1.R.forEach(r => {
-    if (r.kg <= 1e-9) return;
-    const sp = br.bm.sups.find(s => Math.abs(s.x - r.x) < br.sol.h * 0.6); if (!sp) return;
-    if (sp.kind === 'hoist') { const h = g.hoists.find(h => h.i === sp.id); if (h) a = Math.min(a, (g.wll - h.kg) / r.kg); }
-    else { const t = g.towerRes[sp.id]; if (t) a = Math.min(a, (t.cap - t.kg) / r.kg); if (sleeveOn(g.st)) { const h = g.hoists.find(h => h.i === sp.id); if (h) a = Math.min(a, (g.wll - h.kg) / r.kg); } }
-  });
-  return Math.max(0, a) * 100 / (state.venue.df || 1);
+  return Math.max(0, f) * 100 / (state.venue.df || 1);
 }
 
 /* ---------- Danh sách item vật lý (dùng chung cho 3D, bung item, bóc item, SketchUp) ---------- */
@@ -1636,7 +1947,7 @@ function buildBOM() {
   const G3 = '3. Phụ kiện nối', G4 = '4. Treo, nâng & an toàn', G5 = '5. Kẹp thiết bị', G6 = '6. Thiết bị trên khung';
   for (const g of RES) {
     const st = g.st;
-    buildParts(g).forEach(p => add(GR[p.cat], itemName(p.key), p.cat === 'truss' ? (p.tower ? 'đứng (tháp)' : p.riser ? 'gối ngang' : 'ngang') : p.cat === 'clamp' ? (p.att ? 'nối thanh bắt cùm' : 'kẹp truss lên gối') : p.cat === 'shackle' || p.cat === 'pipe' ? 'nối thanh bắt cùm' : p.cat === 'truss' && p.att ? 'gối nối ngang' : p.cat === 'arm' ? `treo đèn ray trên · ≤ ${fmt((LIB().arm || DEF_LIB.arm).wll)} kg` : '', 1, itemKg(p.key), p.key));
+    buildParts(g).forEach(p => add(GR[p.cat], itemName(p.key), p.cat === 'truss' ? (p.tower ? 'đứng (tháp)' : p.riser ? 'gối ngang' : 'ngang') : p.cat === 'clamp' ? (p.att ? 'nối thanh bắt cùm' : 'kẹp truss lên gối') : p.cat === 'shackle' || p.cat === 'pipe' ? 'nối thanh bắt cùm' : p.cat === 'truss' && p.att ? 'gối nối ngang' : p.cat === 'arm' ? `treo đèn ray trên · ≤ ${fmt((LIB().arm || DEF_LIB.arm).wll)} kg` : '', p.cat === 'ledcab' ? Math.max(0, st.eq[p.ei]?.qty || 1) : 1, itemKg(p.key), p.key));
     const J = {}, addJ = (k, n) => { J[k] = (J[k] || 0) + n; };
     g.beams.forEach(bm => addJ(bm.skey, bm.joints.length));
     g.towers.forEach(t => addJ(g.fk, t.pieces.length + 1));
@@ -1654,12 +1965,13 @@ function buildBOM() {
       add(G4, 'Ma ní (shackle)', 'cùng cấp WLL', (duckOn(st) ? 2 : 3) * nh);
     }
     if (nh) add(G4, 'Kênh điều khiển motor', 'tủ điều khiển', nh);
+    if (g.bad && g.towerRes.length) add(G4, 'Ballast / dây chằng', 'CHƯA TÍNH ĐƯỢC — xem Checks', 1);
     g.towerRes.forEach(t => { if (t.ballast > 0) add(G4, 'Ballast / dây chằng', `≈ ${fmt(Math.ceil(t.ballast / 10) * 10)} kg mỗi tháp`, 1); });
     for (const e of st.eq) {
       const it = lib.equip[e.lib]; if (!it) continue; const q = Math.max(0, e.qty || 1);
       if (it.kind === 'area') { const bars = Math.ceil((e.w || 1) / 0.5) * q; add(G5, 'Thanh treo LED 0.5 m (hanging bar)', '', bars); add(G5, 'Kẹp truss Ø48–51 (clamp)', 'tải ≥ 500 kg', bars); }
       else if (it.kind === 'line') { add(G6, it.name, 'mét', (e.len || 0) * q, it.kg); add(G5, 'Dây rút / kẹp cáp', 'mỗi 0,5 m', Math.ceil((e.len || 0) / 0.5) * q); }
-      else if (it.clamps) { add(G5, 'Kẹp truss Ø48–51 (clamp)', 'tải ≥ 500 kg', it.clamps * q); add(G5, 'Cáp an toàn thiết bị', '', q); }
+      else { add(G5, 'Kẹp truss Ø48–51 (clamp)', 'tải ≥ 500 kg', (it.clamps || 0) * q); add(G5, 'Cáp an toàn thiết bị', '', q); }
     }
   }
   const order = k => { const c = k.split('|'); return [CAT_ORDER.indexOf(c[0]), c[1] || '', -(+c[2] || 0)]; };
@@ -1671,12 +1983,30 @@ function buildBOM() {
 }
 
 /* ---------- Cảnh báo ---------- */
+function assumedSystems(g) {
+  const keys = new Set([g.fk, ...g.beams.map(b => b.skey)]);
+  if (g.risers.length) keys.add(g.sk);
+  if (g.att?.ends.some(E => /^side-stub/.test(E.lvl))) keys.add(attStubKey(g.st));
+  return [...keys].filter(k => sysAssumed(sysOf(k))).map(k => sysOf(k).short);
+}
 function warnings() {
   const out = [], V = state.venue;
+  for (const st of state.structs) {
+    const miss = Object.create(null);
+    st.eq.forEach(e => { if (!LIB().equip[e.lib]) miss[e.lib] = (miss[e.lib] || 0) + 1; });
+    Object.entries(miss).forEach(([k, n]) => out.push({ lv: 'crit', t: `${st.name}: "${k}" (${n} dòng) — thiết bị không có trong thư viện — chưa tính tải` }));
+  }
+  for (const st of state.structs) if (!RES.some(g => g.st.id === st.id)) out.push({ lv: 'crit', t: `${st.name}: khung không được phân tích (thanh bắt cùm thiếu khung chủ hoặc điểm bắt không hợp lệ) — tải và thiết bị của nó KHÔNG có trong kết quả.` });
+  for (const g of RES) if (g.bad) out.push({ lv: 'crit', t: `${g.st.name}: KHÔNG tính được tải (${g.bad.join('; ')}). Không treo thêm cho tới khi sửa.` });
+  for (const g of RES) {
+    const list = assumedSystems(g);
+    if (list.length) out.push({ lv: 'warn', t: `${g.st.name}: hệ truss ${list.join(', ')} dùng số liệu giả định / chưa xác minh (hoặc kg/m ước tính). Đo hàng thật rồi sửa ở Library.` });
+  }
   for (const g of RES) {
     const st = g.st, nm = st.name;
-    attachWarn(g, out);
+    if (!g.bad) attachWarn(g, out);
     g.br.forEach(br => {
+      if (g.bad) { if (br.bm.rest > 0.01) out.push({ lv: 'crit', t: `${nm} · ${br.bm.label}: hở ${fmt(br.bm.rest * 100)} cm, các đoạn trong kho không lấp kín.` }); return; }
       const lb = `${nm} · ${br.bm.label}`;
       if (!br.sol) { out.push({ lv: 'crit', t: `${lb}: cần ít nhất 2 điểm đỡ để khung đứng được.` }); return; }
       if (br.maxU > 1) out.push({ lv: 'crit', t: `${lb}: quá tải ${fmt(br.maxU * 100)}% tại x = ${fmt(br.at, 2)} m. Đổi hệ truss lớn hơn, thêm điểm treo hoặc dời tải về gần gối.` });
@@ -2597,12 +2927,12 @@ function fitAll() {
 function openNavMenu(cx, cy) { openWheel(cx, cy); }
 function openNavList(cx, cy) {
   const mn = $('#navMenu');
-  mn.innerHTML = Object.entries(NAV_MODES).map(([k, [t, kb]]) => `<button role="menuitemradio" aria-checked="${navMode === k}" data-nav="${k}"><span>${navMode === k ? '● ' : ''}${t}</span><kbd>${keyLbl(k)}</kbd></button>`).join('')
-    + `<hr><button role="menuitem" data-nav="item"><span>Edit item…</span><kbd>${keyLbl('item')}</kbd></button>`
-    + `<button role="menuitem" data-nav="note"><span>Add note here</span><kbd>${keyLbl('note')}</kbd></button>`
-    + `<button role="menuitem" data-nav="center"><span>Set pivot here</span><kbd>${keyLbl('center')}</kbd></button>`
-    + `<button role="menuitem" data-nav="fit"><span>Fit all</span><kbd>${keyLbl('fit')}</kbd></button>`
-    + `<button role="menuitem" data-nav="reset"><span>Reset view</span><kbd>${keyLbl('reset')}</kbd></button>`;
+  mn.innerHTML = Object.entries(NAV_MODES).map(([k, [t, kb]]) => `<button role="menuitemradio" aria-checked="${navMode === k}" data-nav="${k}"><span>${navMode === k ? '● ' : ''}${t}</span><kbd>${esc(keyLbl(k))}</kbd></button>`).join('')
+    + `<hr><button role="menuitem" data-nav="item"><span>Edit item…</span><kbd>${esc(keyLbl('item'))}</kbd></button>`
+    + `<button role="menuitem" data-nav="note"><span>Add note here</span><kbd>${esc(keyLbl('note'))}</kbd></button>`
+    + `<button role="menuitem" data-nav="center"><span>Set pivot here</span><kbd>${esc(keyLbl('center'))}</kbd></button>`
+    + `<button role="menuitem" data-nav="fit"><span>Fit all</span><kbd>${esc(keyLbl('fit'))}</kbd></button>`
+    + `<button role="menuitem" data-nav="reset"><span>Reset view</span><kbd>${esc(keyLbl('reset'))}</kbd></button>`;
   mn.hidden = false;
   const w = mn.offsetWidth, h = mn.offsetHeight;
   mn.style.left = Math.min(cx, innerWidth - w - 8) + 'px'; mn.style.top = Math.min(cy, innerHeight - h - 8) + 'px';
@@ -2832,11 +3162,11 @@ function openItemMenu(cx, cy) {
     <div class="row"><label class="check"><input type="radio" name="imScope" value="item" checked> Item này</label><label class="check"><input type="radio" name="imScope" value="grp"> Cả khung</label></div>
     <div class="sw">${PAINT.map(c => `<button data-col="${c}" style="background:${c}" aria-label="Màu ${c}"></button>`).join('')}<input type="color" id="imCol" value="${cur}" aria-label="Màu tuỳ chọn"><button class="btn sm" data-im="reset">Reset</button></div>
     <span class="lbl">Move (m)${lk ? ' · 🔒' : ''}</span>
-    <div class="xy"><span>X</span><input type="number" step="0.1" id="imX" value="${+(+st.x).toFixed(2)}" ${dis}><span>Z</span><input type="number" step="0.1" id="imZ" value="${+(+st.z).toFixed(2)}" ${dis}></div>
+    <div class="xy"><span>X</span><input type="number" step="0.1" id="imX" value="${esc(+(+st.x).toFixed(2))}" ${dis}><span>Z</span><input type="number" step="0.1" id="imZ" value="${+(+st.z).toFixed(2)}" ${dis}></div>
     ${e ? `<div class="xy"><span>Trên thanh</span><input type="number" step="0.05" min="0" id="imEx" value="${+(+e.x).toFixed(2)}" style="grid-column:span 3" ${dis}></div>` : ''}
     <button class="btn sm" data-im="drag" ${dis}>Kéo khung trên sàn</button>
     <span class="lbl">Rotate</span>
-    <div class="row">${[-90, -15, 15, 90].map(d => `<button class="btn sm" data-rot="${d}" ${dis}>${d > 0 ? '+' : ''}${d}°</button>`).join('')}<input type="number" id="imR" step="5" value="${st.rot || 0}" aria-label="Góc xoay" style="width:58px" ${dis}></div>
+    <div class="row">${[-90, -15, 15, 90].map(d => `<button class="btn sm" data-rot="${d}" ${dis}>${d > 0 ? '+' : ''}${d}°</button>`).join('')}<input type="number" id="imR" step="5" value="${esc(st.rot || 0)}" aria-label="Góc xoay" style="width:58px" ${dis}></div>
     <span class="lbl">Frame</span>
     <div class="row"><button class="btn sm" data-im="lock">${lk ? '🔓 Unlock' : '🔒 Lock'}</button><button class="btn sm" data-im="dup">Duplicate</button><button class="btn sm" data-im="note">+ Note</button></div>`;
   mn.hidden = false;
@@ -2909,6 +3239,7 @@ function startMoveDrag(e) {
 }
 function dupStruct(id) {
   const o = state.structs.find(x => x.id === id); if (!o) return;
+  if (state.structs.length >= MAX_FRAMES || state.structs.reduce((a, s) => a + s.eq.length, 0) + o.eq.length > MAX_EQ_ROWS) { toast(`Tối đa ${MAX_FRAMES} khung và ${MAX_EQ_ROWS} dòng thiết bị.`); return; }
   const c = clone(o); c.id = uid(); c.name = o.name + ' (copy)'; c.locked = false; c.x = clamp(o.x + 2, 0, state.venue.W); c.eq.forEach(q => { q.id = uid(); });
   state.structs.push(c); state.sel = { sid: c.id, bi: 0, x: 1 }; schedule(true); toast(`Đã nhân bản ${o.name}`);
 }
@@ -2959,7 +3290,7 @@ function renderPops() {
   if (popOpen === 'views') pop.innerHTML = `<div class="li"><input id="vwName" placeholder="Tên góc nhìn" aria-label="Tên góc nhìn"><button class="btn sm" data-vw="add">+ Save</button></div>
     ${state.views.map((v, i) => `<div class="li"><button class="btn sm" data-vw="go" data-i="${i}" style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis">${esc(v.name)}</button><button class="btn sm ic" data-vw="upd" data-i="${i}" title="Cập nhật theo góc hiện tại" aria-label="Cập nhật">↻</button><button class="btn sm ic" data-vw="del" data-i="${i}" title="Xoá" aria-label="Xoá">✕</button></div>`).join('')}
     ${state.views.length ? '<div class="hint">PDF › Saved views: mỗi góc một trang.</div>' : ''}`;
-  else pop.innerHTML = state.notes.length ? state.notes.map((n, i) => `<div class="li"><span class="mono">${i + 1}</span><label class="nt"><input data-nt="${n.id}" value="${esc(n.text)}" placeholder="Ghi chú" aria-label="Ghi chú ${i + 1}"></label><button class="btn sm ic" data-ntgo="${n.id}" title="Xem" aria-label="Xem">◎</button><button class="btn sm ic" data-ntdel="${n.id}" title="Xoá" aria-label="Xoá">✕</button></div>`).join('')
+  else pop.innerHTML = state.notes.length ? state.notes.map((n, i) => `<div class="li"><span class="mono">${i + 1}</span><label class="nt"><input data-nt="${esc(n.id)}" value="${esc(n.text)}" placeholder="Ghi chú" aria-label="Ghi chú ${i + 1}"></label><button class="btn sm ic" data-ntgo="${esc(n.id)}" title="Xem" aria-label="Xem">◎</button><button class="btn sm ic" data-ntdel="${esc(n.id)}" title="Xoá" aria-label="Xoá">✕</button></div>`).join('')
     : '<div class="hint">Chuột phải vào item › + Note, hoặc phím N.</div>';
   placePop($(bs), pop);
   if (popFocus) { const el = pop.querySelector(`[data-nt="${popFocus}"]`); popFocus = null; if (el) el.focus(); }
@@ -3094,10 +3425,10 @@ $('#btnMeasure').addEventListener('click', () => {
 });
 function updateLiftUI() {}
 
-/* ---------- Show: mô phỏng đèn chạy hiệu ứng (chùm sáng trong khói), kịch bản cue mẫu hoặc AI soạn, xuất ảnh / clip ----------
+/* ---------- Show: mô phỏng đèn chạy hiệu ứng (chùm sáng trong khói), look tự chỉnh, xuất ảnh / clip ----------
    Mỗi cue: { name, dur (s), colors [hex], colorMode solid|alt|cycle|rainbow, move static|sweep|fan|circle|ballyhoo|wave|focus,
    dimmer on|pulse|chase|strobe|random, speed (chu kỳ/giây), beam (độ, chỉ moving head), blinder off|hit|strobe, groups [mh, par, bar, blinder] } */
-// Chưa có kịch bản AI thì đèn sáng tĩnh trắng để xem vị trí chùm sáng
+// Mặc định đèn sáng tĩnh trắng để xem vị trí chùm sáng
 const SHOW_BASE = { title: 'Sáng tĩnh', cues: [{ name: 'Sáng tĩnh', dur: 10, colors: ['#ffffff'], colorMode: 'solid', move: 'static', dimmer: 'on', speed: 0.2, groups: ['mh', 'par', 'bar'] }] };
 const SHOW = { on: false, playing: false, t: 0, last: 0, prog: SHOW_BASE, fx: [], grp: null, haze: 1, spots: true, rec: null };
 const showTotal = () => SHOW.prog.cues.reduce((a, c) => a + Math.max(0.5, +c.dur || 4), 0);
@@ -3327,8 +3658,16 @@ const fileBase = () => `${yymmdd()}_Truss_${ascii(state.name || 'DuAn').replace(
 let dlNS;
 async function downloadsNS() { if (dlNS !== undefined) return dlNS; try { dlNS = window.claude?.use ? await window.claude.use('downloads') : null; } catch (e) { dlNS = null; } return dlNS; }
 async function saveFile(filename, data) {
+  if (filename.length > 80) { const ext = (filename.match(/\.\w{1,8}$/) || [''])[0]; filename = filename.slice(0, 80 - ext.length) + ext; }
   const dl = await downloadsNS();
-  if (!dl) { toast('Trang đang mở ngoài claude.ai nên không tải file được. Mở link artifact trong claude.ai để tải.'); return false; }
+  if (!dl) {
+    try {
+      const blob = data instanceof Blob ? data : new Blob([data], { type: /\.csv$/i.test(filename) ? 'text/csv;charset=utf-8' : 'application/json' });
+      const url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000); toast(`Đã tải ${filename}`); return true;
+    } catch (e) { toast(`Không tải được: ${e?.message || 'lỗi'}`); return false; }
+  }
   try { await dl.save({ filename, data }); toast(`Đã tải ${filename}`); return true; }
   catch (e) { if (e?.code !== 'declined') toast(`Không tải được: ${e?.message || e?.code || 'lỗi'}`); return false; }
 }
@@ -3442,7 +3781,7 @@ $('#btnSkp').addEventListener('click', async () => {
   const zip = new window.JSZip();
   zip.file(`${fileBase()}.dae`, buildDAE());
   zip.file(`${fileBase()}_BocItem.csv`, '﻿' + bomCSV(buildBOM(), ','));
-  zip.file('HUONG_DAN.txt', 'Mo SketchUp > File > Import... > chon loai file COLLADA (*.dae) > chon file .dae trong thu muc nay.\r\nTrong Options de don vi Meters, bo chon "Merge coplanar faces".\r\nMoi item (truss tung chieu dai, cube, long, de, chan choai, pa lang, den, LED cabinet) la mot Component rieng.\r\nWindow > Default Tray > Components > In Model: xem tung loai; Entity Info hien so luong instance.\r\nMoi khung la mot Group dat dung vi tri trong venue. Mat san va san khau di kem.\r\n');
+  zip.file('HUONG_DAN.txt', '\ufeff' + ESTIMATE_NOTE + '\r\n\r\nMo SketchUp > File > Import... > chon loai file COLLADA (*.dae) > chon file .dae trong thu muc nay.\r\nTrong Options de don vi Meters, bo chon "Merge coplanar faces".\r\nMoi item (truss tung chieu dai, cube, long, de, chan choai, pa lang, den, LED cabinet) la mot Component rieng.\r\nWindow > Default Tray > Components > In Model: xem tung loai; Entity Info hien so luong instance.\r\nMoi khung la mot Group dat dung vi tri trong venue. Mat san va san khau di kem.\r\n');
   const blob = await zip.generateAsync({ type: 'blob' });
   saveFile(`${fileBase()}_SketchUp.zip`, blob);
 });
@@ -3526,7 +3865,7 @@ function importCatalog(text) {
     const old = lib.equip[key], e = old || {};
     Object.assign(e, { grp: `${grpRaw}${r[C.brand] ? ' · ' + r[C.brand] : ''}`, name, kg, kind: 'point', clamps, hang: hang || (cat === 'audio' ? 'Bumper + ma ní' : 'Cùm'), cat, shape, code,
       watt: num(r[C.watt]), src: [r[C.src], r[C.stat], r[C.prod]].filter(Boolean).join(' · ') || 'Danh mục thiết bị' });
-    if (W && Hh && D) Object.assign(e, { dim: [W / 1000, D / 1000, Hh / 1000], dimSrc: 'Danh mục thiết bị (sheet)' }, W >= 2.5 * Math.max(D, Hh) && cat === 'light' ? { shape: 'bar' } : {});
+    if (W && Hh && D) Object.assign(e, { dim: [W, D, Hh].map(v => clamp(v / 1000, 0, 20)), dimSrc: 'Danh mục thiết bị (sheet)' }, W >= 2.5 * Math.max(D, Hh) && cat === 'light' ? { shape: 'bar' } : {});
     else if (!old) Object.assign(e, eqDimDef(key, e), { shape, dimSrc: 'ước lượng (sheet chưa có kích thước)' });
     if (e.beamDeg === undefined && cat === 'light') e.beamDeg = DEF_LIB.equip[presetKey(key, { ...e, name: `${name} ${grpRaw}` })]?.beamDeg;
     if (!old) { lib.equip[key] = e; add++; } else upd++;
@@ -3563,10 +3902,10 @@ function showImportResults(res) {
 const left = $('#leftBody');
 function sysOpts(sel, keep) {
   const by = {}; Object.entries(LIB().systems).filter(([k]) => !keep || keep(k)).forEach(([k, v]) => (by[v.brand || 'Khác'] ||= []).push([k, v]));
-  return Object.entries(by).map(([b, list]) => `<optgroup label="${esc(b)}">${list.map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(v.model || v.name)} · ${v.shape === 'tri' ? 'tam giác ' + v.depth : v.shape === 'lad' ? 'thang ' + v.depth : v.shape === 'rect' ? `chữ nhật ${v.width}×${v.depth}` : 'vuông ' + v.depth}</option>`).join('')}</optgroup>`).join('');
+  return Object.entries(by).map(([b, list]) => `<optgroup label="${esc(b)}">${list.map(([k, v]) => `<option value="${esc(k)}" ${k === sel ? 'selected' : ''}>${esc(v.model || v.name)} · ${esc(v.shape === 'tri' ? 'tam giác ' + v.depth : v.shape === 'lad' ? 'thang ' + v.depth : v.shape === 'rect' ? `chữ nhật ${v.width}×${v.depth}` : 'vuông ' + v.depth)}</option>`).join('')}</optgroup>`).join('');
 }
-function opt(map, sel) { return Object.entries(map).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(v.name || v)}</option>`).join(''); }
-function num(k, val, lab, unit = '', step = 0.1, extra = '') { return `<div class="f ${extra}"><label for="i_${k}">${lab}${unit ? ` <span class="unit">(${unit})</span>` : ''}</label><input id="i_${k}" type="number" step="${step}" value="${val}" data-k="${k}"></div>`; }
+function opt(map, sel) { return Object.entries(map).map(([k, v]) => `<option value="${esc(k)}" ${k === sel ? 'selected' : ''}>${esc(v.name || v)}</option>`).join(''); }
+function num(k, val, lab, unit = '', step = 0.1, extra = '') { return `<div class="f ${extra}"><label for="i_${k}">${lab}${unit ? ` <span class="unit">(${unit})</span>` : ''}</label><input id="i_${k}" type="number" step="${step}" value="${esc(val ?? '')}" data-k="${k}"></div>`; }
 function pillFor(u) { if (!Number.isFinite(u)) return '<span class="pill na">—</span>'; const c = u > 1 ? 'crit' : u > 0.75 ? 'warn' : 'ok'; return `<span class="pill ${c}">${fmt(u * 100)}%</span>`; }
 function tons(w) { return `${fmt(w / 1000, 2).replace(/,00$/, '').replace(/(,\d)0$/, '$1')} tấn`; }
 const LT = { khung: 'Frames', tb: 'Equipment', venue: 'Venue', lib: 'Library' }, RT = { tai: 'Loads', bom: 'BOM', dim: 'Dimensions', chk: 'Checks' };
@@ -3617,8 +3956,8 @@ function khungHTML() {
   ${state.structs.map((st, i) => {
     const g = RES.find(r => r.st.id === st.id); const sel = st.id === state.sel.sid;
     const lbL = st.kind === 'flown' ? 'Dài thanh' : 'Dài thanh ngang', lbW = 'Rộng thanh ngang', tw = ['grid', 'goal'].includes(st.kind), slv = sleeveOn(st);
-    return `<div class="card ${sel ? 'sel' : ''}" data-card="${st.id}">
-      <div class="card-h" data-act="sel" data-sid="${st.id}" tabindex="0"><span class="name">${st.locked ? '🔒 ' : ''}${esc(st.name)}</span><span class="kind">${KINDS[st.kind]}</span><span data-pill="${st.id}">${pillFor(g?.maxU)}</span></div>
+    return `<div class="card ${sel ? 'sel' : ''}" data-card="${esc(st.id)}">
+      <div class="card-h" data-act="sel" data-sid="${esc(st.id)}" tabindex="0"><span class="name">${st.locked ? '🔒 ' : ''}${esc(st.name)}</span><span class="kind">${esc(KINDS[st.kind] || st.kind)}</span><span data-pill="${esc(st.id)}">${pillFor(g?.maxU)}</span></div>
       ${sel && st.kind === 'attach' ? attCardHTML(st, i, g) : sel ? `<div class="card-b">
         <div class="fields">
           <div class="f wide"><label for="i_nm${i}">Tên khung</label><input id="i_nm${i}" value="${esc(st.name)}" data-k="structs.${i}.name" data-text="1"></div>
@@ -3628,23 +3967,23 @@ function khungHTML() {
           <div class="f wide"><label for="i_c${i}">Cách nối</label><select id="i_c${i}" data-k="structs.${i}.conn" data-rr="1">${opt(lib.conns, st.conn)}</select></div>
           ${num(`structs.${i}.L`, st.L, lbL, 'm', 0.5)}
           ${st.kind === 'grid' || st.kind === 'box' ? num(`structs.${i}.W`, st.W, lbW, 'm', 0.5) : ''}
-          ${tw ? `<div class="f"><label for="i_th${i}">Cao tháp · truss đứng <span class="unit">(m · 0 = tự tính)</span></label><input id="i_th${i}" type="number" step="0.5" min="0" value="${st.towerH || 0}" data-k="structs.${i}.towerH"></div>` : ''}
+          ${tw ? `<div class="f"><label for="i_th${i}">Cao tháp · truss đứng <span class="unit">(m · 0 = tự tính)</span></label><input id="i_th${i}" type="number" step="0.5" min="0" value="${esc(st.towerH || 0)}" data-k="structs.${i}.towerH"></div>` : ''}
           ${tw && !slv && st.towerH > 0 ? `<div class="f"><label>Cao đỉnh khung (theo tháp)</label><input value="${fmt(g?.Htop, 2)} m" disabled></div>` : num(`structs.${i}.H`, st.H, st.kind === 'flown' || st.kind === 'box' ? 'Cao trim (đáy truss)' : 'Cao đỉnh khung', 'm', 0.1)}
           ${tw && g ? `<div class="f wide hint">Thanh ngang ${U(st.L)}${st.kind === 'grid' ? ` × ${U(st.W)}` : ''} · tâm tháp ↔ tâm tháp ${U(st.L + (slv ? g.jw : g.P.d))}${st.kind === 'grid' ? ` × ${U(st.W + (slv ? g.jw : g.P.d))}` : ''} · tháp: ${st.base !== false ? 'đế + ' : ''}truss ${fmtL(g.towers[0].sec)} m${slv && duckOn(st) ? ' + mỏ vịt' : !slv ? ' + cube' : ''} = đỉnh ${U(g.towers[0].top)}</div>` : ''}
-          ${slv ? `<div class="f wide"><label for="lf${i}">Lift (nâng / hạ để xem lắp) <span class="mono" id="lfv${i}">${fmt((st.lift ?? 1) * 100)}%</span></label><input type="range" id="lf${i}" data-lift="${i}" min="0" max="1" step="0.01" value="${st.lift ?? 1}" style="accent-color:var(--accent)"></div>` : ''}
+          ${slv ? `<div class="f wide"><label for="lf${i}">Lift (nâng / hạ để xem lắp) <span class="mono" id="lfv${i}">${fmt((st.lift ?? 1) * 100)}%</span></label><input type="range" id="lf${i}" data-lift="${i}" min="0" max="1" step="0.01" value="${esc(+(st.lift ?? 1))}" style="accent-color:var(--accent)"></div>` : ''}
           ${['grid', 'goal'].includes(st.kind) ? `<div class="f wide"><div class="row"><label class="check"><input type="checkbox" data-k="structs.${i}.base" data-rr="1" ${st.base !== false ? 'checked' : ''}> Đế</label>${slv ? `<label class="check"><input type="checkbox" data-k="structs.${i}.duck" data-rr="1" ${st.duck !== false ? 'checked' : ''}> Mỏ vịt</label>` : ''}</div></div>` : ''}
           ${slv && g ? `<div class="f wide hint">Đỉnh tháp ${fmt(g.towers[0].top, 2)} m · lồng max ${fmt(g.towers[0].sleeveMax, 2)} m, đang ${fmt(g.sleeveY, 2)} m</div>` : ''}
           ${num(`structs.${i}.x`, st.x, 'Tâm x', 'm', 0.5)}${num(`structs.${i}.z`, st.z, 'Tâm z', 'm', 0.5)}
           ${num(`structs.${i}.rot`, st.rot, 'Xoay', '°', 15)}
           ${st.kind === 'flown' ? `${num(`structs.${i}.hoists`, st.hoists, 'Số pa lăng', '', 1)}${num(`structs.${i}.inset`, st.inset, 'Cách đầu thanh', 'm', 0.1)}` : ''}
           ${['grid', 'goal'].includes(st.kind) ? `<div class="f"><label for="i_r${i}">Chiều dài gối</label><select id="i_r${i}" data-k="structs.${i}.riser" data-num="1" data-rr="1">${[0, 0.5, 1, 1.5, 2].map(v => `<option value="${v}" ${v == (st.riser || 0) ? 'selected' : ''}>${v ? fmtL(v) + ' m' : 'Không dùng gối'}</option>`).join('')}</select></div>` : ''}
-          ${['grid', 'goal'].includes(st.kind) && st.riser > 0 ? `<div class="f"><label for="i_rs${i}">Hệ gối (cùng cỡ ${slv ? 'lồng' : 'cube'})</label><select id="i_rs${i}" data-k="structs.${i}.stubSys" data-rr="1">${Object.entries(lib.systems).filter(([k]) => sameSize(k, sysKey(st.sys))).map(([k, v]) => `<option value="${k}" ${k === (g?.sk || st.sys) ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
+          ${['grid', 'goal'].includes(st.kind) && st.riser > 0 ? `<div class="f"><label for="i_rs${i}">Hệ gối (cùng cỡ ${slv ? 'lồng' : 'cube'})</label><select id="i_rs${i}" data-k="structs.${i}.stubSys" data-rr="1">${Object.entries(lib.systems).filter(([k]) => sameSize(k, sysKey(st.sys))).map(([k, v]) => `<option value="${esc(k)}" ${k === (g?.sk || st.sys) ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
           <div class="f"><label for="i_rc${i}">Kẹp truss lên gối</label><select id="i_rc${i}" data-k="structs.${i}.riserConn" data-rr="1">${Object.entries(RISER_CONN).map(([k, v]) => `<option value="${k}" ${k === st.riserConn ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>${num(`structs.${i}.riserClamps`, st.riserClamps || 4, 'Số cùm mỗi đầu gối', '', 1)}` : ''}
           ${st.kind !== 'flown' && g ? `<div class="f wide"><label>Từng mặt</label><div class="tblwrap"><table class="lib"><tbody>${g.beams.map((b, bi) => `<tr><td>${b.label}</td><td><select data-sidesys="${bi}" data-si="${i}" aria-label="hệ truss mặt ${b.label}">${sysOpts(b.skey)}</select></td>${['grid', 'goal'].includes(st.kind) ? `<td><label class="check"><input type="checkbox" data-sidestub="${bi}" data-si="${i}" ${b.stub ? 'checked' : ''} ${st.riser > 0 ? '' : 'disabled'}> Gối</label></td>` : ''}</tr>`).join('')}</tbody></table></div>${['grid', 'goal'].includes(st.kind) && !(st.riser > 0) ? '<span class="hint">Chọn chiều dài gối để bật gối cho từng mặt.</span>' : ''}</div>` : ''}
-          ${!tw || slv ? `<div class="f"><label for="i_w${i}">Pa lăng</label><select id="i_w${i}" data-k="structs.${i}.wll" data-num="1" data-rr="1"><option value="0" ${!(st.wll > 0) ? 'selected' : ''}>Tự đề xuất${g ? ` (${tons(g.wll)})` : ''}</option>${lib.hoists.map(h => `<option value="${h.wll}" ${h.wll == st.wll ? 'selected' : ''}>${tons(h.wll)}</option>`).join('')}</select></div>` : ''}
+          ${!tw || slv ? `<div class="f"><label for="i_w${i}">Pa lăng</label><select id="i_w${i}" data-k="structs.${i}.wll" data-num="1" data-rr="1"><option value="0" ${!(st.wll > 0) ? 'selected' : ''}>Tự đề xuất${g ? ` (${tons(g.wll)})` : ''}</option>${lib.hoists.map(h => `<option value="${esc(+h.wll)}" ${h.wll == st.wll ? 'selected' : ''}>${tons(h.wll)}</option>`).join('')}</select></div>` : ''}
         </div>
         <div class="hint">${connHint(st.conn)}${['grid', 'goal', 'box'].includes(st.kind) ? ` Mặt không gối phải cùng cỡ ${slv ? 'lồng' : 'cube'} mới bắt thẳng được. Mặt có gối: gối ${fmtL(st.riser || 0)} m nằm ngang gắn vào ${slv ? 'mặt lồng' : 'mặt cube'}, truss của mặt đó gác lên trên và kẹp bằng cùm, nên dùng được cỡ khác và cao hơn một chiều cao truss.` : ''}</div>
-        <div class="row"><button class="btn sm" data-act="tb">Thiết bị (${st.eq.length})</button><button class="btn sm" data-act="snap" data-sid="${st.id}">Làm tròn theo kho</button><button class="btn sm" data-act="dup" data-sid="${st.id}">Duplicate</button><button class="btn sm" data-act="lock" data-sid="${st.id}" aria-pressed="${!!st.locked}">${st.locked ? '🔒 Locked' : 'Lock'}</button><button class="btn sm danger" data-act="del" data-sid="${st.id}">Xoá</button></div>
+        <div class="row"><button class="btn sm" data-act="tb">Thiết bị (${st.eq.length})</button><button class="btn sm" data-act="snap" data-sid="${esc(st.id)}">Làm tròn theo kho</button><button class="btn sm" data-act="dup" data-sid="${esc(st.id)}">Duplicate</button><button class="btn sm" data-act="lock" data-sid="${esc(st.id)}" aria-pressed="${!!st.locked}">${st.locked ? '🔒 Locked' : 'Lock'}</button><button class="btn sm danger" data-act="del" data-sid="${esc(st.id)}">Xoá</button></div>
       </div>` : ''}
     </div>`;
   }).join('')}`;
@@ -3657,16 +3996,16 @@ function attCardHTML(st, i, g) {
     const ticks = bm ? Array.from({ length: Math.floor(bm.c1 - bm.c0 + 1e-6) + 1 }, (_, n) => bm.c0 + n) : [];
     const E = g?.att?.ends[k === 'a' ? 0 : 1];
     return `<div class="f wide"><span class="lbl">${lbl}${E ? ` · ${fmt(E.kg)} kg · ${pillFor(E.util)}` : ''}</span>${E && SIDE(E.lvl) ? `<div class="hint">${esc(E.how)} · mô men ${fmt(E.M, 1)} / ${fmt(E.Mcap, 1)} kg·m · cùm trong bị nhổ ${fmt(E.up)} kg</div>` : ''}<div class="row">
-      <select data-att="${i}" data-e="${k}" data-f="sid" aria-label="Khung">${hosts.map(r => `<option value="${r.st.id}" ${r.st.id === e.sid ? 'selected' : ''}>${esc(r.st.name)}</option>`).join('')}</select>
+      <select data-att="${i}" data-e="${k}" data-f="sid" aria-label="Khung">${hosts.map(r => `<option value="${esc(r.st.id)}" ${r.st.id === e.sid ? 'selected' : ''}>${esc(r.st.name)}</option>`).join('')}</select>
       <select data-att="${i}" data-e="${k}" data-f="bi" aria-label="Cạnh">${(gh?.beams || []).map((b, bi) => `<option value="${bi}" ${bi == e.bi ? 'selected' : ''}>${b.label}</option>`).join('')}</select>
       <select data-att="${i}" data-e="${k}" data-f="x" aria-label="Điểm bắt">${ticks.map((x, n) => `<option value="${x}" ${Math.abs(x - e.x) < 0.01 ? 'selected' : ''}>${n} m</option>`).join('')}</select>
       <select data-att="${i}" data-e="${k}" data-f="lvl" aria-label="Kiểu nối">${Object.entries(ATT_LVL).map(([v, t]) => `<option value="${v}" ${(e.lvl || 'under') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
-      <button class="btn sm" data-act="att-pick" data-sid="${st.id}" data-e="${k}" aria-pressed="${ATT_PICK?.sid === st.id && ATT_PICK?.e === k}" title="Bấm rồi click lên thanh truss trên 3D, tự bắt điểm chia 1 m gần nhất">Chọn trên 3D</button></div></div>`;
+      <button class="btn sm" data-act="att-pick" data-sid="${esc(st.id)}" data-e="${k}" aria-pressed="${ATT_PICK?.sid === st.id && ATT_PICK?.e === k}" title="Bấm rồi click lên thanh truss trên 3D, tự bắt điểm chia 1 m gần nhất">Chọn trên 3D</button></div></div>`;
   };
   return `<div class="card-b"><div class="fields">
     <div class="f wide"><label for="i_nm${i}">Tên</label><input id="i_nm${i}" value="${esc(st.name)}" data-k="structs.${i}.name" data-text="1"></div>
     ${endF('a', 'Đầu A')}${endF('b', 'Đầu B')}
-    <div class="f"><label for="i_p${i}">Hệ truss</label><select id="i_p${i}" data-k="structs.${i}.sys" data-rr="1">${Object.entries(lib.systems).map(([k, v]) => `<option value="${k}" ${k === st.sys ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
+    <div class="f"><label for="i_p${i}">Hệ truss</label><select id="i_p${i}" data-k="structs.${i}.sys" data-rr="1">${Object.entries(lib.systems).map(([k, v]) => `<option value="${esc(k)}" ${k === st.sys ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
     <div class="f"><label for="i_c${i}">Cách nối truss</label><select id="i_c${i}" data-k="structs.${i}.conn" data-rr="1">${opt(lib.conns, st.conn)}</select></div>
     <div class="f"><label for="i_ac${i}">Bắt vào thanh có sẵn</label><select id="i_ac${i}" data-k="structs.${i}.attConn" data-rr="1"><option value="clamp8" ${st.attConn !== 'shackle' ? 'selected' : ''}>Cùm số 8</option><option value="shackle" ${st.attConn === 'shackle' ? 'selected' : ''}>Ma ní + spanset</option></select></div>
     ${num(`structs.${i}.attN`, C.n, st.attConn === 'shackle' ? 'Số bộ mỗi đầu (bắt chéo)' : 'Số cùm mỗi đầu (bắt chéo)', '', 1)}
@@ -3675,7 +4014,7 @@ function attCardHTML(st, i, g) {
     ${g?.att ? `<div class="f wide hint">Khoảng cách 2 điểm bắt ${fmt(g.att.L, 2)} m · truss ${g.beams[0].pieces.map(fmtL).join(' + ')} = ${fmt(g.att.Lb, 2)} m (chìa mỗi đầu ${fmt((g.att.Lb - g.att.L) / 2 * 100)} cm) · mỗi ${st.attConn === 'shackle' ? 'bộ' : 'cùm'} chịu ${fmt(C.wll)} kg</div>` : '<div class="f wide hint" style="color:var(--crit)">Chưa bắt được: 2 đầu phải ở 2 điểm khác nhau, cách nhau ≥ 0,5 m.</div>'}
   </div>
   <div class="hint">Nối ngoài thiết kế hãng: tải 2 đầu đặt thành tải điểm lên thanh có sẵn; tải cho phép lấy theo cùm / ma ní tham khảo trong Library.</div>
-  <div class="row"><button class="btn sm" data-act="tb">Thiết bị (${st.eq.length})</button><button class="btn sm" data-act="dup" data-sid="${st.id}">Duplicate</button><button class="btn sm danger" data-act="del" data-sid="${st.id}">Xoá</button></div></div>`;
+  <div class="row"><button class="btn sm" data-act="tb">Thiết bị (${st.eq.length})</button><button class="btn sm" data-act="dup" data-sid="${esc(st.id)}">Duplicate</button><button class="btn sm danger" data-act="del" data-sid="${esc(st.id)}">Xoá</button></div></div>`;
 }
 const geomCache = st => RES.find(r => r.st.id === st.id) || geom(st);
 function connHint(c) {
@@ -3694,7 +4033,7 @@ function autoHTML(g) {
   return `<details class="more" open><summary>Auto layout ${nCl ? `<span class="pill crit">${nCl} vị trí đè</span>` : st.eq.length ? '<span class="pill ok">không đè</span>' : ''}</summary><div class="card" style="margin-top:8px"><div class="card-b" style="padding-top:10px">
     <div class="fields">
       <div class="f"><label for="alBeam">Cạnh</label><select id="alBeam"><option value="all">Tất cả cạnh</option>${g.beams.map((b, bi) => `<option value="${bi}">${b.label}</option>`).join('')}</select></div>
-      <div class="f"><label for="alLib">Thiết bị</label><select id="alLib"><option value="*">Tất cả</option>${libs.map(k => `<option value="${k}">${esc(L.equip[k].name)}</option>`).join('')}</select></div>
+      <div class="f"><label for="alLib">Thiết bị</label><select id="alLib"><option value="*">Tất cả</option>${libs.map(k => `<option value="${esc(k)}">${esc(L.equip[k].name)}</option>`).join('')}</select></div>
       <div class="f"><label for="alOrder">Thứ tự</label><select id="alOrder"><option value="keep">Giữ như hiện tại</option><option value="alt">Xen kẽ các loại</option></select></div>
       <div class="f"><label for="alPitch">Bước Pack <span class="unit">(m, 0 = sát nhau)</span></label><input id="alPitch" type="number" step="0.05" min="0" value="0"></div>
       <div class="f"><label for="alGap">Khe hở tối thiểu <span class="unit">(cm)</span></label><input id="alGap" type="number" step="1" min="0" value="${fmtNG(gap * 100, 0)}"></div>
@@ -3716,9 +4055,11 @@ function tbHTML() {
     <div class="row"><button class="btn sm" data-act="imp-text">Thêm danh sách đã dán</button></div>
   </div></div>`;
   if (!st) return imp + '<div class="hint">Chọn một khung ở tab Khung để gắn thiết bị.</div>';
-  const g = RES.find(r => r.st.id === st.id), i = state.structs.indexOf(st), bmSel = g.beams[state.sel.bi] || g.beams[0];
+  const g = RES.find(r => r.st.id === st.id), i = state.structs.indexOf(st);
+  if (!g) return imp + '<div class="hint" style="color:var(--crit)">Khung này chưa phân tích được (xem Checks).</div>';
+  const bmSel = g.beams[state.sel.bi] || g.beams[0];
   const beamOpt = sel => g.beams.map((b, bi) => `<option value="${bi}" ${bi == sel ? 'selected' : ''}>${b.label} (${fmt(b.L, 1)} m)</option>`).join('');
-  const eqOpts = eqGroups(lib).map(([gn, rows]) => `<optgroup label="${esc(gn)}">${rows.map(([k, v]) => `<option value="${k}">${esc(v.name)} · ${fmt(v.kg, 1)} ${v.kind === 'area' ? 'kg/m²' : v.kind === 'line' ? 'kg/m' : 'kg'}</option>`).join('')}</optgroup>`).join('');
+  const eqOpts = eqGroups(lib).map(([gn, rows]) => `<optgroup label="${esc(gn)}">${rows.map(([k, v]) => `<option value="${esc(k)}">${esc(v.name)} · ${fmt(v.kg, 1)} ${v.kind === 'area' ? 'kg/m²' : v.kind === 'line' ? 'kg/m' : 'kg'}</option>`).join('')}</optgroup>`).join('');
   // Danh sách đang treo + tổng theo loại (để tính cùm)
   const unit = it => it.kind === 'area' ? 'kg/m²' : it.kind === 'line' ? 'kg/m' : 'kg';
   const qtyOf = (e, it) => it.kind === 'area' ? Math.round((e.w || 1) * (e.h || 1) / 0.25) * (e.qty || 1) : it.kind === 'line' ? (e.len || 0) : Math.max(0, e.qty || 1);
@@ -3727,16 +4068,16 @@ function tbHTML() {
   const sum = {}; let tKg = 0, tCl = 0, tQ = 0;
   st.eq.forEach(e => { const it = lib.equip[e.lib]; if (!it) return; const o = sum[e.lib] ||= { q: 0, kg: 0, cl: 0 }; o.q += qtyOf(e, it); o.kg += kgOf(e, it); o.cl += clOf(e, it); tKg += kgOf(e, it); tCl += clOf(e, it); if (it.kind === 'point') tQ += qtyOf(e, it); });
   const eqRow = (e, ei) => {
-      const it = lib.equip[e.lib] || { name: '?', kind: 'point', kg: 0 };
-      const sz = it.kind === 'area' ? `<input type="number" step="0.5" value="${e.w}" data-k="structs.${i}.eq.${ei}.w" aria-label="rộng" style="width:44px">×<input type="number" step="0.5" value="${e.h}" data-k="structs.${i}.eq.${ei}.h" aria-label="cao" style="width:44px">`
-        : it.kind === 'line' ? `<input type="number" step="0.5" value="${e.len}" data-k="structs.${i}.eq.${ei}.len" aria-label="dài" style="width:52px"> m`
-        : `<input type="number" step="1" min="0" value="${e.qty}" data-k="structs.${i}.eq.${ei}.qty" aria-label="số lượng" style="width:44px">`;
+      const it = lib.equip[e.lib] || { name: `? ${e.lib}`, kind: 'point', kg: 0 };
+      const sz = it.kind === 'area' ? `<input type="number" step="0.5" value="${esc(e.w ?? '')}" data-k="structs.${i}.eq.${ei}.w" aria-label="rộng" style="width:44px">×<input type="number" step="0.5" value="${esc(e.h ?? '')}" data-k="structs.${i}.eq.${ei}.h" aria-label="cao" style="width:44px">`
+        : it.kind === 'line' ? `<input type="number" step="0.5" value="${esc(e.len ?? '')}" data-k="structs.${i}.eq.${ei}.len" aria-label="dài" style="width:52px"> m`
+        : `<input type="number" step="1" min="0" value="${esc(e.qty ?? '')}" data-k="structs.${i}.eq.${ei}.qty" aria-label="số lượng" style="width:44px">`;
       const bmE = g.beams[e.beam || 0], rails = bmE ? railsOf(g, bmE) : [], cl = g.lay?.clash.has(ei), why = cl ? g.lay.issues.filter(q => q.ei === ei).map(q => q.t).join('\n') : '';
       const mov = it.shape === 'mh' || it.shape === 'wash', onTop = it.kind === 'point' && railOf(rails, e.rail).top;
       const mountSel = onTop ? (mov ? '<span class="hint">tay cùm</span>' : `<select data-k="structs.${i}.eq.${ei}.mount" data-rr="1" aria-label="cách gắn"><option value="up" ${e.mount !== 'down' ? 'selected' : ''}>Dựng thẳng</option><option value="down" ${e.mount === 'down' ? 'selected' : ''}>Cụp xuống</option></select>`) : '';
       const railSel = it.kind === 'point' && rails.length ? `<select data-k="structs.${i}.eq.${ei}.rail" data-num="1" data-rr="1" aria-label="ray treo">${rails.map(r => `<option value="${r.id}" ${r.id === railOf(rails, e.rail).id ? 'selected' : ''}>${r.name}</option>`).join('')}</select>${mountSel ? '<br>' + mountSel : ''}` : '—';
       return `<tr${cl ? ' class="clash"' : ''}><td>${cl ? `<span title="${esc(why)}" style="color:var(--crit)">⚠ </span>` : ''}${esc(it.name)}</td>${g.beams.length > 1 ? `<td><select data-k="structs.${i}.eq.${ei}.beam" data-num="1" data-rr="1" aria-label="mặt">${g.beams.map((b, bi) => `<option value="${bi}" ${bi == (e.beam || 0) ? 'selected' : ''}>${b.label}</option>`).join('')}</select></td>` : ''}<td>${railSel}</td>
-        <td class="n"><input type="number" step="0.05" value="${e.x}" data-k="structs.${i}.eq.${ei}.x" aria-label="vị trí"${cl ? ` title="${esc(why)}"` : ''}></td><td class="n">${pos(e)}</td><td class="n">${sz}</td><td class="n">${fmt(kgOf(e, it))}</td><td class="n">${fmt(clOf(e, it))}</td>
+        <td class="n"><input type="number" step="0.05" value="${esc(e.x ?? '')}" data-k="structs.${i}.eq.${ei}.x" aria-label="vị trí"${cl ? ` title="${esc(why)}"` : ''}></td><td class="n">${pos(e)}</td><td class="n">${sz}</td><td class="n">${fmt(kgOf(e, it))}</td><td class="n">${fmt(clOf(e, it))}</td>
         <td><button class="btn sm danger" data-act="eq-del" data-ei="${ei}" aria-label="Xoá">×</button></td></tr>`;
   };
   const pos = e => { const bm = g.beams[e.beam || 0]; if (!bm) return '—'; const x = clamp(e.x, 0, bm.L); return `${fmt(bm.o.x + bm.a.x * x, 1)} · ${fmt(bm.o.z + bm.a.z * x, 1)} · ${fmt(bm.yc - bm.P.d / 2, 1)}`; };
@@ -3751,7 +4092,7 @@ function tbHTML() {
       const groups = new Map();
       st.eq.forEach((e, ei) => { const k = e.lib + '|' + (e.beam || 0); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(ei); });
       return [...groups.entries()].map(([k, idx]) => {
-        const [lk, bi] = k.split('|'), it = lib.equip[lk] || { name: '?', kind: 'point', kg: 0 };
+        const [lk, bi] = k.split('|'), it = lib.equip[lk] || { name: `? ${lk}`, kind: 'point', kg: 0 };
         const q = idx.reduce((a, ei) => a + qtyOf(st.eq[ei], it), 0), kg = idx.reduce((a, ei) => a + kgOf(st.eq[ei], it), 0);
         const ck = `E:${st.id}:${k}`, ncl = idx.filter(ei => g.lay?.clash.has(ei)).length, e0 = st.eq[idx[0]], rails = g.beams[+bi] ? railsOf(g, g.beams[+bi]) : [];
         const same = f => idx.every(ei => (st.eq[ei][f] ?? null) === (e0[f] ?? null)), mov = it.shape === 'mh' || it.shape === 'wash', gk = esc(k);
@@ -3769,9 +4110,9 @@ function tbHTML() {
   <div class="tblwrap"><table class="lib">
     <thead><tr><th>Loại</th><th class="n">SL</th><th class="n">kg/cái</th><th class="n">Tổng kg</th><th>Cách treo</th><th class="n">Cùm/cái</th><th class="n">Tổng cùm</th><th></th></tr></thead>
     <tbody>${Object.entries(sum).map(([k, o]) => { const it = lib.equip[k]; return `<tr><td>${esc(it.name)}${!(it.kg > 0) ? `<br><span class="hint" style="color:${css('--crit')}">chưa có kg</span>` : ''}</td><td class="n">${fmt(o.q, it.kind === 'line' ? 1 : 0)}${it.kind === 'area' ? ' tấm' : it.kind === 'line' ? ' m' : ''}</td>
-      <td class="n"><input type="number" step="0.5" value="${it.kg}" data-k="lib.equip.${k}.kg" aria-label="kg" style="width:52px"> <span class="unit">${unit(it)}</span></td><td class="n">${fmt(o.kg)}</td>
-      <td><input class="w" value="${esc(it.hang || '')}" data-k="lib.equip.${k}.hang" data-text="1" aria-label="cách treo" style="width:130px"></td>
-      <td class="n">${it.kind === 'point' ? `<input type="number" step="1" min="0" value="${it.clamps || 0}" data-k="lib.equip.${k}.clamps" aria-label="cùm mỗi cái" style="width:44px">` : it.kind === 'area' ? '1/thanh' : '—'}</td><td class="n">${fmt(o.cl)}</td><td><button class="btn sm danger" data-act="eq-delgrp" data-lib="${esc(k)}">Xoá cả loại</button></td></tr>`; }).join('')}
+      <td class="n"><input type="number" step="0.5" value="${esc(it.kg)}" data-k="lib.equip.${esc(k)}.kg" aria-label="kg" style="width:52px"> <span class="unit">${unit(it)}</span></td><td class="n">${fmt(o.kg)}</td>
+      <td><input class="w" value="${esc(it.hang || '')}" data-k="lib.equip.${esc(k)}.hang" data-text="1" aria-label="cách treo" style="width:130px"></td>
+      <td class="n">${it.kind === 'point' ? `<input type="number" step="1" min="0" value="${esc(it.clamps || 0)}" data-k="lib.equip.${esc(k)}.clamps" aria-label="cùm mỗi cái" style="width:44px">` : it.kind === 'area' ? '1/thanh' : '—'}</td><td class="n">${fmt(o.cl)}</td><td><button class="btn sm danger" data-act="eq-delgrp" data-lib="${esc(k)}">Xoá cả loại</button></td></tr>`; }).join('')}
     <tr><td><b>Tổng</b></td><td class="n"><b>${fmt(tQ)}</b></td><td></td><td class="n"><b>${fmt(tKg)}</b></td><td></td><td></td><td class="n"><b>${fmt(tCl)}</b></td><td>${st.eq.length ? '<button class="btn sm danger" data-act="eq-delgrp" data-lib="*">Xoá tất cả</button>' : ''}</td></tr></tbody></table></div>
   <div class="hint">Cùm/cái: beam 0 · katana, pixel bar 2.</div>
   <details class="more" open><summary>Thêm thiết bị</summary><div class="card" style="margin-top:8px"><div class="card-b" style="padding-top:10px">
@@ -3804,11 +4145,11 @@ function libHTML() {
   const sk = lib.systems[ui.libSys] ? ui.libSys : (curG()?.st.sys in lib.systems ? curG().st.sys : Object.keys(lib.systems)[0]);
   const p = lib.systems[sk], P = props(p, lib.materials[p.mat] || lib.materials.alu);
   const udl = L => Math.max(0, Math.min(8 * P.Mpos / (L * L), 2 * P.Vcap / L) - P.wkg), cpl = L => Math.min(4 * P.Mpos / L, P.Vcap * 2) - P.wkg * L / 2;
-  const nf = (f, lab, unit, step) => `<div class="f"><label for="ls_${f}">${lab}${unit ? ` <span class="unit">(${unit})</span>` : ''}</label><input id="ls_${f}" type="number" step="${step}" value="${p[f] ?? ''}" data-k="lib.systems.${sk}.${f}"></div>`;
+  const nf = (f, lab, unit, step) => `<div class="f"><label for="ls_${f}">${lab}${unit ? ` <span class="unit">(${unit})</span>` : ''}</label><input id="ls_${f}" type="number" step="${step}" value="${esc(p[f] ?? '')}" data-k="lib.systems.${esc(sk)}.${f}"></div>`;
   const sy = `
   <div class="f"><label for="libSys">Chọn hệ truss (${Object.keys(lib.systems).length} dòng)</label><select id="libSys">${sysOpts(sk)}</select></div>
   <div class="card"><div class="card-b" style="padding-top:10px">
-    <div class="row" style="justify-content:space-between"><b>${esc(p.name)}</b><span class="kind">${p.shape === 'sq' ? 'Vuông' : p.shape === 'rect' ? `Chữ nhật ${p.width}×${p.depth}` : p.shape === 'tri' ? 'Tam giác' : 'Thang'} · ${esc(lib.materials[p.mat]?.name || p.mat)}</span></div>
+    <div class="row" style="justify-content:space-between"><b>${esc(p.name)}</b><span class="kind">${p.shape === 'sq' ? 'Vuông' : p.shape === 'rect' ? `Chữ nhật ${esc(p.width)}×${esc(p.depth)}` : p.shape === 'tri' ? 'Tam giác' : 'Thang'} · ${esc(lib.materials[p.mat]?.name || p.mat)}</span></div>
     <div class="fields">
       ${nf('depth', 'Cạnh ngoài', 'mm', 1)}${nf('kgm', 'Khối lượng hãng', 'kg/m', 0.1)}
       ${nf('cd', 'Ống chủ Ø', 'mm', 0.1)}${nf('ct', 'Ống chủ dày', 'mm', 0.1)}
@@ -3824,22 +4165,22 @@ function libHTML() {
       <div><span class="lbl">Khả năng V (tool)</span><span class="v">${fmt(P.Vcap)} kg</span></div>
     </div>
     <div class="tblwrap"><table><thead><tr><th>Nhịp</th><th class="n">UDL tool</th><th class="n">UDL hãng</th><th class="n">Tải giữa tool</th><th class="n">Tải giữa hãng</th></tr></thead><tbody>
-      ${(p.ref && p.ref.length ? p.ref : [[6], [10]]).map(([L, u, c]) => `<tr><td class="n">${L} m</td><td class="n">${fmt(udl(L))}</td><td class="n">${u ?? '—'}</td><td class="n">${fmt(cpl(L))}</td><td class="n">${c ?? '—'}</td></tr>`).join('')}
+      ${(p.ref && p.ref.length ? p.ref : [[6], [10]]).map(([L, u, c]) => `<tr><td class="n">${esc(L)} m</td><td class="n">${fmt(udl(L))}</td><td class="n">${esc(u ?? '—')}</td><td class="n">${fmt(cpl(L))}</td><td class="n">${esc(c ?? '—')}</td></tr>`).join('')}
     </tbody></table></div>
     <div class="hint">UDL kg/m, nhịp đơn. ${p.ref ? 'Số hãng cần kiểm bản gốc.' : 'Chưa có bảng tải hãng.'}</div>
     ${p.note ? `<div class="warn-item warn"><span>${esc(p.note)}</span></div>` : ''}
-    <div class="src">Nguồn: <a href="${esc(p.src || '#')}" target="_blank" rel="noopener">${esc((p.src || '').replace(/^https?:\/\//, '').slice(0, 60))}…</a>${p.ref && p.refSrc && p.refSrc !== p.src ? ` · bảng tải: <a href="${esc(p.refSrc)}" target="_blank" rel="noopener">${esc(p.refSrc.replace(/^https?:\/\//, '').slice(0, 40))}…</a>` : ''}</div>
-    <div class="row"><button class="btn sm" data-act="sys-dup" data-k="${sk}">Nhân bản thành hàng kho AZ</button>${sk.startsWith('az_') ? `<button class="btn sm danger" data-act="sys-del" data-k="${sk}">Xoá</button>` : ''}</div>
+    <div class="src">Nguồn: ${webUrl(p.src) ? `<a href="${esc(webUrl(p.src))}" target="_blank" rel="noopener">${esc(p.src.replace(/^https?:\/\//i, '').slice(0, 60))}…</a>` : esc(p.src || '—')}${p.ref && webUrl(p.refSrc) && p.refSrc !== p.src ? ` · bảng tải: <a href="${esc(webUrl(p.refSrc))}" target="_blank" rel="noopener">${esc(p.refSrc.replace(/^https?:\/\//i, '').slice(0, 40))}…</a>` : ''}</div>
+    <div class="row"><button class="btn sm" data-act="sys-dup" data-k="${esc(sk)}">Nhân bản thành hàng kho AZ</button>${sk.startsWith('az_') ? `<button class="btn sm danger" data-act="sys-del" data-k="${esc(sk)}">Xoá</button>` : ''}</div>
   </div></div>`;
-  const mt = Object.entries(lib.materials).map(([k, m]) => `<tr><td>${esc(m.name)}</td>${['E', 'rho', 'fy', 'haz', 'gamma'].map(f => `<td class="n"><input type="number" step="${f === 'haz' || f === 'gamma' ? 0.05 : 1}" value="${m[f]}" data-k="lib.materials.${k}.${f}" aria-label="${f}"></td>`).join('')}<td class="n">${fmt(m.fy * m.haz / m.gamma, 1)}</td></tr>`).join('');
-  const cn = Object.entries(lib.conns).map(([k, c]) => `<tr><td>${esc(c.name)}</td><td class="n"><input type="number" step="0.05" value="${c.eff}" data-k="lib.conns.${k}.eff" aria-label="hiệu suất"></td><td class="n"><input type="number" step="0.05" value="${c.kgChord}" data-k="lib.conns.${k}.kgChord" aria-label="kg mỗi ống"></td><td>${c.parts.map(p => `${p[1]}× ${esc(p[0])}`).join('<br>')}</td></tr>`).join('');
-  const ho = lib.hoists.map((h, i) => `<tr><td class="n">${tons(h.wll)}</td><td class="n"><input type="number" step="1" value="${h.kg}" data-k="lib.hoists.${i}.kg" aria-label="kg pa lăng"></td><td class="n" style="white-space:nowrap">${[0, 1, 2].map(j => `<input type="number" step="10" min="0" value="${Math.round(hoistDim(h.wll)[j] * 1000)}" data-k="lib.hoists.${i}.dim.${j}" data-scale="0.001" data-hdim="${i}" aria-label="${['rộng', 'sâu', 'cao'][j]} mm" style="width:50px">`).join('×')}${h.dim ? '' : '<br><span class="hint">ước lượng</span>'}</td></tr>`).join('');
+  const mt = Object.entries(lib.materials).map(([k, m]) => `<tr><td>${esc(m.name)}</td>${['E', 'rho', 'fy', 'haz', 'gamma'].map(f => `<td class="n"><input type="number" step="${f === 'haz' || f === 'gamma' ? 0.05 : 1}" value="${esc(m[f])}" data-k="lib.materials.${esc(k)}.${f}" aria-label="${f}"></td>`).join('')}<td class="n">${fmt(m.fy * m.haz / m.gamma, 1)}</td></tr>`).join('');
+  const cn = Object.entries(lib.conns).map(([k, c]) => `<tr><td>${esc(c.name)}</td><td class="n"><input type="number" step="0.05" value="${esc(c.eff)}" data-k="lib.conns.${esc(k)}.eff" aria-label="hiệu suất"></td><td class="n"><input type="number" step="0.05" value="${esc(c.kgChord)}" data-k="lib.conns.${esc(k)}.kgChord" aria-label="kg mỗi ống"></td><td>${c.parts.map(p => `${esc(p[1])}× ${esc(p[0])}`).join('<br>')}</td></tr>`).join('');
+  const ho = lib.hoists.map((h, i) => `<tr><td class="n">${tons(h.wll)}</td><td class="n"><input type="number" step="1" value="${esc(h.kg)}" data-k="lib.hoists.${i}.kg" aria-label="kg pa lăng"></td><td class="n" style="white-space:nowrap">${[0, 1, 2].map(j => `<input type="number" step="10" min="0" value="${Math.round(hoistDim(h.wll)[j] * 1000)}" data-k="lib.hoists.${i}.dim.${j}" data-scale="0.001" data-hdim="${i}" aria-label="${['rộng', 'sâu', 'cao'][j]} mm" style="width:50px">`).join('×')}${h.dim ? '' : '<br><span class="hint">ước lượng</span>'}</td></tr>`).join('');
   const used = new Set(state.structs.flatMap(st => st.eq.map(e => e.lib)));
-  const eqRowL = ([k, e]) => `<tr data-cgb="Q:${esc(e.grp || 'Đã thêm')}"><td><input class="w" value="${esc(e.name)}" data-k="lib.equip.${k}.name" data-text="1" aria-label="tên"></td><td class="n"><input type="number" step="0.1" value="${e.kg}" data-k="lib.equip.${k}.kg" aria-label="kg"></td><td>${e.kind === 'area' ? 'kg/m²' : e.kind === 'line' ? 'kg/m' : 'kg/cái'}</td><td class="n"><input type="number" step="1" value="${e.clamps}" data-k="lib.equip.${k}.clamps" aria-label="kẹp"></td>
-    <td>${e.kind === 'point' ? `<select data-k="lib.equip.${k}.shape" aria-label="kiểu mô hình">${Object.entries(SHAPES).map(([v, t]) => `<option value="${v}" ${e.shape === v ? 'selected' : ''}>${t}</option>`).join('')}</select><br>${e.model ? `<span class="hint" title="Model 3D thật, thu vừa khối kích thước bên cạnh">3D: ${esc(e.model)}${MODELS.has(k) ? '' : ' (chưa nạp)'}</span> <button class="btn sm ic danger" data-act="eq-model-del" data-k2="${k}" title="Bỏ model 3D" aria-label="Bỏ model 3D">✕</button>` : `<button class="btn sm" data-act="eq-model" data-k2="${k}" title="Gắn model .glb / .dae (xuất từ SketchUp) thay hình khối mẫu">+ Model 3D</button>`}` : '—'}</td>
-    <td class="n" style="white-space:nowrap">${e.kind === 'point' ? [0, 1, 2].map(j => `<input type="number" step="10" min="0" value="${Math.round(eqDim(e)[j] * 1000)}" data-k="lib.equip.${k}.dim.${j}" data-scale="0.001" aria-label="${['dọc thanh', 'sâu', 'cao'][j]} mm" style="width:52px">`).join('×') : '—'}${e.kind === 'point' && e.dimSrc ? `<br><span class="hint">${esc(e.dimSrc)}</span>` : ''}</td>
-    <td class="n">${e.kind === 'point' && e.cat === 'light' ? `<input type="number" step="1" min="1" max="90" value="${e.beamDeg ?? ''}" data-k="lib.equip.${k}.beamDeg" aria-label="góc chiếu" style="width:44px">` : '—'}</td>
-    <td class="src">${esc(e.src || '')}</td><td>${!DEF_LIB.equip[k] && !used.has(k) ? `<button class="btn sm ic danger" data-act="eq-libdel" data-k2="${k}" title="Xoá khỏi thư viện" aria-label="Xoá">✕</button>` : ''}</td></tr>`;
+  const eqRowL = ([k, e]) => `<tr data-cgb="Q:${esc(e.grp || 'Đã thêm')}"><td><input class="w" value="${esc(e.name)}" data-k="lib.equip.${esc(k)}.name" data-text="1" aria-label="tên"></td><td class="n"><input type="number" step="0.1" value="${esc(e.kg)}" data-k="lib.equip.${esc(k)}.kg" aria-label="kg"></td><td>${e.kind === 'area' ? 'kg/m²' : e.kind === 'line' ? 'kg/m' : 'kg/cái'}</td><td class="n"><input type="number" step="1" value="${esc(e.clamps)}" data-k="lib.equip.${esc(k)}.clamps" aria-label="kẹp"></td>
+    <td>${e.kind === 'point' ? `<select data-k="lib.equip.${esc(k)}.shape" aria-label="kiểu mô hình">${Object.entries(SHAPES).map(([v, t]) => `<option value="${v}" ${e.shape === v ? 'selected' : ''}>${t}</option>`).join('')}</select><br>${e.model ? `<span class="hint" title="Model 3D thật, thu vừa khối kích thước bên cạnh">3D: ${esc(e.model)}${MODELS.has(k) ? '' : ' (chưa nạp)'}</span> <button class="btn sm ic danger" data-act="eq-model-del" data-k2="${esc(k)}" title="Bỏ model 3D" aria-label="Bỏ model 3D">✕</button>` : `<button class="btn sm" data-act="eq-model" data-k2="${esc(k)}" title="Gắn model .glb / .dae (xuất từ SketchUp) thay hình khối mẫu">+ Model 3D</button>`}` : '—'}</td>
+    <td class="n" style="white-space:nowrap">${e.kind === 'point' ? [0, 1, 2].map(j => `<input type="number" step="10" min="0" value="${Math.round(eqDim(e)[j] * 1000)}" data-k="lib.equip.${esc(k)}.dim.${j}" data-scale="0.001" aria-label="${['dọc thanh', 'sâu', 'cao'][j]} mm" style="width:52px">`).join('×') : '—'}${e.kind === 'point' && e.dimSrc ? `<br><span class="hint">${esc(e.dimSrc)}</span>` : ''}</td>
+    <td class="n">${e.kind === 'point' && e.cat === 'light' ? `<input type="number" step="1" min="1" max="90" value="${esc(e.beamDeg ?? '')}" data-k="lib.equip.${esc(k)}.beamDeg" aria-label="góc chiếu" style="width:44px">` : '—'}</td>
+    <td class="src">${esc(e.src || '')}</td><td>${!DEF_LIB.equip[k] && !used.has(k) ? `<button class="btn sm ic danger" data-act="eq-libdel" data-k2="${esc(k)}" title="Xoá khỏi thư viện" aria-label="Xoá">✕</button>` : ''}</td></tr>`;
   const eq = eqGroups(lib).map(([gn, rows]) => `<tr class="gh" data-cg="Q:${esc(gn)}"><td colspan="9">${esc(gn)} <span class="hint">${rows.length}</span></td></tr>` + rows.map(eqRowL).join('')).join('');
   const tpl = Object.entries(DEF_LIB.equip).filter(([, e]) => e.kind !== 'line').map(([k, e]) => `<option value="${k}">${esc(e.grp)} · ${esc(e.name)}</option>`).join('');
   return `
@@ -3847,18 +4188,18 @@ function libHTML() {
   <h3>Hệ truss</h3>
   ${sy}
   <h3>Chiều dài có trong kho</h3>
-  <div class="f"><label for="i_stock">Truss thẳng, cách nhau bởi dấu phẩy (m)</label><input id="i_stock" value="${lib.stock.join(', ')}" data-special="stock"></div>
+  <div class="f"><label for="i_stock">Truss thẳng, cách nhau bởi dấu phẩy (m)</label><input id="i_stock" value="${esc(lib.stock.join(', '))}" data-special="stock"></div>
   <div class="fields">
-    <div class="f"><label for="i_outr">Chân choãi (m)</label><input id="i_outr" value="${lib.outr.join(', ')}" data-special="outr"></div>
+    <div class="f"><label for="i_outr">Chân choãi (m)</label><input id="i_outr" value="${esc(lib.outr.join(', '))}" data-special="outr"></div>
     ${num('lib.outrKgM', lib.outrKgM, 'Chân choãi', 'kg/m', 0.5)}
     ${num('lib.baseH', lib.baseH ?? 0.03, 'Dày đế', 'm', 0.01)}${num('lib.duckH', lib.duckH ?? 0.15, 'Mỏ vịt cao', 'm', 0.01)}
     ${num('lib.kDuck', lib.kDuck ?? 8, 'Mỏ vịt nặng', 'kg ước tính', 0.5)}${num('lib.hoistDrop', lib.hoistDrop ?? 0.7, 'Pa lăng thòng dưới điểm treo', 'm', 0.05)}
   </div>
   <h3>Nối thanh bắt cùm</h3>
-  <div class="tblwrap"><table class="lib"><thead><tr><th>Món</th><th class="n">Tải cho phép kg</th><th class="n">kg</th><th>Nguồn</th></tr></thead><tbody>${['clamp8', 'shackle', 'sling'].map(k => { const C = (lib.attConn || DEF_LIB.attConn)[k]; return `<tr><td><input class="w" value="${esc(C.name)}" data-k="lib.attConn.${k}.name" data-text="1" aria-label="tên"></td><td class="n"><input type="number" step="10" value="${C.wll}" data-k="lib.attConn.${k}.wll" aria-label="tải cho phép"></td><td class="n"><input type="number" step="0.01" value="${C.kg}" data-k="lib.attConn.${k}.kg" aria-label="kg"></td><td class="src">${esc(C.src || '')}</td></tr>`; }).join('')}
-  <tr><td><input class="w" value="${esc(pipeOf().name)}" data-k="lib.pipe.name" data-text="1" aria-label="tên ống"></td><td class="n" title="mô men cho phép tính từ tiết diện">M ${fmt(pipeMcap(), 1)} kg·m</td><td class="n"><input type="number" step="0.01" value="${pipeOf().kgm}" data-k="lib.pipe.kgm" aria-label="kg/m"> /m</td><td class="src">Ø <input type="number" step="0.1" value="${pipeOf().D}" data-k="lib.pipe.D" style="width:50px"> × <input type="number" step="0.1" value="${pipeOf().t}" data-k="lib.pipe.t" style="width:44px"> mm · fy <input type="number" step="5" value="${pipeOf().fy}" data-k="lib.pipe.fy" style="width:50px"> MPa · ${esc(pipeOf().src)}</td></tr></tbody></table></div>
+  <div class="tblwrap"><table class="lib"><thead><tr><th>Món</th><th class="n">Tải cho phép kg</th><th class="n">kg</th><th>Nguồn</th></tr></thead><tbody>${['clamp8', 'shackle', 'sling'].map(k => { const C = (lib.attConn || DEF_LIB.attConn)[k]; return `<tr><td><input class="w" value="${esc(C.name)}" data-k="lib.attConn.${k}.name" data-text="1" aria-label="tên"></td><td class="n"><input type="number" step="10" value="${esc(C.wll)}" data-k="lib.attConn.${k}.wll" aria-label="tải cho phép"></td><td class="n"><input type="number" step="0.01" value="${esc(C.kg)}" data-k="lib.attConn.${k}.kg" aria-label="kg"></td><td class="src">${esc(C.src || '')}</td></tr>`; }).join('')}
+  <tr><td><input class="w" value="${esc(pipeOf().name)}" data-k="lib.pipe.name" data-text="1" aria-label="tên ống"></td><td class="n" title="mô men cho phép tính từ tiết diện">M ${fmt(pipeMcap(), 1)} kg·m</td><td class="n"><input type="number" step="0.01" value="${esc(pipeOf().kgm)}" data-k="lib.pipe.kgm" aria-label="kg/m"> /m</td><td class="src">Ø <input type="number" step="0.1" value="${esc(pipeOf().D)}" data-k="lib.pipe.D" style="width:50px"> × <input type="number" step="0.1" value="${esc(pipeOf().t)}" data-k="lib.pipe.t" style="width:44px"> mm · fy <input type="number" step="5" value="${esc(pipeOf().fy)}" data-k="lib.pipe.fy" style="width:50px"> MPa · ${esc(pipeOf().src)}</td></tr></tbody></table></div>
   <h3>Tay cùm chìa treo đèn</h3>
-  <div class="tblwrap"><table class="lib"><thead><tr><th>Tên</th><th class="n">Dài chìa (m)</th><th class="n">kg</th><th class="n">Tải cho phép kg</th><th>Nguồn</th></tr></thead><tbody><tr><td><input class="w" value="${esc((lib.arm || DEF_LIB.arm).name)}" data-k="lib.arm.name" data-text="1" aria-label="tên tay cùm"></td><td class="n"><input type="number" step="0.05" min="0.2" value="${(lib.arm || DEF_LIB.arm).len}" data-k="lib.arm.len" aria-label="dài chìa"></td><td class="n"><input type="number" step="0.01" value="${(lib.arm || DEF_LIB.arm).kg}" data-k="lib.arm.kg" aria-label="kg"></td><td class="n"><input type="number" step="1" value="${(lib.arm || DEF_LIB.arm).wll}" data-k="lib.arm.wll" aria-label="tải cho phép"></td><td class="src">${esc((lib.arm || DEF_LIB.arm).src || '')}</td></tr></tbody></table></div>
+  <div class="tblwrap"><table class="lib"><thead><tr><th>Tên</th><th class="n">Dài chìa (m)</th><th class="n">kg</th><th class="n">Tải cho phép kg</th><th>Nguồn</th></tr></thead><tbody><tr><td><input class="w" value="${esc((lib.arm || DEF_LIB.arm).name)}" data-k="lib.arm.name" data-text="1" aria-label="tên tay cùm"></td><td class="n"><input type="number" step="0.05" min="0.2" value="${esc((lib.arm || DEF_LIB.arm).len)}" data-k="lib.arm.len" aria-label="dài chìa"></td><td class="n"><input type="number" step="0.01" value="${esc((lib.arm || DEF_LIB.arm).kg)}" data-k="lib.arm.kg" aria-label="kg"></td><td class="n"><input type="number" step="1" value="${esc((lib.arm || DEF_LIB.arm).wll)}" data-k="lib.arm.wll" aria-label="tải cho phép"></td><td class="src">${esc((lib.arm || DEF_LIB.arm).src || '')}</td></tr></tbody></table></div>
   <h3>Pa lăng</h3>
   <div class="tblwrap"><table class="lib"><thead><tr><th class="n">WLL</th><th class="n">Thân máy kg</th><th class="n">Rộng × sâu × cao (mm)</th></tr></thead><tbody>${ho}</tbody></table></div>
   <h3>Vật liệu</h3>
@@ -3881,14 +4222,20 @@ function setPath(path, el) {
   let v;
   if (el.type === 'checkbox') v = el.checked;
   else if (el.dataset.text) v = el.value;
-  else if (el.type === 'number' || el.dataset.num) { v = parseFloat(String(el.value).replace(',', '.')); if (!Number.isFinite(v)) { if (k === 'kgm' && el.value === '') { o[k] = null; return true; } return false; } if (el.dataset.scale) v *= +el.dataset.scale; }
+  else if (el.type === 'number' || el.dataset.num) { v = parseFloat(String(el.value).replace(',', '.')); if (!Number.isFinite(v)) { if (k === 'kgm' && el.value === '') { o[k] = null; return true; } return false; } if (el.dataset.scale) v *= +el.dataset.scale;
+  }
   else v = el.value;
-  o[k] = v; return true;
+  // cùng luật với lúc nạp: số gõ vào không được làm dự án lưu xong lại không mở được
+  const before = new Set(validateState(state)), had = k in o, old = o[k];
+  o[k] = v;
+  const bad = validateState(state).find(e => !before.has(e));
+  if (bad) { if (had) o[k] = old; else delete o[k]; toast(`${bad} Giữ số cũ.`, 5000); return false; }
+  return true;
 }
 let raf = 0;
 function schedule(rrLeft = false, geoChanged = false) {
   cancelAnimationFrame(raf);
-  raf = requestAnimationFrame(() => { loadModels(); if (geoChanged) { GEO.forEach(g => g?.dispose()); GEO.clear(); } analyze(); if (symAll()) analyze(); rebuildScene(); connAlert(); renderRight(); if (rrLeft) renderLeft(); else updatePills(); updateLiftUI(); saveState(); });
+  raf = requestAnimationFrame(() => { loadModels(); if (geoChanged) { GEO.forEach(g => g?.dispose()); GEO.clear(); } analyze(); guarded(() => { if (symAll()) analyze(); }); guarded(() => { rebuildScene(); connAlert(); }); renderRight(); guarded(() => { if (rrLeft) renderLeft(); else updatePills(); }); updateLiftUI(); saveState(); });
 }
 // báo ngay khi có điểm nối (lồng, cùm, ma ní, ống, tay cùm) chuyển sang đỏ; chỉ báo lại khi danh sách đỏ đổi
 let CONN_RED = '';
@@ -3911,7 +4258,7 @@ left.addEventListener('input', e => {
     const first = [...sel.options].find(o => !o.hidden); if (first) sel.value = first.value; return;
   }
   if (el.dataset.special) {
-    const arr = el.value.split(/[,;\s]+/).map(s => parseFloat(s)).filter(v => v > 0);
+    const arr = el.value.split(/[,;\s]+/).map(s => parseFloat(s)).filter(v => inRange(v, [0.1, 50]));
     if (arr.length) { state.lib[el.dataset.special] = arr; schedule(false, true); } return;
   }
   if (!el.dataset.k || el.tagName === 'SELECT' || el.type === 'checkbox') return;
@@ -3938,7 +4285,7 @@ left.addEventListener('change', async e => {
   if (el.dataset.grp !== undefined && el.dataset.f) {
     const st = state.structs.find(s => s.id === state.sel.sid); if (!st) return;
     const [lk, bi] = el.dataset.grp.split('|'), M = st.eq.filter(e => e.lib === lk && String(e.beam || 0) === bi), f = el.dataset.f;
-    if (f === 'shift') { const d = parseFloat(String(el.value).replace(',', '.')); if (Number.isFinite(d)) M.forEach(e => { e.x = Math.round((e.x + d) * 100) / 100; }); }
+    if (f === 'shift') { const d = parseFloat(String(el.value).replace(',', '.')); if (Number.isFinite(d)) M.forEach(e => { e.x = clamp(Math.round((e.x + d) * 100) / 100, -1000, 1000); }); }
     else if (f === 'color') M.forEach(e => { e.color = el.value; });
     else if (f === 'mount') M.forEach(e => { e.mount = el.value; });
     else M.forEach(e => { e[f] = +el.value; });
@@ -3946,13 +4293,13 @@ left.addEventListener('change', async e => {
     schedule(true); return;
   }
   if (el.dataset.sym !== undefined) { const st = state.structs.find(s => s.id === state.sel.sid); if (st) { st.symOff = { ...(st.symOff || {}), [el.dataset.sym]: !el.checked }; schedule(true); } return; }
-  if (el.id === 'alGap') { const v = parseFloat(el.value); if (Number.isFinite(v) && v >= 0) { state.lib.eqGap = v / 100; schedule(true); } return; }
+  if (el.id === 'alGap') { const v = parseFloat(el.value); if (Number.isFinite(v) && v >= 0 && v <= 100) { state.lib.eqGap = v / 100; schedule(true); } return; }
   if (el.id === 'impFile' && el.files.length) { const res = await importFiles([...el.files]); el.value = ''; schedule(true); showImportResults(res); return; }
   if (el.dataset.k && el.tagName === 'INPUT' && el.type !== 'checkbox' && (el.dataset.k.startsWith('lib.') || /\.(towerH|H|L|W|x|qty)$/.test(el.dataset.k))) { renderLeft(); return; }
   if (!el.dataset.k || !(el.tagName === 'SELECT' || el.type === 'checkbox')) return;
   if (setPath(el.dataset.k, el)) {
     if (/^structs\.\d+\.sys$/.test(el.dataset.k)) { const st = state.structs[+el.dataset.k.split('.')[1]], sy = state.lib.systems[st.sys]; if (sy?.conn && state.lib.conns[sy.conn]) st.conn = sy.conn; }
-    if (/^structs\.\d+\.kind$/.test(el.dataset.k)) { const st = state.structs[+el.dataset.k.split('.')[1]]; if ((st.kind === 'grid' || st.kind === 'box') && !(st.W > 1)) st.W = 6; st.lenMode = 'clear'; if (st.kind === 'flown' || st.kind === 'goal') st.eq.forEach(q => q.beam = 0); state.sel.bi = 0; }
+    if (/^structs\.\d+\.kind$/.test(el.dataset.k)) { const st = state.structs[+el.dataset.k.split('.')[1]]; if ((st.kind === 'grid' || st.kind === 'box') && !(st.W > 1)) st.W = 6; st.lenMode = 'clear'; st.hoists ??= 2; st.inset ??= 0.5; if (st.kind === 'flown' || st.kind === 'goal') st.eq.forEach(q => q.beam = 0); state.sel.bi = 0; }
     schedule(!!el.dataset.rr || el.dataset.k.startsWith('lib.'), el.dataset.k.startsWith('lib.'));
   }
 });
@@ -3964,6 +4311,7 @@ left.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act, V = state.venue;
   if (act === 'sel') { state.sel = { sid: b.dataset.sid, bi: 0, x: 1 }; renderLeft(); renderRight(); rebuildScene(); saveState(); return; }
+  if ((act === 'add' || act === 'add-att' || act === 'dup') && state.structs.length >= MAX_FRAMES) { toast(`Tối đa ${MAX_FRAMES} khung.`); return; }
   if (act === 'add-att') {
     const hosts = RES.filter(r => r.st.kind !== 'attach'), g0 = RES.find(r => r.st.id === state.sel.sid && r.st.kind !== 'attach') || hosts[0];
     if (!g0) { toast('Cần có ít nhất 1 khung để bắt vào.'); return; }
@@ -3979,7 +4327,7 @@ left.addEventListener('click', e => {
   if (act === 'att-pick') { ATT_PICK = ATT_PICK && ATT_PICK.sid === b.dataset.sid && ATT_PICK.e === b.dataset.e ? null : { sid: b.dataset.sid, e: b.dataset.e }; VIS_TICK = !!ATT_PICK; rebuildScene(); renderLeft(); if (ATT_PICK) toast('Click lên thanh truss để bắt điểm chia 1 m gần nhất · Esc huỷ'); return; }
   if (act === 'add') {
     const k = b.dataset.kind;
-    const st = { id: uid(), name: `${KINDS[k]} ${state.structs.length + 1}`, kind: k, sys: 'gt_f34', conn: 'conical', riser: 0, riserConn: 'clamp8', riserClamps: 4, lenMode: 'clear', L: k === 'grid' ? 8 : k === 'box' ? 6 : k === 'goal' ? 6 : 8, W: k === 'grid' ? 6 : k === 'box' ? 4 : 0, H: k === 'flown' || k === 'box' ? Math.max(3, V.H - 2.5) : Math.min(5, V.H - 1.5), x: V.W / 2, z: V.D / 2, rot: 0, hoists: 2, inset: 0.5, wll: 0, eq: [] };
+    const st = { id: uid(), name: `${KINDS[k]} ${state.structs.length + 1}`, kind: k, sys: 'gt_f34', conn: 'conical', riser: 0, riserConn: 'clamp8', riserClamps: 4, lenMode: 'clear', L: k === 'grid' ? 8 : k === 'box' ? 6 : k === 'goal' ? 6 : 8, W: k === 'grid' ? 6 : k === 'box' ? 4 : 0, H: k === 'flown' || k === 'box' ? Math.max(3, V.H - 2.5) : Math.max(1, Math.min(5, V.H - 1.5)), x: V.W / 2, z: V.D / 2, rot: 0, hoists: 2, inset: 0.5, wll: 0, eq: [] };
     state.structs.push(st); state.sel = { sid: st.id, bi: 0, x: st.L / 2 }; schedule(true); return;
   }
   if (act === 'dup') { dupStruct(b.dataset.sid); return; }
@@ -3991,7 +4339,7 @@ left.addEventListener('click', e => {
   if (act === 'tb') { state.ui.ltab = 'tb'; state.ui.lOpen = true; renderLeft(); return; }
   if (act === 'snap') {
     const st = state.structs.find(s => s.id === b.dataset.sid), g = geom(st), d = g.P.d, stock = state.lib.stock;
-    const fit = l => decompose(Math.max(0, l), stock).pieces.reduce((a, p) => a + p, 0);
+    const fit = l => decompose(Math.max(0, l), stock).pieces.reduce((a, p) => a + p, 0) || Math.min(...stock);
     const r2 = v => Math.round(v * 100) / 100, sl = d + SLEEVE_PAD;
     if (st.kind === 'flown') st.L = r2(fit(st.L));
     else { st.L = r2(fit(st.L)); if (st.kind !== 'goal') st.W = r2(fit(st.W)); if (st.kind === 'goal' && !sleeveOn(st) && !(st.towerH > 0)) st.H = r2(d + baseOf(st) + fit(st.H - d - baseOf(st))); }
@@ -4000,8 +4348,9 @@ left.addEventListener('click', e => {
   if (act === 'eq-add') {
     const st = state.structs.find(s => s.id === state.sel.sid); if (!st) return;
     const lib = $('#eqLib').value, it = state.lib.equip[lib], beam = $('#eqBeam') ? +$('#eqBeam').value : 0;
-    const n = Math.max(1, Math.round(+$('#eqN').value || 1)), qty = Math.max(1, Math.round(+$('#eqQty').value || 1));
-    const a = +$('#eqFrom').value || 0, bb = +$('#eqTo').value || a, w = +$('#eqW').value || 1, h = +$('#eqH').value || 1;
+    const n = clamp(Math.round(+$('#eqN').value || 1), 1, 500), qty = clamp(Math.round(+$('#eqQty').value || 1), 1, 500);
+    if (state.structs.reduce((a, s) => a + s.eq.length, 0) + n > MAX_EQ_ROWS) { toast(`Tối đa ${MAX_EQ_ROWS} dòng thiết bị.`); return; }
+    const a = clamp(+$('#eqFrom').value || 0, 0, 200), bb = +$('#eqTo').value || a, w = clamp(+$('#eqW').value || 1, 0.01, 100), h = clamp(+$('#eqH').value || 1, 0.01, 100);
     if (it.kind === 'area') st.eq.push({ id: uid(), lib, beam, x: a, qty: 1, w, h });
     else if (it.kind === 'line') st.eq.push({ id: uid(), lib, beam, x: a, qty: 1, len: w });
     else {
@@ -4039,7 +4388,8 @@ left.addEventListener('click', e => {
     ui.libSys = id; schedule(true, true); toast('Đã tạo hệ truss kho AZ, sửa số theo hàng thật'); return;
   }
   if (act === 'sys-del') {
-    if (state.structs.some(st => st.sys === b.dataset.k)) { toast('Đang có khung dùng hệ này, đổi hệ cho khung trước khi xoá'); return; }
+    const users = state.structs.filter(st => sysRefs(st).includes(b.dataset.k)).map(st => st.name);
+    if (users.length) { toast(`Chưa xoá được: hệ này đang được dùng ở ${users.join(', ')}. Đổi hệ truss / mặt / gối của các khung đó trước.`, 6000); return; }
     delete state.lib.systems[b.dataset.k]; ui.libSys = null; schedule(true, true); return;
   }
   if (act === 'imp-text') { const res = parseList($('#impText').value, 'dán tay'); schedule(true); showImportResults(res); return; }
@@ -4052,6 +4402,8 @@ left.addEventListener('click', e => {
   if (act === 'eq-model') { pickModel(b.dataset.k2); return; }
   if (act === 'eq-model-del') { const k = b.dataset.k2, it = state.lib.equip[k]; if (it) delete it.model; MODELS.get(k)?.dispose(); MODELS.delete(k); mdbDo('readwrite', st => st.delete(k)).catch(() => {}); schedule(true, true); toast('Đã bỏ model 3D, về hình khối mẫu'); return; }
   if (act === 'lib-reset') {
+    const users = state.structs.filter(st => sysRefs(st).some(k => !Object.hasOwn(DEF_LIB.systems, k))).map(st => st.name);
+    if (users.length) { toast(`Chưa khôi phục được: ${users.join(', ')} đang dùng hệ truss không có trong thư viện mặc định. Đổi hệ truss / mặt / gối của các khung đó trước.`, 6000); return; }
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Bấm lần nữa: mất mọi chỉnh sửa thư viện'; return; }
     state.lib = clone(DEF_LIB); schedule(true, true); toast('Đã khôi phục thư viện'); return;
   }
@@ -4087,7 +4439,25 @@ function ubar(u) {
   const c = !Number.isFinite(u) ? 'var(--steel)' : u > 1 ? 'var(--crit)' : u > 0.75 ? 'var(--warn)' : 'var(--ok)';
   return `<div class="ubar"><i style="width:${w}%;background:${c}"></i><b style="left:80%"></b></div>`;
 }
+// Tính hoặc vẽ bị lỗi thì xoá sạch bảng kết quả: không để số của dự án trước nằm lại
+function failClosed(e) {
+  console.warn(e); ANALYSIS_ERROR = e; RES = [];
+  showFailure();
+  try { rebuildScene(); } catch (err) { console.warn(err); world?.clear?.(); }
+}
+function showFailure() {
+  const msg = `<div class="warn-item crit"><span>${esc(`KHÔNG TÍNH ĐƯỢC dự án này (${ANALYSIS_ERROR?.message || ANALYSIS_ERROR}). Không dùng số liệu nào cho tới khi sửa dữ liệu hoặc nạp lại dự án.`)}</span></div>`;
+  ['#sumList', '#chartHead', '#readout', '#rp-bom', '#rp-dim', '#rp-chk'].forEach(q => { $(q).innerHTML = msg; });
+  $('#chart').innerHTML = '';
+  const bd = $('#chkBadge'); bd.hidden = false; bd.textContent = '!'; bd.classList.add('crit');
+  document.querySelectorAll('[data-pill]').forEach(el => { el.innerHTML = pillFor(NaN); });
+}
+const guarded = fn => { try { fn(); } catch (e) { failClosed(e); } };
 function renderRight() {
+  if (ANALYSIS_ERROR) return showFailure();
+  guarded(renderResults);
+}
+function renderResults() {
   const W = warnings(), crit = W.filter(w => w.lv === 'crit').length;
   const bd = $('#chkBadge'); bd.hidden = !W.length; bd.textContent = W.length; bd.classList.toggle('crit', !!crit);
   renderSummary(); renderChart(); renderBOM(); renderChecks(W); renderDims(); cgApply();
@@ -4116,19 +4486,20 @@ function renderSummary() {
   const df = state.venue.df;
   $('#sumList').innerHTML = RES.length ? RES.map(g => {
     const st = g.st, nh = g.hoists.length, sugg = [];
-    if (nh) sugg.push(`Pa lăng${sleeveOn(st) ? ' nâng lồng' : ''}: <b>${nh} × ${tons(g.wll)}</b>${st.wll > 0 ? '' : ' (tự đề xuất)'} · điểm nặng nhất ${fmt(Math.max(...g.hoists.map(h => h.kg / df)))} kg tĩnh`);
-    if (g.towerRes.length) { const r = Math.max(...g.towerRes.map(t => t.reach)), bl = Math.max(...g.towerRes.map(t => t.ballast)); sugg.push(`Chân choãi: <b>4 × ${fmtL(r)} m</b> mỗi tháp (tính cần ${fmt(Math.max(...g.towerRes.map(t => t.need)), 2)} m)${bl > 0 ? ` + <b>${fmt(Math.ceil(bl / 10) * 10)} kg ballast</b>` : ''}`); }
-    const brk = [...g.hoists.map(h => [`${h.inTower ? 'Pa lăng lồng' : 'Pa lăng'} #${h.i + 1}`, h.parts || [], h.kg]), ...g.towerRes.map(t => [`Tháp #${t.ti + 1} (nén)`, t.parts || [], t.kg])];
-    return `<div class="grp-t" data-cg="L:${st.id}"><span style="flex:1">${esc(st.name)}</span><span class="kind">${esc(g.sys.short)}</span></div><div data-cgb="L:${st.id}" class="cgw">
-    ${g.br.map((br, bi) => `<div class="beamrow ${st.id === state.sel.sid && bi === state.sel.bi ? 'sel' : ''}" data-sid="${st.id}" data-bi="${bi}" tabindex="0"><span class="nm" title="Nhịp tính (tâm gối ↔ tâm gối): ${fmt(br.bm.L, 2)} m">${br.bm.label}${br.bm.stub ? ' (gối)' : ''} · truss ${fmt(br.bm.c1 - br.bm.c0, 1)} m <span class="hint">/ nhịp ${fmt(br.bm.L, 1)}</span></span>${ubar(br.maxU)}${pillFor(br.maxU)}</div>`).join('')}
+    if (g.bad) sugg.push(`<b>Không tính được</b>: ${esc(g.bad.join('; '))}`);
+    if (nh && !g.bad) sugg.push(`Pa lăng${sleeveOn(st) ? ' nâng lồng' : ''}: <b>${nh} × ${tons(g.wll)}</b>${st.wll > 0 ? '' : ' (tự đề xuất)'} · điểm nặng nhất ${fmt(Math.max(...g.hoists.map(h => h.kg / df)))} kg tĩnh`);
+    if (g.towerRes.length && !g.bad) { const r = Math.max(...g.towerRes.map(t => t.reach)), bl = Math.max(...g.towerRes.map(t => t.ballast)); sugg.push(`Chân choãi: <b>4 × ${fmtL(r)} m</b> mỗi tháp (tính cần ${fmt(Math.max(...g.towerRes.map(t => t.need)), 2)} m)${bl > 0 ? ` + <b>${fmt(Math.ceil(bl / 10) * 10)} kg ballast</b>` : ''}`); }
+    const brk = g.bad ? [] : [...g.hoists.map(h => [`${h.inTower ? 'Pa lăng lồng' : 'Pa lăng'} #${h.i + 1}`, h.parts || [], h.kg]), ...g.towerRes.map(t => [`Tháp #${t.ti + 1} (nén)`, t.parts || [], t.kg])];
+    return `<div class="grp-t" data-cg="L:${esc(st.id)}"><span style="flex:1">${esc(st.name)}</span><span class="kind">${esc(g.sys.short)}</span>${assumedSystems(g).length ? `<span class="pill warn" title="${esc('Số liệu giả định / chưa xác minh: ' + assumedSystems(g).join(', '))}">giả định</span>` : ''}</div><div data-cgb="L:${esc(st.id)}" class="cgw">
+    ${g.br.map((br, bi) => `<div class="beamrow ${st.id === state.sel.sid && bi === state.sel.bi ? 'sel' : ''}" data-sid="${esc(st.id)}" data-bi="${bi}" tabindex="0"><span class="nm" title="Nhịp tính (tâm gối ↔ tâm gối): ${fmt(br.bm.L, 2)} m">${br.bm.label}${br.bm.stub ? ' (gối)' : ''} · truss ${fmt(br.bm.c1 - br.bm.c0, 1)} m <span class="hint">/ nhịp ${fmt(br.bm.L, 1)}</span></span>${ubar(br.maxU)}${pillFor(br.maxU)}</div>`).join('')}
     ${g.br.flatMap(br => (br.stubs || []).map(sb => `<div class="beamrow" style="cursor:default"><span class="nm hint">Gối ${br.bm.label} ${sb.e ? 'phải' : 'trái'}: ${fmt(sb.M)} / ${fmt(sb.capM)} kg·m</span>${ubar(sb.util)}${pillFor(sb.util)}</div>`)).join('')}
     ${g.hoists.map(h => `<div class="beamrow" style="cursor:default"><span class="nm hint">${h.inTower ? 'Pa lăng lồng' : 'Pa lăng'} #${h.i + 1}: ${fmt(h.kg)} / ${fmt(g.wll)} kg</span>${ubar(h.util)}${pillFor(h.util)}</div>`).join('')}
     ${g.towerRes.map(t => `<div class="beamrow" style="cursor:default"><span class="nm hint">Tháp (truss đứng) #${t.ti + 1}: ${fmt(t.kg)} / ${fmt(t.cap)} kg</span>${ubar(t.util)}${pillFor(t.util)}</div>`).join('')}
     ${sleeveOn(st) ? g.towerRes.map(t => `<div class="beamrow" style="cursor:default"><span class="nm hint">Lồng #${t.ti + 1}: ${t.sleeveUtil !== undefined ? `${fmt(t.sleeveKg)} / ${fmt(g.sys.sleeveWLL)} kg` : 'chưa có tải cho phép của hãng'}</span>${ubar(t.sleeveUtil)}${pillFor(t.sleeveUtil)}</div>`).join('') : ''}
     ${sugg.length ? `<div class="sugg">${sugg.join('<br>')}</div>` : ''}
-    ${brk.length ? `<div class="lbl" data-cg="LD:${st.id}" style="margin-top:4px">Phân tích tải (đã nhân hệ số động ${fmt(df, 2)})</div><div data-cgb="LD:${st.id}" class="tblwrap"><table class="brk"><tbody>${brk.map(([n, ps, tot]) => `<tr><td>${n}</td><td class="hint">${ps.map(([a, v]) => `${a} ${fmt(v)}`).join(' + ')}</td><td class="n"><b>${fmt(tot)}</b></td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${brk.length ? `<div class="lbl" data-cg="LD:${esc(st.id)}" style="margin-top:4px">Phân tích tải (đã nhân hệ số động ${fmt(df, 2)})</div><div data-cgb="LD:${esc(st.id)}" class="tblwrap"><table class="brk"><tbody>${brk.map(([n, ps, tot]) => `<tr><td>${n}</td><td class="hint">${ps.map(([a, v]) => `${a} ${fmt(v)}`).join(' + ')}</td><td class="n"><b>${fmt(tot)}</b></td></tr>`).join('')}</tbody></table></div>` : ''}
     </div>`;
-  }).join('') : '<div class="hint">Chưa có khung nào.</div>';
+  }).join('') + `<div class="hint">${ESTIMATE_NOTE}</div>` : '<div class="hint">Chưa có khung nào.</div>';
 }
 $('#sumList').addEventListener('click', e => {
   const r = e.target.closest('[data-bi]'); if (!r) return;
@@ -4188,7 +4559,7 @@ function moveCursor() {
   $('#xSlider').value = state.sel.x; renderReadout(); updateMarker();
 }
 function renderReadout() {
-  const g = curG(), br = curBR(); if (!g || !br || !br.sol) { $('#readout').innerHTML = br && !br.sol ? '<div class="big"><span class="lbl">Không tính được</span><span class="v">Cần ≥ 2 gối đỡ</span></div>' : ''; return; }
+  const g = curG(), br = curBR(); if (!g || !br || !br.sol) { $('#readout').innerHTML = br && !br.sol ? `<div class="big"><span class="lbl">Không tính được</span><span class="v">—</span><span class="hint">${esc(g.bad?.join('; ') || 'Cần ≥ 2 gối đỡ')}</span></div>` : ''; return; }
   const sol = br.sol, x = clamp(state.sel.x, 0, br.bm.L), j = clamp(Math.round(x / sol.h), 0, sol.n);
   const c = capAt(g, br.bm, sol.xs[j]);
   const M = sol.M[j], Vv = sol.V[j], dv = sol.v[j];
@@ -4197,7 +4568,7 @@ function renderReadout() {
   const piece = br.bm.spans.find(sp => x >= sp.x0 - 1e-6 && x <= sp.x1 + 1e-6);
   const where = piece ? `cây ${fmtL(piece.len)} m` : (x < br.bm.c0 || x > br.bm.c1) ? (sleeveOn(g.st) ? 'lồng' : g.st.kind === 'flown' ? '—' : 'cube') : '—';
   $('#readout').innerHTML = `
-    <div class="big"><span class="lbl">Có thể treo thêm tại x = ${fmt(x, 2)} m</span><span class="v" style="color:${add <= 0 ? css('--crit') : add < 50 ? css('--warn') : css('--ink')}">${add <= 0 ? 'Đã hết tải' : '≈ ' + fmt(Math.floor(add / 5) * 5) + ' kg'}</span><span class="hint">Tải điểm thực, đã chia hệ số động ${fmt(state.venue.df, 2)}.</span></div>
+    <div class="big"><span class="lbl">Có thể treo thêm tại x = ${fmt(x, 2)} m</span><span class="v" style="color:${add <= 0 ? css('--crit') : add < 50 ? css('--warn') : css('--ink')}">${!Number.isFinite(add) ? '—' : add <= 0 ? 'Đã hết tải' : '≈ ' + fmt(Math.floor(add / 5) * 5) + ' kg'}</span><span class="hint">${!g.att ? '' : Number.isFinite(add) ? 'Đã kiểm cả khung chủ. ' : 'Kiểm theo khung chủ. '}Tải điểm thực, đã chia hệ số động ${fmt(state.venue.df, 2)}.</span></div>
     <div><span class="lbl">Đang ở</span><span class="v">${where}</span></div>
     <div><span class="lbl">Mối nối tại đây</span><span class="v">${c.joint ? `Có · ${fmt(g.conn.eff * 100)}%` : 'Không'}</span></div>
     <div><span class="lbl">Mô men M</span><span class="v">${fmt(M)} kg·m</span></div>
@@ -4207,7 +4578,9 @@ function renderReadout() {
     <div><span class="lbl">Tận dụng M / V</span><span class="v">${fmt(uM * 100)}% / ${fmt(uV * 100)}%</span></div>
     <div><span class="lbl">Võng tại điểm</span><span class="v">${fmt(dv * 1000, 1)} mm</span></div>
     <div><span class="lbl">Võng max / cho phép</span><span class="v" style="color:${br.dmax > br.dlim ? css('--warn') : 'inherit'}">${fmt(br.dmax * 1000)} / ${fmt(br.dlim * 1000)} mm</span></div>
-    <div><span class="lbl">Tổng tải trên thanh</span><span class="v">${fmt(sol.R.reduce((a, r) => a + r.kg, 0))} kg</span></div>`;
+    <div><span class="lbl">Tổng tải trên thanh</span><span class="v">${fmt(sol.R.reduce((a, r) => a + r.kg, 0))} kg</span></div>
+    ${assumedSystems(g).length ? `<div class="hint" style="grid-column:1/-1;color:var(--warn)">⚠ Hệ truss số liệu giả định: ${esc(assumedSystems(g).join(', '))}</div>` : ''}
+    <div class="hint" style="grid-column:1/-1">${ESTIMATE_NOTE}</div>`;
 }
 const svgX = e => { const svg = $('#chart'), r = svg.getBoundingClientRect(); const vx = (e.clientX - r.left) / r.width * CH.w; const br = curBR(); return clamp((vx - CH.l) / (CH.w - CH.l - CH.r), 0, 1) * (br ? br.bm.L : 0); };
 let dragging = false;
@@ -4217,8 +4590,9 @@ $('#chart').addEventListener('pointerup', () => { dragging = false; saveState();
 $('#xSlider').addEventListener('input', e => { state.sel.x = parseFloat(e.target.value); moveCursor(); });
 
 function bomCSV(items, sep = '\t') {
-  const q = v => sep === ',' ? `"${String(v).replace(/"/g, '""')}"` : String(v);
-  return [['Nhóm', 'Hạng mục', 'Quy cách', 'Số lượng', 'Khối lượng (kg)'].map(q).join(sep), ...items.map(i => [i.grp, i.name, i.spec, String(i.qty).replace('.', ','), i.kg ? Math.round(i.kg) : ''].map(q).join(sep))].join('\n');
+  const safe = v => /^-?\d+([.,]\d+)?$/.test(v) ? v : guardCell(v); // số thật (-10) giữ nguyên
+  const q = v => sep === ',' ? `"${safe(String(v)).replace(/"/g, '""')}"` : safe(String(v).replace(/[\t\r\n]/g, ' '));
+  return [['Nhóm', 'Hạng mục', 'Quy cách', 'Số lượng', 'Khối lượng (kg)'].map(q).join(sep), ...items.map(i => [i.grp, i.name, i.spec, String(i.qty).replace('.', ','), i.kg ? Math.round(i.kg) : ''].map(q).join(sep)), [ESTIMATE_NOTE, '', '', '', ''].map(q).join(sep)].join('\n');
 }
 /* ---------- Xuất báo giá Excel (.xlsx) kiểu quotation quốc tế: logo, khối Bill to / Project, bảng song ngữ, tạm tính – chiết khấu – VAT – tổng, điều khoản, chữ ký.
    Tool điền số lượng; đơn giá, % chiết khấu, % VAT để trống (ô vàng) cho người lập báo giá.
@@ -4245,7 +4619,7 @@ function openQuoteModal(items) {
   if (!QS.no) QS.no = `BG-${yymmdd()}-01`;
   const fld = ([k, lb, area]) => `<div class="f${area ? ' qwide' : ''}"><label for="q_${k}">${lb}</label>${area ? `<textarea id="q_${k}" data-q="${k}" rows="3" style="height:64px;font-family:inherit">${esc(QS[k] || '')}</textarea>` : `<input id="q_${k}" data-q="${k}" value="${esc(QS[k] || '')}">`}</div>`;
   openModal('Xuất báo giá Excel', `
-    <div class="qlogo" id="qLogo" tabindex="0" title="Bấm để chọn file, hoặc copy logo rồi Ctrl+V">${QS.logo ? `<img src="${QS.logo}" alt="Logo">` : '<span class="hint">Bấm chọn logo, hoặc copy ảnh logo rồi Ctrl+V vào đây</span>'}</div>
+    <div class="qlogo" id="qLogo" tabindex="0" title="Bấm để chọn file, hoặc copy logo rồi Ctrl+V">${QS.logo ? `<img src="${esc(QS.logo)}" alt="Logo">` : '<span class="hint">Bấm chọn logo, hoặc copy ảnh logo rồi Ctrl+V vào đây</span>'}</div>
     <div class="row"><input type="file" id="qLogoFile" accept="image/*" hidden><button class="btn sm" id="qLogoPick">Chọn logo</button><button class="btn sm" id="qLogoDel" ${QS.logo ? '' : 'disabled'}>Bỏ logo</button>
       <select id="qTpl" style="width:auto;margin-left:auto" aria-label="Mẫu báo giá">${Object.entries(Q_TPL).map(([k, t]) => `<option value="${k}" ${(QS.tpl || 'classic') === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <select id="qFont" style="width:auto" aria-label="Font báo giá">${Object.entries(Q_FONTS).map(([k, t]) => `<option value="${k}" ${(QS.font || 'Be Vietnam Pro') === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
@@ -4391,6 +4765,7 @@ async function exportBOMXlsx(items) {
   put([...cell('C', 'E', T2('Thuế GTGT', 'VAT') + ' (%)', sSL), ['F', '', sPct], ...cell('G', 'H', '', sSV, `ROUND((G${rSub}+G${rDis})*N(F${rVat}),0)`)], 17);
   const [tf, tc, tb] = K.tot, sTot = S({ b: 1, sz: 11, c: tc, fill: tf || undefined, bd: tb, h: 'right' }), sTotV = S({ b: 1, sz: 11, c: tc, fill: tf || undefined, bd: tb, fmt: 3, h: 'right' });
   put([...cell('C', 'F', T2('TỔNG CỘNG', 'TOTAL') + ' (VNĐ)', sTot), ...cell('G', 'H', '', sTotV, `G${rSub}+G${rDis}+G${rVat}`)], 24);
+  put(cell('A', 'H', ESTIMATE_NOTE, S({ i: 1, sz: 8, c: MUTE, wrap: 1 })), 15);
   put([], 12);
   const sec = (t, lines, empty) => {
     put(cell('A', 'H', t, sH), 18);
@@ -4529,7 +4904,7 @@ function renderChecks(W) {
     g.towerRes.forEach(t => reac.push([g.st.name, `Chân tháp #${t.ti + 1} (xuống sàn, gồm lồng + pa lăng)`, t.Wst + 4 * t.reach * lib.outrKgM]));
   });
   const ceilSum = reac.filter(r => r[1].startsWith('Điểm')).reduce((a, r) => a + r[2], 0);
-  const st = RES.filter(g => g.towerRes.length).map(g => g.towerRes.map(t => `<tr><td>${esc(g.st.name)} #${t.ti + 1}</td><td class="n">${fmt(t.Fh)}</td><td class="n">${fmt(t.Mot)}</td><td class="n">${fmt(t.need, 2)}</td><td class="n"><b>${fmtL(t.reach)}</b></td><td class="n">${t.ballast > 0 ? fmt(Math.ceil(t.ballast / 10) * 10) : '—'}</td></tr>`).join('')).join('');
+  const st = RES.filter(g => g.towerRes.length).map(g => g.towerRes.map(t => `<tr><td>${esc(g.st.name)} #${t.ti + 1}</td><td class="n">${fmt(t.Fh)}</td><td class="n">${fmt(t.Mot)}</td><td class="n">${fmt(t.need, 2)}</td><td class="n"><b>${g.bad ? '—' : fmtL(t.reach)}</b></td><td class="n">${t.ballast > 0 ? fmt(Math.ceil(t.ballast / 10) * 10) : '—'}</td></tr>`).join('')).join('');
   $('#rp-chk').innerHTML = `
     <h3>Cảnh báo</h3>
     ${W.length ? W.map(w => `<div class="warn-item ${w.lv}"><span>${esc(w.t)}</span></div>`).join('') : '<div class="warn-item info"><span>Không có cảnh báo với giả định hiện tại.</span></div>'}
@@ -4540,6 +4915,7 @@ function renderChecks(W) {
     <div class="tblwrap"><table><thead><tr><th>Khung</th><th>Điểm</th><th class="n">Tải tĩnh kg</th></tr></thead><tbody>${reac.map(r => `<tr><td>${esc(r[0])}</td><td>${r[1]}</td><td class="n">${fmt(r[2])}</td></tr>`).join('')}
     <tr><td colspan="2"><b>Tổng tải treo trần</b></td><td class="n"><b>${fmt(ceilSum)}</b></td></tr></tbody></table></div>
     <div class="hint">Tải tĩnh, chưa nhân hệ số an toàn của venue.</div>
+    <div class="hint">${ESTIMATE_NOTE}</div>
     <h3>Cách đề xuất pa lăng</h3>
     <div class="hint">Chọn cỡ nhỏ nhất có tải động (tải tĩnh × ${fmt(df, 2)}) không quá 80% WLL; một khung dùng chung một cỡ. Treo trên đầu người nên dùng pa lăng chuẩn D8+ hoặc C1.</div>
     <h3>Giả định của mô hình</h3>
@@ -4568,14 +4944,22 @@ function copyText(text, msg) {
 }
 function fallbackCopy(text) { openModal('Sao chép', `<div class="hint">Trình duyệt chặn sao chép tự động. Nội dung đã được chọn sẵn, bấm Ctrl/Cmd + C.</div><textarea id="cpBox">${esc(text)}</textarea>`); $('#cpBox').select(); }
 const projectJSON = () => JSON.stringify({ name: state.name, venue: state.venue, lib: state.lib, structs: state.structs, notes: state.notes, views: state.views }, null, 1);
-// nạp dự án từ chuỗi JSON; trả về false nếu không hợp lệ
-function loadProject(txt) {
-  try { const o = JSON.parse(txt); if (!o.venue || !o.structs) throw 0; state.name = o.name || state.name; state.venue = o.venue; state.structs = o.structs; state.notes = o.notes || []; state.views = o.views || []; if (o.lib?.systems) state.lib = o.lib; state.sel = { sid: o.structs[0]?.id, bi: 0, x: 1 }; $('#modal').hidden = true; schedule(true, true); setView(curView); toast('Đã nạp dự án'); return true; }
-  catch (e) { return false; }
+// trả về { ok, errors }; lỗi thì giữ nguyên dự án đang mở
+function loadProject(input) {
+  const { errors, state: next } = readProject(input, state.lib, state.name);
+  if (errors.length) return { ok: false, errors: errors.slice(0, 5) };
+  const prev = state;
+  try {
+    state = next; state.sel = { sid: state.structs[0]?.id, bi: 0, x: 1 }; state.ui = prev.ui;
+    analyzeCore(); if (symAll()) analyzeCore(); warnings(); ANALYSIS_ERROR = null;
+  } catch (e) { console.warn(e); state = prev; analyze(); return { ok: false, errors: [`Không dựng được dự án: ${e.message || e}`] }; }
+  closeItemMenu(); ATT_PICK = null; $('#modal').hidden = true; if (ui.explode) setExplode(false);
+  schedule(true, true); setView(curView); toast('Đã nạp dự án');
+  return { ok: true, errors: [] };
 }
 $('#fileOpen').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  if (!loadProject(await f.text())) toast(`${f.name}: JSON không hợp lệ hoặc thiếu venue / structs.`);
+  const r = loadProject(await f.text()); if (!r.ok) toast(`${f.name}: ${r.errors.join(' ')}`, 6000);
 });
 $('#btnNew').onclick = () => newProjectDialog();
 $('#btnExport').onclick = () => {
@@ -4586,13 +4970,13 @@ $('#btnExport').onclick = () => {
   $('#btnJsonDl').onclick = () => saveFile(`${fileBase()}.json`, $('#jsonBox').value);
   $('#btnJsonOpen').onclick = () => $('#fileOpen').click();
   $('#btnCopyJson').onclick = () => copyText($('#jsonBox').value, 'Đã sao chép');
-  $('#btnLoadJson').onclick = () => { if (!loadProject($('#jsonBox').value)) $('#jsonMsg').textContent = 'JSON không hợp lệ hoặc thiếu venue / structs.'; };
+  $('#btnLoadJson').onclick = () => { const r = loadProject($('#jsonBox').value); if (!r.ok) $('#jsonMsg').textContent = r.errors.join(' '); };
 };
 $('#btnClose').onclick = () => { $('#modal').hidden = true; };
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') $('#modal').hidden = true; });
 function loadSample(btn) {
   if (btn.dataset.armed !== '1') { btn.dataset.armed = '1'; btn.textContent = 'Bấm lần nữa: thay dự án hiện tại'; return; }
-  const u = state.ui; state = sampleProject(); state.ui = u; $('#modal').hidden = true; schedule(true, true); setExplode(false);
+  const r = loadProject(sampleProject()); if (!r.ok) toast(r.errors.join(' '), 6000);
 }
 function renderVis() {
   $('#visPop').innerHTML = Object.keys(VIS_DEF).map(k => `<label class="check"><input type="checkbox" data-vis="${k}" ${VIS[k] ? 'checked' : ''}> ${VIS_LBL[k]}</label>`
@@ -4615,9 +4999,25 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', t
 new MutationObserver(themeRefresh).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
 buildKeyMap(); applyDW($('#right'));
-analyze(); if (symAll()) analyze();
-renderLeft(); setRTab(state.ui.rtab || 'tai', !!state.ui.rOpen); renderRight(); updateLiftUI(); renderVis();
-if (initGL()) { rebuildScene(); setView('persp'); loadModels(); }
+analyze(); guarded(() => { if (symAll()) analyze(); });
+guarded(renderLeft); setRTab(state.ui.rtab || 'tai', !!state.ui.rOpen); renderRight(); updateLiftUI(); renderVis();
+if (initGL()) { guarded(rebuildScene); setView('persp'); loadModels(); }
+if (BOOT_ERRORS) openModal('Không nạp được dự án đã lưu', `<div class="warn-item crit"><span>Dự án lưu trong trình duyệt bị lỗi nên đang mở dự án trống. ${STORE_LOCK ? 'Không sao lưu được nên bản gốc giữ nguyên, thay đổi mới sẽ KHÔNG được lưu.' : `Bản gốc được giữ trong localStorage, khoá "${REJECT_KEY}".`}</span></div>${BOOT_ERRORS.map(e => `<div class="hint">${esc(e)}</div>`).join('')}`);
 document.fonts?.ready?.then(() => rebuildScene());
-window.__tp = { state: () => state, RES: () => RES, schedule: (a, b) => schedule(a, b), analyze: () => analyze(), symAll: () => symAll(), rebuild: () => rebuildScene(), buildDAE, buildBOM, setExplode, cam: () => [camera, controls], parts: () => partObjs };
+window.__tp = { state: () => state, RES: () => RES, schedule: (a, b) => schedule(a, b), analyze: () => analyze(), symAll: () => symAll(), rebuild: () => rebuildScene(), buildDAE, buildBOM, setExplode, cam: () => [camera, controls], parts: () => partObjs, load: v => loadProject(v), warnings: () => warnings().map(w => ({ level: w.lv, text: w.t })), projectJSON };
+// ?project=<đường dẫn .json tương đối, cùng nguồn>: tự nạp khi mở trang; giá trị khác bị bỏ qua
+(async () => {
+  const p = new URLSearchParams(location.search).get('project');
+  if (!p || /^[a-z][a-z0-9+.-]*:|^\/\/|\\/i.test(p)) return;
+  const url = new URL(p, location.href);
+  if (url.origin !== location.origin || !url.pathname.toLowerCase().endsWith('.json')) return;
+  try {
+    const res = await fetch(url, { redirect: 'error' }); if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const txt = await res.text();
+    if (HAD_SAVED && !confirm('Trình duyệt đang lưu một dự án. Nạp file từ đường link sẽ thay dự án đó. Tiếp tục?')) return;
+    const r = loadProject(txt); if (!r.ok) toast(r.errors.join(' '), 6000);
+  } catch (e) { toast(`Không nạp được dự án từ đường link: ${e.message || e}`, 6000); }
+})();
 </script>
+</body>
+</html>
